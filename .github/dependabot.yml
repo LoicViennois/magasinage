@@ -9,7 +9,7 @@ updates:
       # Gitmoji, like every other commit in this repository.
       prefix: "⬆️"
     groups:
-      # Batch compatible updates so the template stays current with few PRs.
+      # Batch compatible updates so the app stays current with few PRs.
       minor-and-patch:
         update-types: ["minor", "patch"]
       tanstack:

@@ -26,8 +26,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "icons": "node scripts/generate-icons.mjs",
-    "init:app": "node scripts/init-app.mjs"
+    "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
     "@base-ui/react": "~1.8.0",

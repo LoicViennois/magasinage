@@ -1,7 +1,6 @@
 import type { Locale } from "#/i18n/messages";
 
-// App identity in one place. `pnpm run init:app` rewrites these values when
-// you start a new project from this template.
+// App identity in one place.
 export const appConfig = {
   name: "Magasinage",
   shortName: "Magasinage",

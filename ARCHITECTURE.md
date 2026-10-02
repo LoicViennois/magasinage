@@ -1,6 +1,6 @@
 # Architecture
 
-How this template is organized and how to add a feature. Written for humans
+How this app is organized and how to add a feature. Written for humans
 and coding agents: follow these recipes and the defaults stay secure.
 
 ## Map
@@ -21,7 +21,7 @@ convex/                      Backend (Convex functions, schema, auth)
   betterAuth/                Better Auth component (auth.ts holds all auth options)
   *.test.ts                  convex-test suites (run with `pnpm test`)
 src/
-  config.ts                  App name, locale, theme color (rewritten by init:app)
+  config.ts                  App name, locale, theme color
   i18n/                      Typed dictionaries; `m` holds the current locale's strings
   routes/                    File routes. _authed/ = signed-in pages (guarded)
   features/<feature>/        Components and hooks for one feature
