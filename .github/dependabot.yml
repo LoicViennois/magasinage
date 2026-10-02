@@ -5,6 +5,9 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    commit-message:
+      # Gitmoji, like every other commit in this repository.
+      prefix: "⬆️"
     groups:
       # Batch compatible updates so the template stays current with few PRs.
       minor-and-patch:
@@ -25,3 +28,5 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "⬆️"
