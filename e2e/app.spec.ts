@@ -26,6 +26,27 @@ test.describe("signed out", () => {
     await open(page, "/setup");
     await expect(page).toHaveURL(/\/login$/);
   });
+
+  test("the theme follows the system and remembers the user's choice", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await open(page, "/login");
+    const html = page.locator("html");
+    await expect(html).toHaveClass(/\bdark\b/);
+    await expectNoA11yViolations(page);
+
+    await page.getByRole("button", { name: "Thème" }).click();
+    await page.getByRole("menuitemradio", { name: "Clair" }).click();
+    await expect(html).not.toHaveClass(/\bdark\b/);
+
+    await open(page, "/login");
+    await expect(html).not.toHaveClass(/\bdark\b/);
+
+    await page.getByRole("button", { name: "Thème" }).click();
+    await page.getByRole("menuitemradio", { name: "Système" }).click();
+    await expect(html).toHaveClass(/\bdark\b/);
+  });
 });
 
 test("the admin shares a group with a guest, who later creates an account", async ({

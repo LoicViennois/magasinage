@@ -20,6 +20,7 @@ import { getToken } from "../lib/auth-server";
 import { appConfig } from "#/config";
 import { getCachedAuthToken, primeAuthToken } from "#/lib/auth-token";
 import { Toaster } from "#/components/ui/toast";
+import { themeScript } from "#/features/theme/theme";
 
 // Get auth information for SSR using available cookies
 const getAuth = createServerFn({ method: "GET" }).handler(async () => {
@@ -117,8 +118,10 @@ function RootComponent() {
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
-    <html lang={appConfig.locale}>
+    // The theme script sets the `dark` class before React hydrates.
+    <html lang={appConfig.locale} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <HeadContent />
       </head>
       <body>

@@ -99,6 +99,12 @@ export const en = {
       "Check your inbox and open the confirmation link in this browser to keep your groups.",
     signInInstead: "Already have an account? Sign in, your groups will follow.",
   },
+  theme: {
+    menu: "Theme",
+    light: "Light",
+    dark: "Dark",
+    system: "System",
+  },
   shell: {
     home: "Home",
     skipToContent: "Skip to content",

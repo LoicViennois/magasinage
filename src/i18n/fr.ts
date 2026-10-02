@@ -104,6 +104,12 @@ export const fr: Messages = {
     signInInstead:
       "Vous avez déjà un compte ? Connectez-vous, vos groupes suivront.",
   },
+  theme: {
+    menu: "Thème",
+    light: "Clair",
+    dark: "Sombre",
+    system: "Système",
+  },
   shell: {
     home: "Accueil",
     skipToContent: "Aller au contenu",

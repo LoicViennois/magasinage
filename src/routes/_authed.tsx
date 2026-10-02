@@ -10,6 +10,7 @@ import {
 import { useConvexAuth } from "convex/react";
 import { RoutePending } from "#/components/app/route-status";
 import { UserMenu } from "#/features/auth/user-menu";
+import { ThemeMenu } from "#/features/theme/theme-menu";
 import { appConfig } from "#/config";
 import { m } from "#/i18n";
 
@@ -44,7 +45,10 @@ function AuthedLayout() {
           <Link to="/" className="font-semibold tracking-tight">
             {appConfig.name}
           </Link>
-          {isAuthenticated && <UserMenu />}
+          <div className="flex items-center gap-1">
+            <ThemeMenu />
+            {isAuthenticated && <UserMenu />}
+          </div>
         </div>
       </header>
       <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">

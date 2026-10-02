@@ -8,6 +8,7 @@ import {
   CardTitle,
 } from "#/components/ui/card";
 import { appConfig } from "#/config";
+import { ThemeMenu } from "#/features/theme/theme-menu";
 
 /**
  * Centered card used by every signed-out page.
@@ -22,7 +23,10 @@ export function AuthLayout({
   children: ReactNode;
 }) {
   return (
-    <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted/40 px-4 py-10">
+    <main className="relative flex min-h-svh flex-col items-center justify-center gap-6 bg-muted/40 px-4 py-10">
+      <div className="absolute top-3 right-3">
+        <ThemeMenu />
+      </div>
       <Link to="/" className="text-lg font-semibold tracking-tight">
         {appConfig.name}
       </Link>
