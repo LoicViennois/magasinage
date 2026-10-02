@@ -200,10 +200,10 @@
       "computedHash": "ac9f9b0a549390f157ec62f5421a0bc90ac622c7e425af13155953847e0b68ea"
     },
     "frontend-design": {
-      "source": "aiagentskills/skills",
+      "source": "anthropics/skills",
       "sourceType": "github",
       "skillPath": "skills/frontend-design/SKILL.md",
-      "computedHash": "af8a243f727bc2e8696bb1a934d83a69f30066e7754b9c3a4a2baf0b2f44e686"
+      "computedHash": "106acf230014cbb43ca34e6410371321b56ca742f9ee0442e8ec05bf02eb0384"
     },
     "organization-best-practices": {
       "source": "better-auth/skills",
