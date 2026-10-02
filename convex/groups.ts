@@ -1,0 +1,283 @@
+import { v } from "convex/values";
+import { internal } from "./_generated/api";
+import { internalMutation } from "./_generated/server";
+import {
+  MAX_GROUPS_PER_USER,
+  MAX_MEMBERS_PER_GROUP,
+  requireMember,
+  requireOwner,
+  roleValidator,
+} from "./lib/access";
+import { appError } from "./lib/errors";
+import { authedMutation, authedQuery, requireAccount } from "./lib/functions";
+import { userKindValidator } from "./lib/profiles";
+import { enforceRateLimit } from "./lib/rateLimit";
+import { cleanText } from "./lib/validation";
+
+const CLEANUP_BATCH_SIZE = 200;
+
+const groupSummaryValidator = v.object({
+  _id: v.id("groups"),
+  name: v.string(),
+  role: roleValidator,
+});
+
+const memberValidator = v.object({
+  userId: v.id("users"),
+  name: v.string(),
+  email: v.string(),
+  image: v.optional(v.string()),
+  kind: userKindValidator,
+  role: roleValidator,
+});
+
+/**
+ * Groups the signed-in user belongs to.
+ */
+export const list = authedQuery({
+  args: {},
+  returns: v.array(groupSummaryValidator),
+  handler: async (ctx) => {
+    const memberships = await ctx.db
+      .query("memberships")
+      .withIndex("by_userId", (q) => q.eq("userId", ctx.user._id))
+      .take(MAX_GROUPS_PER_USER);
+    const groups = await Promise.all(
+      memberships.map(async (membership) => {
+        const group = await ctx.db.get("groups", membership.groupId);
+        return group
+          ? { _id: group._id, name: group.name, role: membership.role }
+          : null;
+      }),
+    );
+    return groups
+      .filter((group) => group !== null)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  },
+});
+
+/**
+ * A group with its members. Throws NOT_FOUND for non-members.
+ */
+export const get = authedQuery({
+  args: { groupId: v.id("groups") },
+  returns: v.object({
+    _id: v.id("groups"),
+    name: v.string(),
+    myRole: roleValidator,
+    members: v.array(memberValidator),
+  }),
+  handler: async (ctx, args) => {
+    const membership = await requireMember(ctx, args.groupId, ctx.user);
+    const group = await ctx.db.get("groups", args.groupId);
+    if (!group) {
+      throw appError("NOT_FOUND", "Group not found.");
+    }
+    const memberships = await ctx.db
+      .query("memberships")
+      .withIndex("by_groupId_and_userId", (q) => q.eq("groupId", group._id))
+      .take(MAX_MEMBERS_PER_GROUP);
+    const members = await Promise.all(
+      memberships.map(async (m) => {
+        const user = await ctx.db.get("users", m.userId);
+        return user
+          ? {
+              userId: user._id,
+              name: user.name,
+              email: user.email,
+              image: user.image,
+              kind: user.kind,
+              role: m.role,
+            }
+          : null;
+      }),
+    );
+    return {
+      _id: group._id,
+      name: group.name,
+      myRole: membership.role,
+      members: members.filter((member) => member !== null),
+    };
+  },
+});
+
+export const create = authedMutation({
+  args: { name: v.string() },
+  returns: v.id("groups"),
+  handler: async (ctx, args) => {
+    requireAccount(ctx.user);
+    await enforceRateLimit(ctx, "createGroup", ctx.user._id);
+    const name = cleanText(args.name, "Group name", { max: 80 });
+    const myGroups = await ctx.db
+      .query("memberships")
+      .withIndex("by_userId", (q) => q.eq("userId", ctx.user._id))
+      .take(MAX_GROUPS_PER_USER);
+    if (myGroups.length >= MAX_GROUPS_PER_USER) {
+      throw appError(
+        "CONFLICT",
+        "You have reached the maximum number of groups.",
+      );
+    }
+    const groupId = await ctx.db.insert("groups", {
+      name,
+      createdBy: ctx.user._id,
+    });
+    await ctx.db.insert("memberships", {
+      groupId,
+      userId: ctx.user._id,
+      role: "owner",
+    });
+    return groupId;
+  },
+});
+
+export const rename = authedMutation({
+  args: { groupId: v.id("groups"), name: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await requireOwner(ctx, args.groupId, ctx.user);
+    const name = cleanText(args.name, "Group name", { max: 80 });
+    await ctx.db.patch("groups", args.groupId, { name });
+    return null;
+  },
+});
+
+/**
+ * Leaves a group. The last owner must delete the group instead, so a group
+ * is never left without anyone able to manage it.
+ */
+export const leave = authedMutation({
+  args: { groupId: v.id("groups") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const membership = await requireMember(ctx, args.groupId, ctx.user);
+    if (membership.role === "owner") {
+      const owners = (
+        await ctx.db
+          .query("memberships")
+          .withIndex("by_groupId_and_userId", (q) =>
+            q.eq("groupId", args.groupId),
+          )
+          .take(MAX_MEMBERS_PER_GROUP)
+      ).filter((m) => m.role === "owner");
+      if (owners.length <= 1) {
+        throw appError(
+          "CONFLICT",
+          "You are the only owner. Promote someone or delete the group.",
+        );
+      }
+    }
+    await ctx.db.delete("memberships", membership._id);
+    return null;
+  },
+});
+
+export const removeMember = authedMutation({
+  args: { groupId: v.id("groups"), userId: v.id("users") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await requireOwner(ctx, args.groupId, ctx.user);
+    if (args.userId === ctx.user._id) {
+      throw appError("INVALID_ARGUMENT", "Use “Leave group” instead.");
+    }
+    const target = await ctx.db
+      .query("memberships")
+      .withIndex("by_groupId_and_userId", (q) =>
+        q.eq("groupId", args.groupId).eq("userId", args.userId),
+      )
+      .unique();
+    if (!target) {
+      throw appError("NOT_FOUND", "Member not found.");
+    }
+    await ctx.db.delete("memberships", target._id);
+    return null;
+  },
+});
+
+export const setRole = authedMutation({
+  args: { groupId: v.id("groups"), userId: v.id("users"), role: roleValidator },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await requireOwner(ctx, args.groupId, ctx.user);
+    if (args.userId === ctx.user._id) {
+      throw appError("INVALID_ARGUMENT", "You cannot change your own role.");
+    }
+    const target = await ctx.db
+      .query("memberships")
+      .withIndex("by_groupId_and_userId", (q) =>
+        q.eq("groupId", args.groupId).eq("userId", args.userId),
+      )
+      .unique();
+    if (!target) {
+      throw appError("NOT_FOUND", "Member not found.");
+    }
+    if (args.role === "owner") {
+      // Owners manage the group, so they need a real account.
+      const targetUser = await ctx.db.get("users", args.userId);
+      if (!targetUser || targetUser.kind === "guest") {
+        throw appError("ACCOUNT_REQUIRED", "Guests cannot become owners.");
+      }
+    }
+    await ctx.db.patch("memberships", target._id, { role: args.role });
+    return null;
+  },
+});
+
+/**
+ * Deletes the group immediately (access is gone at once) and removes its
+ * data in background batches.
+ */
+export const remove = authedMutation({
+  args: { groupId: v.id("groups") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await requireOwner(ctx, args.groupId, ctx.user);
+    await ctx.db.delete("groups", args.groupId);
+    await ctx.scheduler.runAfter(0, internal.groups.deleteGroupData, {
+      groupId: args.groupId,
+    });
+    return null;
+  },
+});
+
+/**
+ * Removes everything that belongs to a deleted group, one batch per run.
+ * When you add a table scoped by groupId, delete its rows here too.
+ */
+export const deleteGroupData = internalMutation({
+  args: { groupId: v.id("groups") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const memberships = await ctx.db
+      .query("memberships")
+      .withIndex("by_groupId_and_userId", (q) => q.eq("groupId", args.groupId))
+      .take(CLEANUP_BATCH_SIZE);
+    for (const doc of memberships) {
+      await ctx.db.delete("memberships", doc._id);
+    }
+    const invitations = await ctx.db
+      .query("invitations")
+      .withIndex("by_groupId", (q) => q.eq("groupId", args.groupId))
+      .take(CLEANUP_BATCH_SIZE);
+    for (const doc of invitations) {
+      await ctx.db.delete("invitations", doc._id);
+    }
+    const items = await ctx.db
+      .query("items")
+      .withIndex("by_groupId_and_completed", (q) =>
+        q.eq("groupId", args.groupId),
+      )
+      .take(CLEANUP_BATCH_SIZE);
+    for (const doc of items) {
+      await ctx.db.delete("items", doc._id);
+    }
+    if (
+      memberships.length === CLEANUP_BATCH_SIZE ||
+      invitations.length === CLEANUP_BATCH_SIZE ||
+      items.length === CLEANUP_BATCH_SIZE
+    ) {
+      await ctx.scheduler.runAfter(0, internal.groups.deleteGroupData, args);
+    }
+    return null;
+  },
+});

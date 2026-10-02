@@ -1,0 +1,26 @@
+import { defineApp } from "convex/server";
+import { v } from "convex/values";
+import rateLimiter from "@convex-dev/rate-limiter/convex.config";
+import betterAuth from "./betterAuth/convex.config";
+
+// Every environment variable the backend reads is declared here and read
+// through the typed `env` export of `./_generated/server`.
+const app = defineApp({
+  env: {
+    // Managed by `pnpm run auth:setup`. Optional so the very first
+    // `convex deploy` succeeds before the setup script has run.
+    BETTER_AUTH_SECRET: v.optional(v.string()),
+    SITE_URL: v.optional(v.string()),
+    // Set to "true" on preview deployments only; enables seed:preview.
+    SEED_DEMO_DATA: v.optional(v.string()),
+    AUTH_GOOGLE_ID: v.optional(v.string()),
+    AUTH_GOOGLE_SECRET: v.optional(v.string()),
+    AUTH_RESEND_KEY: v.optional(v.string()),
+    AUTH_RESEND_FROM: v.optional(v.string()),
+  },
+});
+
+app.use(betterAuth);
+app.use(rateLimiter);
+
+export default app;

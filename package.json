@@ -1,0 +1,89 @@
+{
+  "name": "magasinage",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.8.1",
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "24.21.0",
+      "onFail": "download"
+    }
+  },
+  "imports": {
+    "#/*": "./src/*",
+    "#convex/*": "./convex/*"
+  },
+  "scripts": {
+    "dev": "convex dev --start 'pnpm run auth:setup && vite dev --open'",
+    "auth:setup": "node scripts/setup-auth.mjs",
+    "db:clear": "node scripts/clear-dev-db.mjs",
+    "build": "vite build",
+    "check": "prettier --check .",
+    "lint": "eslint",
+    "format": "prettier --write . && eslint --fix",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p convex",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "icons": "node scripts/generate-icons.mjs",
+    "init:app": "node scripts/init-app.mjs"
+  },
+  "dependencies": {
+    "@base-ui/react": "~1.8.0",
+    "@convex-dev/better-auth": "~0.12.5",
+    "@convex-dev/rate-limiter": "~0.4.0",
+    "@convex-dev/react-query": "~0.1.0",
+    "@fontsource-variable/inter": "~5.3.0",
+    "@tailwindcss/vite": "~4.3.3",
+    "@tanstack/react-devtools": "~0.10.13",
+    "@tanstack/react-form": "~1.33.5",
+    "@tanstack/react-query": "~5.104.0",
+    "@tanstack/react-query-devtools": "~5.104.0",
+    "@tanstack/react-router": "~1.170.41",
+    "@tanstack/react-router-devtools": "~1.167.2",
+    "@tanstack/react-router-ssr-query": "~1.167.3",
+    "@tanstack/react-start": "~1.168.60",
+    "better-auth": "~1.6.33",
+    "class-variance-authority": "~0.7.1",
+    "cmdk": "~1.1.1",
+    "cn": "~0.4.0",
+    "convex": "~1.46.0",
+    "convex-helpers": "~0.1.124",
+    "date-fns": "~4.4.0",
+    "input-otp": "~1.5.0",
+    "lucide-react": "~1.49.0",
+    "nitro": "~3.0.260903-beta",
+    "react": "~19.3.0",
+    "react-day-picker": "~10.0.2",
+    "react-dom": "~19.3.0",
+    "shadcn": "~4.21.1",
+    "tailwindcss": "~4.3.3",
+    "tw-animate-css": "~1.4.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "~4.13.0",
+    "@convex-dev/eslint-plugin": "~5.0.0",
+    "@edge-runtime/vm": "~5.0.0",
+    "@playwright/test": "~1.63.0",
+    "@stylistic/eslint-plugin": "~5.10.0",
+    "@tailwindcss/typography": "~0.5.20",
+    "@tanstack/devtools-vite": "~0.8.5",
+    "@tanstack/eslint-config": "~0.4.0",
+    "@types/node": "~24.10.15",
+    "@types/react": "~19.3.0",
+    "@types/react-dom": "~19.3.0",
+    "@vitejs/plugin-react": "~6.1.1",
+    "convex-test": "~0.0.60",
+    "eslint": "~10.11.0",
+    "prettier": "~3.9.9",
+    "typescript": "~6.0.2",
+    "vite": "~8.3.2",
+    "vitest": "~5.0.3"
+  },
+  "intent": {
+    "skills": [
+      "*"
+    ]
+  }
+}

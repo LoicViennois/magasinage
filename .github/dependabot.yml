@@ -1,0 +1,27 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # Batch compatible updates so the template stays current with few PRs.
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+      tanstack:
+        patterns: ["@tanstack/*"]
+      convex:
+        patterns: ["convex", "convex-*", "@convex-dev/*"]
+    ignore:
+      # @convex-dev/better-auth pins better-auth to a minor range.
+      - dependency-name: better-auth
+        update-types: ["version-update:semver-minor"]
+      # Types must match the Node major pinned in package.json devEngines.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

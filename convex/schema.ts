@@ -1,0 +1,64 @@
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+import { roleValidator } from "./lib/access";
+import { userKindValidator } from "./lib/profiles";
+
+export default defineSchema({
+  // App-side user profiles, mirrored from Better Auth by the triggers in
+  // betterAuth/auth.ts. Reference users with `v.id("users")`.
+  users: defineTable({
+    authId: v.string(),
+    name: v.string(),
+    email: v.string(),
+    image: v.optional(v.string()),
+    kind: userKindValidator,
+  })
+    .index("by_authId", ["authId"])
+    .index("by_email", ["email"])
+    .index("by_kind", ["kind"]),
+
+  // A group is the sharing boundary: every shared document belongs to one,
+  // and access is granted through a membership.
+  groups: defineTable({
+    name: v.string(),
+    createdBy: v.id("users"),
+  }),
+
+  memberships: defineTable({
+    groupId: v.id("groups"),
+    userId: v.id("users"),
+    role: roleValidator,
+  })
+    .index("by_groupId_and_userId", ["groupId", "userId"])
+    .index("by_userId", ["userId"]),
+
+  // Shareable invite links. A link can be used by several people until it
+  // expires or is revoked.
+  invitations: defineTable({
+    groupId: v.id("groups"),
+    token: v.string(),
+    createdBy: v.id("users"),
+    expiresAt: v.number(),
+  })
+    .index("by_token", ["token"])
+    .index("by_groupId", ["groupId"]),
+
+  // Single-use links, created by the admin, to create an account without
+  // joining a group first.
+  signupInvitations: defineTable({
+    token: v.string(),
+    createdBy: v.id("users"),
+    expiresAt: v.number(),
+    usedBy: v.optional(v.id("users")),
+  })
+    .index("by_token", ["token"])
+    .index("by_createdBy", ["createdBy"]),
+
+  // Demo feature: a shared checklist per group (shopping list, chores…).
+  items: defineTable({
+    groupId: v.id("groups"),
+    text: v.string(),
+    completed: v.boolean(),
+    createdBy: v.id("users"),
+  }).index("by_groupId_and_completed", ["groupId", "completed"]),
+});

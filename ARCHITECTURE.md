@@ -1,0 +1,91 @@
+# Architecture
+
+How this template is organized and how to add a feature. Written for humans
+and coding agents: follow these recipes and the defaults stay secure.
+
+## Map
+
+```
+convex/                      Backend (Convex functions, schema, auth)
+  schema.ts                  App tables: users, groups, memberships, invitations, items
+  lib/functions.ts           authedQuery / authedMutation (inject ctx.user)
+  lib/access.ts              requireMember / requireOwner: the only authorization checks
+  lib/errors.ts              appError(code, message): typed ConvexError codes
+  lib/rateLimit.ts           enforceRateLimit(ctx, name, key)
+  lib/validation.ts          cleanText: trim and bound user text
+  groups.ts invitations.ts   Sharing model (groups, roles, invite links)
+  items.ts                   Demo feature: shared checklist per group
+  users.ts                   users.me, setup status, sign-up gate, guest merge
+  signupInvitations.ts       Admin-only single-use sign-up links
+  seed.ts                    Demo data for preview deployments
+  betterAuth/                Better Auth component (auth.ts holds all auth options)
+  *.test.ts                  convex-test suites (run with `pnpm test`)
+src/
+  config.ts                  App name, locale, theme color (rewritten by init:app)
+  i18n/                      Typed dictionaries; `m` holds the current locale's strings
+  routes/                    File routes. _authed/ = signed-in pages (guarded)
+  features/<feature>/        Components and hooks for one feature
+  components/ui/             shadcn/ui (Base UI) primitives
+  components/app/            App-wide building blocks (route status, form messages)
+  lib/                       env, auth client/server, errors, toasts, token cache
+e2e/                         Playwright + axe tests (run with `pnpm test:e2e`)
+```
+
+## Security model
+
+- Accounts: `users.kind` is `admin` (first account, created at `/setup`),
+  `user` (created from a sign-up link or by a guest) or `guest` (anonymous
+  Better Auth session created from a group invite link). Who may create an
+  account is decided in one place: the Better Auth `user.create.before`
+  hook in `convex/betterAuth/auth.ts`, backed by `users.canCreateAccount`.
+- Call `requireAccount(ctx.user)` for actions guests must not do (create
+  groups, invite) and `requireAdmin(ctx.user)` for admin-only actions.
+- Every group-scoped document has a `groupId`. Access is granted by a
+  `memberships` row, never by knowing an id.
+- Public functions that touch private data use `authedQuery` or
+  `authedMutation`. They throw `UNAUTHENTICATED` without a session and
+  expose the profile as `ctx.user`. Never accept a user id as an argument
+  to decide who the caller is.
+- Load the document, then call `requireMember(ctx, doc.groupId, ctx.user)`
+  (or `requireOwner`). Non-members get `NOT_FOUND`, so ids cannot be probed.
+- Bound every read with `.take(n)` or pagination, and enforce the bound on
+  writes (see `MAX_ACTIVE_ITEMS`).
+- Mutations that can be spammed call `enforceRateLimit`.
+- Route guards (`_authed` layout) are UX only. The backend checks above are
+  what protect data.
+
+## Recipe: add a feature (example: expenses, for a Tricount-like app)
+
+1. **Schema**: add the table in `convex/schema.ts` with `groupId:
+v.id("groups")` and an index starting with `groupId`, named after its
+   fields (`by_groupId_and_paidAt`).
+2. **Functions**: create `convex/expenses.ts` with `authedQuery` /
+   `authedMutation`. Each handler calls `requireMember` first, validates
+   input with `cleanText` or explicit checks, throws with `appError`, and
+   declares `args` and `returns` validators.
+3. **Cleanup**: delete the new table's rows in `groups.deleteGroupData`.
+4. **Tests**: add cases to a `convex/expenses.test.ts`, at least "a
+   non-member gets NOT_FOUND" and the main happy path. Use `setup()` and
+   `createUser()` from `convex/test.setup.ts`.
+5. **UI**: add components under `src/features/expenses/` and a route under
+   `src/routes/_authed/`. Read data with `useQuery(api.expenses.list, …)`,
+   call mutations with `useMutation`, and report failures with
+   `notifyError(error)`.
+6. **Strings**: add keys to `src/i18n/en.ts`; TypeScript then requires them
+   in `fr.ts`.
+7. **Accessibility**: label every input, give icon-only buttons an
+   `aria-label`, use the shadcn components (they handle focus and ARIA),
+   and extend `e2e/app.spec.ts` with `expectNoA11yViolations` on the new
+   page.
+8. Run `pnpm run typecheck && pnpm test && pnpm test:e2e`.
+
+## Conventions
+
+- Imports: `#/…` for `src/`, `#convex/…` for backend types and `api`.
+- Forms: TanStack Form with `TextField` (`src/components/form/text-field.tsx`).
+- Errors shown to users come from `m.errors[code]`. Backend messages are
+  for logs.
+- Environment variables: backend ones are declared in
+  `convex/convex.config.ts` and read through `env` from `_generated/server`.
+  Frontend ones go through `src/lib/env.ts`.
+- Queries never read the clock. Pass `now` from the client when needed.

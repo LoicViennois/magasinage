@@ -1,0 +1,177 @@
+import type { Messages } from "./messages";
+
+export const fr: Messages = {
+  common: {
+    loading: "Chargement…",
+    cancel: "Annuler",
+    save: "Enregistrer",
+    delete: "Supprimer",
+    back: "Retour",
+    retry: "Réessayer",
+    goHome: "Revenir à l’accueil",
+  },
+  auth: {
+    signInTab: "Connexion",
+    signUpTab: "Créer un compte",
+    signInTitle: "Bon retour",
+    signInDescription: "Connectez-vous pour retrouver vos groupes.",
+    signUpTitle: "Créer votre compte",
+    signUpDescription:
+      "Inscrivez-vous pour partager des listes avec vos proches.",
+    name: "Nom",
+    email: "E-mail",
+    password: "Mot de passe",
+    newPassword: "Nouveau mot de passe",
+    passwordHint: "Au moins 8 caractères.",
+    signIn: "Se connecter",
+    signUp: "Créer le compte",
+    signOut: "Se déconnecter",
+    or: "ou",
+    continueWithGoogle: "Continuer avec Google",
+    sendMagicLink: "Recevoir un lien de connexion",
+    forgotPassword: "Mot de passe oublié ?",
+    forgotTitle: "Réinitialiser le mot de passe",
+    forgotDescription:
+      "Saisissez votre e-mail, nous vous enverrons un lien pour choisir un nouveau mot de passe.",
+    sendResetLink: "Envoyer le lien",
+    resetEmailSent:
+      "Si un compte existe pour cet e-mail, un lien de réinitialisation vient d’être envoyé.",
+    resetTitle: "Choisir un nouveau mot de passe",
+    resetPassword: "Mettre à jour",
+    resetDone:
+      "Votre mot de passe a été mis à jour. Vous pouvez vous connecter.",
+    resetInvalid: "Ce lien de réinitialisation est invalide ou a expiré.",
+    backToSignIn: "Retour à la connexion",
+    magicLinkSent:
+      "Consultez votre boîte mail : un lien de connexion vous attend.",
+    verifyEmailSent:
+      "Consultez votre boîte mail : confirmez votre adresse pour terminer l’inscription.",
+    accountMenu: "Menu du compte",
+    account: "Compte",
+    validation: {
+      nameRequired: "Saisissez votre nom.",
+      emailInvalid: "Saisissez une adresse e-mail valide.",
+      passwordTooShort: "Utilisez au moins 8 caractères.",
+    },
+    errors: {
+      INVALID_EMAIL_OR_PASSWORD: "E-mail ou mot de passe incorrect.",
+      EMAIL_NOT_VERIFIED:
+        "Confirmez d’abord votre adresse e-mail. Un nouveau lien vient de vous être envoyé.",
+      USER_ALREADY_EXISTS: "Un compte existe déjà pour cet e-mail.",
+      USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL:
+        "Un compte existe déjà pour cet e-mail.",
+      SIGN_UP_NOT_ALLOWED:
+        "Les comptes se créent à partir d’une invitation. Demandez un lien d’invitation.",
+      PASSWORD_TOO_SHORT: "Utilisez au moins 8 caractères.",
+      INVALID_TOKEN: "Ce lien est invalide ou a expiré.",
+    },
+  },
+  setup: {
+    title: "Bienvenue !",
+    description:
+      "Créez le compte administrateur. Vous pourrez ensuite créer des groupes et inviter vos proches.",
+    submit: "Créer le compte administrateur",
+  },
+  signupInvite: {
+    sectionTitle: "Inviter quelqu’un à créer un compte",
+    sectionHint:
+      "Pour les proches qui ne sont dans aucun groupe. Chaque lien sert une seule fois, pendant 7 jours.",
+    create: "Créer un lien d’inscription",
+    linkLabel: "Lien d’inscription",
+    pending: (count: number) =>
+      count === 1 ? "1 lien non utilisé" : `${count} liens non utilisés`,
+    revoke: "Révoquer",
+    revokeLink: (expires: string) =>
+      `Révoquer le lien qui expire le ${expires}`,
+    title: "Créer votre compte",
+    description: "Vous êtes invité·e à créer un compte.",
+    invalid: "Ce lien d’inscription est invalide, expiré ou déjà utilisé.",
+  },
+  guest: {
+    badge: "Invité",
+    banner:
+      "Vous êtes invité·e sur cet appareil. Créez un compte pour retrouver vos groupes sur tous vos appareils et créer les vôtres.",
+    createAccount: "Créer un compte",
+    nameLabel: "Votre prénom",
+    namePlaceholder: "Pour que les autres sachent qui vous êtes",
+    join: "Rejoindre en invité",
+    haveAccount: "J’ai déjà un compte",
+    accountTitle: "Créer votre compte",
+    accountDescription:
+      "Vos groupes et éléments passent sur votre compte, utilisable sur tous vos appareils.",
+    verifyFromThisBrowser:
+      "Consultez votre boîte mail et ouvrez le lien de confirmation dans ce navigateur pour conserver vos groupes.",
+    signInInstead:
+      "Vous avez déjà un compte ? Connectez-vous, vos groupes suivront.",
+  },
+  shell: {
+    home: "Accueil",
+    skipToContent: "Aller au contenu",
+  },
+  groups: {
+    title: "Vos groupes",
+    description: "Chaque groupe partage sa propre liste avec ses membres.",
+    empty: "Vous n’êtes dans aucun groupe pour l’instant.",
+    emptyHint: "Créez-en un, ou demandez un lien d’invitation.",
+    createLabel: "Nom du nouveau groupe",
+    createPlaceholder: "Famille, Colocation…",
+    create: "Créer le groupe",
+    owner: "Propriétaire",
+    member: "Membre",
+    listTab: "Liste",
+    membersTab: "Membres",
+    membersCount: (count: number) =>
+      count === 1 ? "1 membre" : `${count} membres`,
+    invite: "Créer un lien d’invitation",
+    inviteHint:
+      "Toute personne ayant ce lien peut rejoindre le groupe pendant 7 jours, si son e-mail est autorisé à s’inscrire.",
+    inviteLinkLabel: "Lien d’invitation",
+    copy: "Copier le lien",
+    copied: "Lien copié",
+    revoke: "Révoquer",
+    removeMember: (name: string) => `Retirer ${name} du groupe`,
+    makeOwner: (name: string) => `Nommer ${name} propriétaire`,
+    you: "(vous)",
+    leave: "Quitter le groupe",
+    leaveConfirm:
+      "Quitter ce groupe ? Il vous faudra une nouvelle invitation pour revenir.",
+    delete: "Supprimer le groupe",
+    deleteConfirm:
+      "Supprimer ce groupe et sa liste pour tout le monde ? Cette action est définitive.",
+    validation: {
+      nameRequired: "Saisissez un nom de groupe.",
+    },
+  },
+  items: {
+    addLabel: "Ajouter un élément",
+    addPlaceholder: "Lait, piles…",
+    add: "Ajouter",
+    empty: "La liste est vide.",
+    completedHeading: (count: number) => `Fait (${count})`,
+    clearCompleted: "Effacer les éléments faits",
+    markDone: (text: string) => `Marquer « ${text} » comme fait`,
+    remove: (text: string) => `Retirer « ${text} »`,
+  },
+  invite: {
+    title: "Rejoindre un groupe",
+    invitedTo: (group: string) =>
+      `Vous êtes invité·e à rejoindre « ${group} ».`,
+    alreadyMember: (group: string) => `Vous êtes déjà membre de « ${group} ».`,
+    join: "Rejoindre le groupe",
+    open: "Ouvrir le groupe",
+    invalid: "Ce lien d’invitation est invalide ou a expiré.",
+  },
+  errors: {
+    UNAUTHENTICATED: "Votre session a expiré. Reconnectez-vous.",
+    FORBIDDEN: "Vous n’avez pas le droit de faire cela.",
+    ACCOUNT_REQUIRED: "Créez un compte pour faire cela.",
+    NOT_FOUND: "Cet élément n’existe pas ou n’est plus disponible.",
+    INVALID_ARGUMENT: "Certaines informations sont invalides.",
+    CONFLICT: "Cette action n’est pas possible pour le moment.",
+    RATE_LIMITED: "Trop de tentatives. Patientez un instant puis réessayez.",
+    unknown: "Une erreur est survenue. Réessayez.",
+    pageTitle: "Une erreur est survenue",
+    notFoundTitle: "Page introuvable",
+    notFoundDescription: "La page que vous cherchez n’existe pas.",
+  },
+};
