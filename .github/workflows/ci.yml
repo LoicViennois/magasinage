@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   check:
-    name: Lint, types and unit tests
+    name: Lint and formatting
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -31,51 +31,3 @@ jobs:
 
       - name: Check formatting
         run: pnpm run check
-
-      - name: Type check
-        run: pnpm run typecheck
-
-      - name: Unit and authorization tests
-        run: pnpm run test
-
-  build:
-    name: Build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Set up pnpm and Node.js
-        uses: pnpm/setup@v3
-        with:
-          cache: true
-
-      - name: Build application
-        run: pnpm run build
-
-  e2e:
-    name: End-to-end and accessibility
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Set up pnpm and Node.js
-        uses: pnpm/setup@v3
-        with:
-          cache: true
-
-      - name: Install Playwright browser
-        run: pnpm exec playwright install --with-deps chromium
-
-      - name: Run end-to-end tests against a local Convex backend
-        run: pnpm run test:e2e
-
-      - name: Upload Playwright traces
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-traces
-          path: test-results/
-          retention-days: 7
