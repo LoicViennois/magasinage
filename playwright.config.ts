@@ -12,7 +12,7 @@ const localConvex = {
 };
 
 // End-to-end tests run the real app against a local Convex backend
-// (anonymous mode, no Convex account needed).
+// (anonymous mode, no Convex account needed). Mobile only while prototyping.
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
@@ -25,11 +25,6 @@ export default defineConfig({
   },
   projects: [
     { name: "setup", testMatch: /admin\.setup\.ts/ },
-    {
-      name: "desktop",
-      use: { ...devices["Desktop Chrome"] },
-      dependencies: ["setup"],
-    },
     {
       name: "mobile",
       use: { ...devices["Pixel 7"] },

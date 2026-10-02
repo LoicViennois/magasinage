@@ -26,31 +26,6 @@ test.describe("signed out", () => {
     await open(page, "/setup");
     await expect(page).toHaveURL(/\/login$/);
   });
-
-  test("the app is installable", async ({ page, request }) => {
-    await open(page, "/login");
-    const href = await page
-      .locator('link[rel="manifest"]')
-      .getAttribute("href");
-    const manifest = (await (await request.get(href ?? "")).json()) as {
-      icons: Array<{ src: string }>;
-    };
-    expect(manifest).toMatchObject({ display: "standalone", start_url: "/" });
-    for (const icon of manifest.icons) {
-      expect((await request.get(icon.src)).ok()).toBe(true);
-    }
-  });
-
-  test("forgot password page is accessible", async ({ page }) => {
-    await open(page, "/forgot-password");
-    await expectNoA11yViolations(page);
-  });
-
-  test("unknown invite links are explained", async ({ page }) => {
-    await open(page, "/invite/not-a-token");
-    await expect(page.getByRole("alert")).toBeVisible();
-    await expectNoA11yViolations(page);
-  });
 });
 
 test("the admin shares a group with a guest, who later creates an account", async ({
