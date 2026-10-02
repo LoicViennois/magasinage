@@ -54,7 +54,7 @@ e2e/                         Playwright + axe tests (run with `pnpm test:e2e`)
 - Route guards (`_authed` layout) are UX only. The backend checks above are
   what protect data.
 
-## Recipe: add a feature (example: expenses, for a Tricount-like app)
+## Recipe: add a feature (example: shared expenses)
 
 1. **Schema**: add the table in `convex/schema.ts` with `groupId:
 v.id("groups")` and an index starting with `groupId`, named after its

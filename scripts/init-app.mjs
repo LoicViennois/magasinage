@@ -1,7 +1,7 @@
 // Turns a fresh copy of the template into a named app.
 //
-//   pnpm run init:app --name "Tricount maison" --repo me/tricount \
-//     [--short-name Tricount] [--description "…"] [--locale fr|en] \
+//   pnpm run init:app --name "My app" --repo me/my-app \
+//     [--short-name "App"] [--description "…"] [--locale fr|en] \
 //     [--theme-color "#0f766e"]
 //
 // It rewrites src/config.ts, the Better Auth app name, package.json and
