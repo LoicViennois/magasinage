@@ -2,11 +2,11 @@
   "name": "magasinage",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.8.1",
+  "packageManager": "pnpm@12.19.0",
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": "24.21.0",
+      "version": "26.13.0",
       "onFail": "download"
     }
   },
