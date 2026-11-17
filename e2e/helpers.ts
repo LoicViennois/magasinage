@@ -68,3 +68,30 @@ export async function fillSignUp(
   await page.getByLabel("Mot de passe").fill(user.password);
   await page.getByRole("button", { name: submit }).click();
 }
+
+const FAKE_RESEND_URL = "http://127.0.0.1:3221";
+
+/**
+ * Waits for the latest email to `to` whose subject matches, as received by
+ * the fake Resend server (scripts/fake-resend.mjs), and returns its link.
+ */
+export async function linkFromEmail(to: string, subject: RegExp) {
+  let link: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        const response = await fetch(
+          `${FAKE_RESEND_URL}/emails?to=${encodeURIComponent(to)}`,
+        );
+        const { data } = (await response.json()) as {
+          data: Array<{ subject: string; text: string }>;
+        };
+        const email = data.filter((e) => subject.test(e.subject)).at(-1);
+        link = email?.text.match(/https?:\/\/\S+/)?.[0];
+        return link;
+      },
+      { message: `an email "${subject.source}" to ${to}`, timeout: 15_000 },
+    )
+    .toBeTruthy();
+  return link as string;
+}

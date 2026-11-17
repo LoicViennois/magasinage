@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const port = 3100;
+const fakeResendPort = 3221;
 
 const localConvex = {
   siteUrl: "http://127.0.0.1:3211",
@@ -35,6 +36,13 @@ export default defineConfig({
   // leave Vite running in its own process group and hang the teardown.
   webServer: [
     {
+      // Receives the emails the app sends (password resets, verification).
+      command: "node scripts/fake-resend.mjs",
+      url: `http://127.0.0.1:${fakeResendPort}/health`,
+      reuseExistingServer: !process.env.CI,
+      env: { FAKE_RESEND_PORT: String(fakeResendPort) },
+    },
+    {
       command: "node scripts/e2e-convex.mjs",
       // Better Auth's health route answers once the functions are deployed.
       url: `${localConvex.siteUrl}/api/auth/ok`,
@@ -44,11 +52,15 @@ export default defineConfig({
     },
     {
       // Waits for the backend, since Playwright may start both at once.
-      command: `node scripts/wait-for.mjs ${localConvex.siteUrl}/api/auth/ok && pnpm run auth:setup && pnpm exec vite dev --port ${port} --strictPort`,
+      command: `node scripts/wait-for.mjs ${localConvex.siteUrl}/api/auth/ok && pnpm run auth:setup && node scripts/e2e-email.mjs && pnpm exec vite dev --port ${port} --strictPort`,
       url: `http://localhost:${port}/login`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
-      env: { ...localConvex.env, APP_URL: `http://localhost:${port}` },
+      env: {
+        ...localConvex.env,
+        APP_URL: `http://localhost:${port}`,
+        FAKE_RESEND_PORT: String(fakeResendPort),
+      },
     },
   ],
 });

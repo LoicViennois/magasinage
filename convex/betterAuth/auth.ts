@@ -79,7 +79,11 @@ export const authComponent = createClient<DataModel, typeof schema>(
 export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
   const googleId = env.AUTH_GOOGLE_ID;
   const googleSecret = env.AUTH_GOOGLE_SECRET;
-  const email = getResendConfig(env.AUTH_RESEND_KEY, env.AUTH_RESEND_FROM);
+  const email = getResendConfig(
+    env.AUTH_RESEND_KEY,
+    env.AUTH_RESEND_FROM,
+    env.AUTH_RESEND_URL,
+  );
 
   return {
     appName: "Magasinage",

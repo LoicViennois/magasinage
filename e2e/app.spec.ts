@@ -3,6 +3,7 @@ import {
   ADMIN_STATE,
   expectNoA11yViolations,
   fillSignUp,
+  linkFromEmail,
   newUserPage,
   open,
   uniqueEmail,
@@ -96,11 +97,14 @@ test("the admin shares a group with a guest, who later creates an account", asyn
   await guest.getByRole("link", { name: "Créer un compte" }).click();
   await expect(guest.getByLabel("Nom", { exact: true })).toHaveValue("Gus");
   await expectNoA11yViolations(guest);
+  const gusEmail = uniqueEmail("gus");
   await fillSignUp(
     guest,
-    { name: "Gus", email: uniqueEmail("gus"), password: "password1234" },
+    { name: "Gus", email: gusEmail, password: "password1234" },
     "Créer le compte",
   );
+  // Confirming the address from the same browser keeps the guest's groups.
+  await open(guest, await linkFromEmail(gusEmail, /Confirm/));
   await expect(
     guest.getByRole("heading", { level: 1, name: "Vos groupes" }),
   ).toBeVisible();
@@ -124,11 +128,13 @@ test("the admin invites a friend to create an account without a group", async ({
   const friend = await newUserPage(browser);
   await open(friend, signupLink);
   await expectNoA11yViolations(friend);
+  const zoeEmail = uniqueEmail("zoe");
   await fillSignUp(
     friend,
-    { name: "Zoé", email: uniqueEmail("zoe"), password: "password1234" },
+    { name: "Zoé", email: zoeEmail, password: "password1234" },
     "Créer le compte",
   );
+  await open(friend, await linkFromEmail(zoeEmail, /Confirm/));
   await expect(
     friend.getByRole("heading", { level: 1, name: "Vos groupes" }),
   ).toBeVisible();
@@ -139,4 +145,58 @@ test("the admin invites a friend to create an account without a group", async ({
   const stranger = await newUserPage(browser);
   await open(stranger, signupLink);
   await expect(stranger.getByRole("alert")).toBeVisible();
+});
+
+test("a user resets a forgotten password", async ({ browser }) => {
+  // Rita gets an account from a sign-up link.
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/account");
+  await admin
+    .getByRole("button", { name: "Créer un lien d’inscription" })
+    .click();
+  const signupLink = await admin
+    .getByRole("textbox", { name: "Lien d’inscription" })
+    .inputValue();
+  const email = uniqueEmail("rita");
+  const rita = await newUserPage(browser);
+  await open(rita, signupLink);
+  await fillSignUp(
+    rita,
+    { name: "Rita", email, password: "old-password-1234" },
+    "Créer le compte",
+  );
+  await open(rita, await linkFromEmail(email, /Confirm/));
+  await expect(
+    rita.getByRole("heading", { level: 1, name: "Vos groupes" }),
+  ).toBeVisible();
+
+  // On another device, she asks for a reset link.
+  const device = await newUserPage(browser);
+  await open(device, "/login");
+  await device.getByRole("link", { name: "Mot de passe oublié ?" }).click();
+  await device.getByLabel("E-mail", { exact: true }).fill(email);
+  await device.getByRole("button", { name: "Envoyer le lien" }).click();
+  await expect(device.getByText(/un lien de réinitialisation/)).toBeVisible();
+  await expectNoA11yViolations(device);
+
+  // The emailed link lets her choose a new password.
+  await open(device, await linkFromEmail(email, /Reset/));
+  await device.getByLabel("Nouveau mot de passe").fill("new-password-5678");
+  await device.getByRole("button", { name: "Mettre à jour" }).click();
+  await expect(device.getByText(/mot de passe a été mis à jour/)).toBeVisible();
+  await expectNoA11yViolations(device);
+
+  // The old password no longer works; the new one does.
+  const signIn = async (password: string) => {
+    await open(device, "/login");
+    await device.getByLabel("E-mail", { exact: true }).first().fill(email);
+    await device.getByLabel("Mot de passe", { exact: true }).fill(password);
+    await device.getByRole("button", { name: "Se connecter" }).click();
+  };
+  await signIn("old-password-1234");
+  await expect(device.getByRole("alert")).toBeVisible();
+  await signIn("new-password-5678");
+  await expect(
+    device.getByRole("heading", { level: 1, name: "Vos groupes" }),
+  ).toBeVisible();
 });

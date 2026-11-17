@@ -23,6 +23,8 @@ pnpm test:e2e        # Playwright + axe on a local Convex backend
 
 `pnpm test:e2e` refuses to run while `.env.local` points to a cloud deployment: move it aside, or rely on CI. Install the browser once with `pnpm exec playwright install chromium`.
 
+Email works in the e2e tests as in production, but nothing leaves the machine: `scripts/fake-resend.mjs` stands in for the Resend API on port 3221, and `scripts/e2e-email.mjs` points the local backend at it (`AUTH_RESEND_URL`). Tests read the emails with `linkFromEmail` from `e2e/helpers.ts`. No Resend key or GitHub secret is needed.
+
 - Demo data: `pnpm exec convex env set SEED_DEMO_DATA true`, then `pnpm exec convex run seed:preview`.
 - Reset: `pnpm db:clear` empties every table of a dev or local deployment, after confirmation.
 

@@ -17,6 +17,9 @@ const app = defineApp({
     AUTH_GOOGLE_SECRET: v.optional(v.string()),
     AUTH_RESEND_KEY: v.optional(v.string()),
     AUTH_RESEND_FROM: v.optional(v.string()),
+    // Tests only: sends email to a fake Resend server instead of the real
+    // API (see scripts/fake-resend.mjs). Never set it in production.
+    AUTH_RESEND_URL: v.optional(v.string()),
   },
 });
 

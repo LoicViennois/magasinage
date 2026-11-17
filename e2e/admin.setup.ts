@@ -4,6 +4,7 @@ import {
   ADMIN_STATE,
   expectNoA11yViolations,
   fillSignUp,
+  linkFromEmail,
   newUserPage,
   open,
 } from "./helpers";
@@ -17,6 +18,8 @@ setup("admin account", async ({ browser }) => {
   if (new URL(page.url()).pathname === "/setup") {
     await expectNoA11yViolations(page);
     await fillSignUp(page, ADMIN, "Créer le compte administrateur");
+    // Email is on, as in production: the address must be confirmed.
+    await open(page, await linkFromEmail(ADMIN.email, /Confirm/));
   } else {
     await page.getByLabel("E-mail", { exact: true }).first().fill(ADMIN.email);
     await page.getByLabel("Mot de passe").fill(ADMIN.password);

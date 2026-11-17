@@ -1,4 +1,6 @@
-type ResendConfig = { apiKey: string; from: string };
+type ResendConfig = { apiKey: string; from: string; apiUrl: string };
+
+const RESEND_API_URL = "https://api.resend.com";
 
 /**
  * Returns the Resend configuration, or null when email is not configured.
@@ -8,15 +10,18 @@ type ResendConfig = { apiKey: string; from: string };
 export function getResendConfig(
   apiKey: string | undefined,
   from: string | undefined,
+  apiUrl: string | undefined,
 ): ResendConfig | null {
-  return apiKey && from ? { apiKey, from } : null;
+  return apiKey && from
+    ? { apiKey, from, apiUrl: (apiUrl ?? RESEND_API_URL).replace(/\/$/, "") }
+    : null;
 }
 
 export async function sendEmail(
   config: ResendConfig,
   message: { to: string; subject: string; text: string },
 ) {
-  const response = await fetch("https://api.resend.com/emails", {
+  const response = await fetch(`${config.apiUrl}/emails`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${config.apiKey}`,
