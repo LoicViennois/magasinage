@@ -4,6 +4,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: sunday
+      time: "10:00"
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 3
     open-pull-requests-limit: 5
     commit-message:
       # Gitmoji, like every other commit in this repository.
@@ -32,5 +37,13 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: sunday
+      time: "10:00"
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 3
     commit-message:
       prefix: "⬆️"
+    groups:
+      github-actions:
+        patterns: ["*"]
