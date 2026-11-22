@@ -5,7 +5,14 @@ import stylistic from "@stylistic/eslint-plugin";
 import { tanstackConfig } from "@tanstack/eslint-config";
 
 export default [
-  ...tanstackConfig,
+  ...tanstackConfig.map((config) =>
+    config.plugins?.["@stylistic"]
+      ? {
+          ...config,
+          plugins: { ...config.plugins, "@stylistic": stylistic },
+        }
+      : config,
+  ),
   ...convexPlugin.configs.recommended,
   {
     plugins: {
