@@ -27,7 +27,11 @@ export function AuthLayout({
       <div className="absolute top-3 right-3">
         <ThemeMenu />
       </div>
-      <Link to="/" className="text-lg font-semibold tracking-tight">
+      <Link
+        to="/"
+        className="flex items-center gap-2 text-lg font-semibold tracking-tight"
+      >
+        <img src="/icon.svg" alt="" className="size-7 rounded-lg" />
         {appConfig.name}
       </Link>
       <Card className="w-full max-w-sm">

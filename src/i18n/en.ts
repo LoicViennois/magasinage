@@ -45,8 +45,10 @@ export const en = {
       "Check your inbox: confirm your email address to finish signing up.",
     accountMenu: "Account menu",
     account: "Account",
+    nameUpdated: "Name updated.",
     validation: {
       nameRequired: "Enter your name.",
+      nameTooLong: "Use at most 80 characters.",
       emailInvalid: "Enter a valid email address.",
       passwordTooShort: "Use at least 8 characters.",
     },

@@ -5,7 +5,9 @@ import {
   internalQuery,
   query,
 } from "./_generated/server";
-import { getUser } from "./lib/functions";
+import { authedMutation, getUser } from "./lib/functions";
+import { enforceRateLimit } from "./lib/rateLimit";
+import { cleanText } from "./lib/validation";
 import { getUsableSignupInvitation } from "./signupInvitations";
 import {
   getProfileByAuthId,
@@ -32,6 +34,20 @@ export const me = query({
   returns: v.union(userValidator, v.null()),
   handler: async (ctx) => {
     return await getUser(ctx);
+  },
+});
+
+/**
+ * Updates the signed-in user's display name.
+ */
+export const updateName = authedMutation({
+  args: { name: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await enforceRateLimit(ctx, "write", ctx.user._id);
+    const name = cleanText(args.name, "Name", { max: 80 });
+    await ctx.db.patch("users", ctx.user._id, { name });
+    return null;
   },
 });
 

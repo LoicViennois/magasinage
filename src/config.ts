@@ -8,5 +8,5 @@ export const appConfig = {
   longName: "Magasinage | Liste de magasinage & comptabilité entre chums",
   description: "Liste de magasinage & comptabilité entre chums",
   locale: "fr" as Locale,
-  themeColor: "#171717",
+  themeColor: "#047857",
 };

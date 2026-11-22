@@ -42,7 +42,11 @@ function AuthedLayout() {
       </a>
       <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-4 px-4">
-          <Link to="/" className="font-semibold tracking-tight">
+          <Link
+            to="/"
+            className="flex items-center gap-2 font-semibold tracking-tight"
+          >
+            <img src="/icon.svg" alt="" className="size-6 rounded-md" />
             {appConfig.name}
           </Link>
           <div className="flex items-center gap-1">

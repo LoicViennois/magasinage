@@ -202,3 +202,33 @@ describe("sign-up links", () => {
     expect(await canSignUp(second.token)).toBe(false);
   });
 });
+
+describe("profile", () => {
+  test("a signed-in user can change their name @ACC-010", async () => {
+    const t = setup();
+    const admin = await createUser(t, "Admin", "admin");
+    const groupId = await admin.as.mutation(api.groups.create, {
+      name: "Maison",
+    });
+
+    await admin.as.mutation(api.users.updateName, { name: "  Loïc  " });
+
+    expect(await admin.as.query(api.users.me, {})).toMatchObject({
+      name: "Loïc",
+    });
+    const group = await admin.as.query(api.groups.get, { groupId });
+    expect(group.members).toMatchObject([
+      { userId: admin.userId, name: "Loïc" },
+    ]);
+
+    for (const bad of ["", "   ", "a".repeat(81)]) {
+      await expect(
+        admin.as.mutation(api.users.updateName, { name: bad }),
+      ).rejects.toEqual(errorCode("INVALID_ARGUMENT"));
+    }
+
+    await expect(
+      t.mutation(api.users.updateName, { name: "Anonyme" }),
+    ).rejects.toEqual(errorCode("UNAUTHENTICATED"));
+  });
+});

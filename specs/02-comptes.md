@@ -99,3 +99,17 @@ Un 👤 _compte_ créé avec un e-mail et un mot de passe n'est utilisable qu'ap
 avoir ouvert le lien de confirmation reçu par e-mail. Pour un 🎟️ _invité_ qui
 crée son 👤 _compte_, ce lien doit être ouvert dans le même navigateur pour
 garder ses 👥 _groupes_.
+
+## ACC-010 — Changer son nom
+
+Depuis la page `/account`, toute personne connectée avec un 👤 _compte_ peut
+modifier son nom (entre 1 et 80 caractères, espaces superflus retirés). Le
+nouveau nom apparaît dans le menu du 👤 _compte_ et parmi les 🧑‍🤝‍🧑 _membres_
+de ses 👥 _groupes_. Un nom vide ou trop long est refusé (`INVALID_ARGUMENT`).
+
+```gherkin
+Scénario: Changer son nom depuis la page Compte
+  Étant donné qu'un 👤 compte connecté s'appelle "Admin"
+  Quand il change son nom pour "Loïc" sur /account
+  Alors son nouveau nom "Loïc" s'affiche sur /account et dans ses 👥 groupes
+```

@@ -48,8 +48,10 @@ export const fr: Messages = {
       "Consultez votre boîte mail : confirmez votre adresse pour terminer l’inscription.",
     accountMenu: "Menu du compte",
     account: "Compte",
+    nameUpdated: "Nom mis à jour.",
     validation: {
       nameRequired: "Saisissez votre nom.",
+      nameTooLong: "Utilisez au plus 80 caractères.",
       emailInvalid: "Saisissez une adresse e-mail valide.",
       passwordTooShort: "Utilisez au moins 8 caractères.",
     },

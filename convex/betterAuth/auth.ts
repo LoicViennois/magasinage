@@ -161,6 +161,20 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
             }
           },
         },
+        update: {
+          before: async (user) => {
+            if (typeof user.name === "string") {
+              const name = user.name.trim();
+              if (name.length < 1 || name.length > 80) {
+                throw new APIError("BAD_REQUEST", {
+                  code: "INVALID_NAME",
+                  message: "Name must be between 1 and 80 characters.",
+                });
+              }
+              return { data: { ...user, name } };
+            }
+          },
+        },
       },
     },
     emailAndPassword: {

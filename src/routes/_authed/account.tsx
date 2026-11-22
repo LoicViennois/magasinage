@@ -13,6 +13,7 @@ import {
 import { AlternativeSignIn } from "#/features/auth/alternative-sign-in";
 import { SignupInviteSection } from "#/features/auth/signup-invite-section";
 import { SignUpForm } from "#/features/auth/sign-up-form";
+import { UpdateNameForm } from "#/features/auth/update-name-form";
 import { m } from "#/i18n";
 
 export const Route = createFileRoute("/_authed/account")({
@@ -34,14 +35,15 @@ function AccountPage() {
         </h1>
         <Card>
           <CardHeader>
-            <CardTitle>{me.name}</CardTitle>
+            <div className="flex items-center gap-2">
+              <CardTitle>{me.name}</CardTitle>
+              {me.kind === "admin" && <Badge variant="secondary">Admin</Badge>}
+            </div>
             <CardDescription>{me.email}</CardDescription>
           </CardHeader>
-          {me.kind === "admin" && (
-            <CardContent>
-              <Badge variant="secondary">Admin</Badge>
-            </CardContent>
-          )}
+          <CardContent>
+            <UpdateNameForm currentName={me.name} />
+          </CardContent>
         </Card>
         {me.kind === "admin" && <SignupInviteSection />}
       </div>

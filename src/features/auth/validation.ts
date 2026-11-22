@@ -1,6 +1,7 @@
 import { m } from "#/i18n";
 
 export const MIN_PASSWORD_LENGTH = 8;
+export const MAX_NAME_LENGTH = 80;
 
 export function validateEmail({ value }: { value: string }) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
@@ -15,5 +16,12 @@ export function validatePassword({ value }: { value: string }) {
 }
 
 export function validateName({ value }: { value: string }) {
-  return value.trim() ? undefined : m.auth.validation.nameRequired;
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return m.auth.validation.nameRequired;
+  }
+  if (trimmed.length > MAX_NAME_LENGTH) {
+    return m.auth.validation.nameTooLong;
+  }
+  return undefined;
 }

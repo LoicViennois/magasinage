@@ -260,3 +260,52 @@ test("a user resets a forgotten password @ACC-008", async ({ browser }) => {
     device.getByRole("heading", { level: 1, name: "Vos groupes" }),
   ).toBeVisible();
 });
+
+test("a user changes their name on the account page @ACC-010 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/account");
+  await admin
+    .getByRole("button", { name: "Créer un lien d’inscription" })
+    .click();
+  const signupLink = await admin
+    .getByRole("textbox", { name: "Lien d’inscription" })
+    .inputValue();
+
+  const email = uniqueEmail("sam");
+  const user = await newUserPage(browser);
+  await open(user, signupLink);
+  await fillSignUp(
+    user,
+    { name: "Sam", email, password: "password1234" },
+    "Créer le compte",
+  );
+  await open(user, await linkFromEmail(email, /Confirm/));
+  await expect(
+    user.getByRole("heading", { level: 1, name: "Vos groupes" }),
+  ).toBeVisible();
+
+  // Create a group so we can verify the new name appears in the members list.
+  await user.getByLabel("Nom du nouveau groupe").fill("Courses");
+  await user.getByRole("button", { name: "Créer le groupe" }).click();
+  await expect(
+    user.getByRole("heading", { level: 1, name: "Courses" }),
+  ).toBeVisible();
+  const groupUrl = user.url();
+
+  // Change name from /account.
+  await open(user, "/account");
+  await expect(user.getByLabel("Nom", { exact: true })).toHaveValue("Sam");
+  await expectNoA11yViolations(user);
+  await user.getByLabel("Nom", { exact: true }).fill("Samuel");
+  await user.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(user.getByText("Samuel")).toBeVisible();
+
+  // Persists across reload and shows in the group's members tab.
+  await open(user, "/account");
+  await expect(user.getByLabel("Nom", { exact: true })).toHaveValue("Samuel");
+  await open(user, groupUrl);
+  await user.getByRole("tab", { name: "Membres" }).click();
+  await expect(user.getByText("Samuel")).toBeVisible();
+});
