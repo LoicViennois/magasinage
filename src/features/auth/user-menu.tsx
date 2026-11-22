@@ -30,16 +30,10 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            className="rounded-full"
-            aria-label={m.auth.accountMenu}
-          />
-        }
+        render={<Button variant="ghost" size="icon" className="rounded-full" />}
       >
-        <Avatar>
+        <span className="sr-only">{m.auth.accountMenu}</span>
+        <Avatar aria-hidden="true">
           {me?.image && <AvatarImage src={me.image} alt="" />}
           <AvatarFallback>{me ? initials(me.name) : ""}</AvatarFallback>
         </Avatar>
