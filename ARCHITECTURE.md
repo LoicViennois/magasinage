@@ -29,6 +29,8 @@ src/
   components/app/            App-wide building blocks (route status, form messages)
   lib/                       env, auth client/server, errors, toasts, token cache
 e2e/                         Playwright + axe tests (run with `pnpm test:e2e`)
+specs/                       Requirements with stable ids; the source of truth
+scripts/specs/               Traceability, protected tests and the PR spec report
 ```
 
 ## Security model
@@ -56,6 +58,9 @@ e2e/                         Playwright + axe tests (run with `pnpm test:e2e`)
 
 ## Recipe: add a feature (example: shared expenses)
 
+0. **Spec first**: describe the feature in `specs/07-depenses.md` (in French) with stable
+   ids (`EXP-001 — …`), scenarios, decision tables and invariants, and get
+   the spec approved before writing code. See [specs/README.md](specs/README.md).
 1. **Schema**: add the table in `convex/schema.ts` with `groupId:
 v.id("groups")` and an index starting with `groupId`, named after its
    fields (`by_groupId_and_paidAt`).
@@ -66,7 +71,9 @@ v.id("groups")` and an index starting with `groupId`, named after its
 3. **Cleanup**: delete the new table's rows in `groups.deleteGroupData`.
 4. **Tests**: add cases to a `convex/expenses.test.ts`, at least "a
    non-member gets NOT_FOUND" and the main happy path. Use `setup()` and
-   `createUser()` from `convex/test.setup.ts`.
+   `createUser()` from `convex/test.setup.ts`. End each test title with the
+   ids it verifies (`… @EXP-001`); read decision tables with
+   `inject("specTables")["EXP-002"]`.
 5. **UI**: add components under `src/features/expenses/` and a route under
    `src/routes/_authed/`. Read data with `useQuery(api.expenses.list, …)`,
    call mutations with `useMutation`, and report failures with
@@ -77,7 +84,7 @@ v.id("groups")` and an index starting with `groupId`, named after its
    `aria-label`, use the shadcn components (they handle focus and ARIA),
    and extend `e2e/app.spec.ts` with `expectNoA11yViolations` on the new
    page.
-8. Run `pnpm run typecheck && pnpm test && pnpm test:e2e`.
+8. Run `pnpm run typecheck && pnpm test && pnpm specs:check && pnpm test:e2e`.
 
 ## Conventions
 

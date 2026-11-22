@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  test,
+  vi,
+} from "vitest";
 import { api } from "./_generated/api";
 import { createUser, setup } from "./test.setup";
 
@@ -6,7 +14,7 @@ const errorCode = (code: string) =>
   expect.objectContaining({ data: expect.objectContaining({ code }) });
 
 describe("authentication", () => {
-  test("anonymous callers are rejected", async () => {
+  test("anonymous callers are rejected @ACC-007", async () => {
     const t = setup();
     await expect(t.query(api.groups.list, {})).rejects.toThrow();
     await expect(
@@ -16,7 +24,7 @@ describe("authentication", () => {
 });
 
 describe("groups", () => {
-  test("the creator becomes owner and sees the group", async () => {
+  test("the creator becomes owner and sees the group @GRP-001 @GRP-005", async () => {
     const t = setup();
     const ana = await createUser(t, "Ana");
     const groupId = await ana.as.mutation(api.groups.create, {
@@ -28,7 +36,7 @@ describe("groups", () => {
     expect(await ana.as.query(api.groups.list, {})).toHaveLength(1);
   });
 
-  test("non-members cannot read or write a group", async () => {
+  test("non-members cannot read or write a group @GRP-002", async () => {
     const t = setup();
     const ana = await createUser(t, "Ana");
     const eve = await createUser(t, "Eve");
@@ -48,7 +56,7 @@ describe("groups", () => {
     ).rejects.toEqual(errorCode("NOT_FOUND"));
   });
 
-  test("members cannot manage other members", async () => {
+  test("members cannot manage other members @GRP-003", async () => {
     const t = setup();
     const ana = await createUser(t, "Ana");
     const bob = await createUser(t, "Bob");
@@ -69,7 +77,7 @@ describe("groups", () => {
     ).rejects.toEqual(errorCode("FORBIDDEN"));
   });
 
-  test("the last owner cannot leave", async () => {
+  test("the last owner cannot leave @GRP-004", async () => {
     const t = setup();
     const ana = await createUser(t, "Ana");
     const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
@@ -78,11 +86,33 @@ describe("groups", () => {
     ).rejects.toEqual(errorCode("CONFLICT"));
   });
 
-  test("validates names", async () => {
+  test("validates names @GRP-005", async () => {
     const t = setup();
     const ana = await createUser(t, "Ana");
     await expect(
       ana.as.mutation(api.groups.create, { name: "   " }),
+    ).rejects.toEqual(errorCode("INVALID_ARGUMENT"));
+  });
+
+  test("only owners can rename a group @GRP-008", async () => {
+    const t = setup();
+    const ana = await createUser(t, "Ana");
+    const bob = await createUser(t, "Bob");
+    const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
+    const { token } = await ana.as.mutation(api.invitations.create, {
+      groupId,
+    });
+    await bob.as.mutation(api.invitations.accept, { token });
+
+    await ana.as.mutation(api.groups.rename, { groupId, name: " Chalet " });
+    expect((await bob.as.query(api.groups.get, { groupId })).name).toBe(
+      "Chalet",
+    );
+    await expect(
+      bob.as.mutation(api.groups.rename, { groupId, name: "Mine" }),
+    ).rejects.toEqual(errorCode("FORBIDDEN"));
+    await expect(
+      ana.as.mutation(api.groups.rename, { groupId, name: "  " }),
     ).rejects.toEqual(errorCode("INVALID_ARGUMENT"));
   });
 });
@@ -95,7 +125,7 @@ describe("invitations", () => {
     vi.useRealTimers();
   });
 
-  test("an invite link adds the user as member, once", async () => {
+  test("an invite link adds the user as member, once @INV-001", async () => {
     const t = setup();
     const ana = await createUser(t, "Ana");
     const bob = await createUser(t, "Bob");
@@ -117,27 +147,88 @@ describe("invitations", () => {
     expect(group.myRole).toBe("member");
   });
 
-  test("expired and unknown links are rejected", async () => {
+  test("a member can revoke an invite link @INV-004", async () => {
     const t = setup();
     const ana = await createUser(t, "Ana");
     const bob = await createUser(t, "Bob");
+    const carol = await createUser(t, "Carol");
     const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
     const { token } = await ana.as.mutation(api.invitations.create, {
       groupId,
     });
+    await bob.as.mutation(api.invitations.accept, { token });
+    const [invitation] = await bob.as.query(api.invitations.listForGroup, {
+      groupId,
+      now: Date.now(),
+    });
 
-    vi.advanceTimersByTime(8 * 24 * 60 * 60 * 1000);
+    await bob.as.mutation(api.invitations.revoke, {
+      invitationId: invitation._id,
+    });
     await expect(
-      bob.as.mutation(api.invitations.accept, { token }),
-    ).rejects.toEqual(errorCode("NOT_FOUND"));
-    await expect(
-      bob.as.mutation(api.invitations.accept, { token: "guess" }),
+      carol.as.mutation(api.invitations.accept, { token }),
     ).rejects.toEqual(errorCode("NOT_FOUND"));
   });
+
+  test("a regular member with an account can create an invite link @INV-005", async () => {
+    const t = setup();
+    const ana = await createUser(t, "Ana");
+    const bob = await createUser(t, "Bob");
+    const carol = await createUser(t, "Carol");
+    const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
+    const { token: firstToken } = await ana.as.mutation(
+      api.invitations.create,
+      { groupId },
+    );
+    await bob.as.mutation(api.invitations.accept, { token: firstToken });
+
+    const { token: bobToken } = await bob.as.mutation(api.invitations.create, {
+      groupId,
+    });
+    await carol.as.mutation(api.invitations.accept, { token: bobToken });
+
+    const group = await carol.as.query(api.groups.get, { groupId });
+    expect(group.myRole).toBe("member");
+    expect(group.members).toHaveLength(3);
+  });
+
+  // One test per row of the table in specs/04-invitations.md (INV-002).
+  const expiryCases = inject("specTables")["INV-002"].map((row) => ({
+    link: row["Lien"],
+    days: Number(row["Âge (jours)"]),
+    expected: row["Résultat"],
+  }));
+  test.for(expiryCases)(
+    "link $link, $days days old: $expected @INV-002",
+    async ({ link, days, expected }) => {
+      const t = setup();
+      const ana = await createUser(t, "Ana");
+      const bob = await createUser(t, "Bob");
+      const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
+      const { token } = await ana.as.mutation(api.invitations.create, {
+        groupId,
+      });
+      if (link !== "valide" && link !== "inventé") {
+        throw new Error(`Unknown link kind in specs: ${link}`);
+      }
+
+      vi.advanceTimersByTime(days * 24 * 60 * 60 * 1000);
+      const accept = bob.as.mutation(api.invitations.accept, {
+        token: link === "valide" ? token : "guess",
+      });
+      if (expected === "membre") {
+        await accept;
+        const group = await bob.as.query(api.groups.get, { groupId });
+        expect(group.myRole).toBe("member");
+      } else {
+        await expect(accept).rejects.toEqual(errorCode(expected));
+      }
+    },
+  );
 });
 
 describe("items", () => {
-  test("members share the list and changes are visible to all", async () => {
+  test("members share the list and changes are visible to all @ITM-001 @ITM-002", async () => {
     const t = setup();
     const ana = await createUser(t, "Ana");
     const bob = await createUser(t, "Bob");
@@ -165,7 +256,7 @@ describe("items", () => {
     );
   });
 
-  test("a removed member loses access immediately", async () => {
+  test("a removed member loses access immediately @GRP-007", async () => {
     const t = setup();
     const ana = await createUser(t, "Ana");
     const bob = await createUser(t, "Bob");
@@ -187,6 +278,27 @@ describe("items", () => {
       errorCode("NOT_FOUND"),
     );
   });
+
+  test("a list holds at most 500 items to do @ITM-003", async () => {
+    const t = setup();
+    const ana = await createUser(t, "Ana");
+    const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 499; i++) {
+        await ctx.db.insert("items", {
+          groupId,
+          text: `Item ${i}`,
+          completed: false,
+          createdBy: ana.userId,
+        });
+      }
+    });
+
+    await ana.as.mutation(api.items.add, { groupId, text: "Le 500e" });
+    await expect(
+      ana.as.mutation(api.items.add, { groupId, text: "Le 501e" }),
+    ).rejects.toEqual(errorCode("CONFLICT"));
+  });
 });
 
 describe("group deletion", () => {
@@ -197,7 +309,7 @@ describe("group deletion", () => {
     vi.useRealTimers();
   });
 
-  test("deletes memberships, invitations and items in the background", async () => {
+  test("deletes memberships, invitations and items in the background @GRP-006", async () => {
     const t = setup();
     const ana = await createUser(t, "Ana");
     const groupId = await ana.as.mutation(api.groups.create, { name: "G" });

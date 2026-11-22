@@ -19,7 +19,11 @@ pnpm dev
 pnpm run lint && pnpm run check && pnpm run typecheck
 pnpm test            # unit and authorization tests
 pnpm test:e2e        # Playwright + axe on a local Convex backend
+pnpm specs:check     # every requirement in specs/ is traced to its tests
+pnpm test:e2e:report # e2e with videos and traces, opens the HTML report
 ```
+
+What the app must do is written in [specs/](specs/README.md). Each pull request gets a comment with the compliance matrix: which requirements pass, fail or have no test, and which kinds of tests cover them.
 
 `pnpm test:e2e` refuses to run while `.env.local` points to a cloud deployment: move it aside, or rely on CI. Install the browser once with `pnpm exec playwright install chromium`.
 

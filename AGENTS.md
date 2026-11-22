@@ -34,7 +34,30 @@ Convex agent skills for common tasks can be installed by running
 Read [ARCHITECTURE.md](ARCHITECTURE.md) before adding a feature. In short: scope data by
 `groupId`, use `authedQuery`/`authedMutation` and `requireMember`, bound every read, add
 strings to `src/i18n/en.ts` and `fr.ts`, and cover authorization in `convex/*.test.ts`.
-Run `pnpm run typecheck && pnpm test && pnpm test:e2e` before pushing.
+Run `pnpm run typecheck && pnpm test && pnpm specs:check && pnpm test:e2e` before pushing.
+
+## Specs
+
+The owner reads specs and test reports, not code. Follow [specs/README.md](specs/README.md):
+
+- A new feature starts with its requirements in `specs/*.md`. Write the tests from the spec,
+  tagged with the requirement ids in their titles (`@EXP-001`), and show them failing before
+  writing the code.
+- Never modify or delete a test tagged `@ID` to make it pass. If a tagged test must change,
+  declare why in the PR description (`test-change: EXP-001 bugfix|refactor|spec|weak-test`);
+  CI checks the proof. A bug fix starts with a test that fails on `main`.
+- If the expected behavior changes, change the spec first, in the same PR.
+- Never delete a requirement or reuse its id: mark it `Statut : obsolète` with the date and its
+  replacement, and remove or reassign the tests that cite it.
+- Use the business terms of `specs/01-lexique.md` with their icon, as in `👥 _groupe_`; add a new term
+  to the glossary before using it.
+- Run `pnpm specs:check` before pushing.
+
+## Languages
+
+- `specs/` is in French: file names, requirements and business terms.
+- Everything else is in English: code, tests, commit messages, PR titles and descriptions, PR
+  comments and CI output.
 
 ## Commits & Push
 

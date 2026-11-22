@@ -1,0 +1,93 @@
+name: Specs
+
+# Enforces the spec workflow on pull requests (see specs/README.md):
+# requirements are traced to tests, protected tests change only with a
+# declared reason, and bug fix tests must fail on main. Runs again when the
+# description or labels change, since they carry those declarations.
+# Pull requests to any branch, so stacked pull requests are checked too.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: specs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: Traceability and protected tests
+    runs-on: ubuntu-latest
+    outputs:
+      bugfix: ${{ steps.guard.outputs.bugfix }}
+    env:
+      SPECS_BASE: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up pnpm and Node.js
+        uses: pnpm/setup@v3
+        with:
+          cache: true
+
+      - name: Every requirement is traced to its tests
+        run: pnpm run specs:check
+
+      - name: Modified tests have a declared reason
+        id: guard
+        if: ${{ !cancelled() }}
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          status=0
+          pnpm run specs:guard || status=$?
+          echo "bugfix=$(jq -c .bugfix reports/test-guard.json)" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+  bugfix-proof:
+    name: Bug fix tests fail on main
+    needs: guard
+    if: ${{ !cancelled() && needs.guard.outputs.bugfix != '' && needs.guard.outputs.bugfix != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BASE: ${{ github.event.pull_request.base.sha }}
+      BUGFIX: ${{ needs.guard.outputs.bugfix }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up pnpm and Node.js
+        uses: pnpm/setup@v3
+        with:
+          cache: true
+
+      # The app code of main, with the test code of this branch.
+      - name: Prepare main with the new tests
+        run: |
+          base="$RUNNER_TEMP/base"
+          git worktree add --detach "$base" "$BASE"
+          for path in specs scripts/specs e2e vitest.config.ts playwright.config.ts \
+            $(git ls-files 'convex/*.test.ts' 'convex/test.setup.ts' 'src/**/*.test.ts' 'src/**/*.test.tsx'); do
+            mkdir -p "$base/$(dirname "$path")"
+            cp -R "$path" "$base/$(dirname "$path")/"
+          done
+          jq -n --argjson bugfix "$BUGFIX" '{bugfix: $bugfix}' > "$RUNNER_TEMP/guard.json"
+          cd "$base" && pnpm install --frozen-lockfile
+
+      - name: Install Playwright browser
+        if: ${{ contains(env.BUGFIX, '"e2e/') }}
+        working-directory: ${{ runner.temp }}/base
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Each bug fix test fails on main
+        working-directory: ${{ runner.temp }}/base
+        run: node "$GITHUB_WORKSPACE/scripts/specs/proof.ts" "$RUNNER_TEMP/guard.json" "$RUNNER_TEMP/bugfix-proof.json"

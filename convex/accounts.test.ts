@@ -21,7 +21,7 @@ async function joinAsGuest(
 }
 
 describe("first launch", () => {
-  test("the first account becomes admin, the next ones users", async () => {
+  test("the first account becomes admin, the next ones users @ACC-001", async () => {
     const t = setup();
     expect(await t.query(api.users.setupStatus, {})).toEqual({
       needsAdmin: true,
@@ -59,7 +59,7 @@ describe("first launch", () => {
 });
 
 describe("sign-up gate", () => {
-  test("anyone may create the first account", async () => {
+  test("anyone may create the first account @ACC-001", async () => {
     const t = setup();
     expect(
       await t.query(internal.users.canCreateAccount, {
@@ -69,7 +69,7 @@ describe("sign-up gate", () => {
     ).toBe(true);
   });
 
-  test("afterwards, only guests who joined a group may", async () => {
+  test("afterwards, only guests who joined a group may @ACC-002 @ACC-003", async () => {
     const t = setup();
     const admin = await createUser(t, "Admin", "admin");
     expect(
@@ -100,7 +100,7 @@ describe("sign-up gate", () => {
 });
 
 describe("guests", () => {
-  test("can use a shared list but not create groups or invite", async () => {
+  test("can use a shared list but not create groups or invite @ACC-006", async () => {
     const t = setup();
     const admin = await createUser(t, "Admin", "admin");
     const { groupId, guest } = await joinAsGuest(t, admin, "Gus");
@@ -121,7 +121,7 @@ describe("guests", () => {
     ).rejects.toEqual(errorCode("ACCOUNT_REQUIRED"));
   });
 
-  test("keep their groups and items when they get an account", async () => {
+  test("keep their groups and items when they get an account @ACC-003", async () => {
     const t = setup();
     const admin = await createUser(t, "Admin", "admin");
     const { groupId, guest } = await joinAsGuest(t, admin, "Gus");
@@ -156,7 +156,7 @@ describe("sign-up links", () => {
     vi.useRealTimers();
   });
 
-  test("only the admin can create them", async () => {
+  test("only the admin can create them @ACC-004", async () => {
     const t = setup();
     await createUser(t, "Admin", "admin");
     const user = await createUser(t, "Bob", "user");
@@ -168,7 +168,7 @@ describe("sign-up links", () => {
     }
   });
 
-  test("let one person create an account, once, within 7 days", async () => {
+  test("let one person create an account, once, within 7 days @ACC-005", async () => {
     const t = setup();
     const admin = await createUser(t, "Admin", "admin");
     const { token } = await admin.as.mutation(api.signupInvitations.create, {});

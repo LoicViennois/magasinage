@@ -1,6 +1,7 @@
 // Points the local Convex backend of the end-to-end tests at the fake
 // Resend server (scripts/fake-resend.mjs), so email features are on, as in
-// production, and tests can read the emails. Refuses any other deployment.
+// production, and tests can read the emails. Also raises the app rate
+// limits (RATE_LIMIT_SCALE). Refuses any other deployment.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
@@ -18,6 +19,8 @@ const values = {
   AUTH_RESEND_KEY: "re_e2e_fake_key",
   AUTH_RESEND_FROM: "Magasinage <noreply@example.com>",
   AUTH_RESEND_URL: `http://127.0.0.1:${port}`,
+  // The suite runs as one admin: without this, it would be throttled.
+  RATE_LIMIT_SCALE: "100",
 };
 for (const [name, value] of Object.entries(values)) {
   execFileSync("pnpm", ["exec", "convex", "env", "set", name, value], {

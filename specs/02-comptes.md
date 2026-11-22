@@ -1,0 +1,101 @@
+# Comptes
+
+Qui peut entrer dans l'app, et avec quelle sorte de 👤 _compte_ :
+👑 _administrateur_, 🙂 _utilisateur_ ou 🎟️ _invité_ (voir le
+[lexique](01-lexique.md)).
+
+## ACC-001 — Le premier 👤 _compte_ devient 👑 _administrateur_
+
+Au premier lancement, la page `/setup` crée le 👤 _compte_ de
+l'👑 _administrateur_. Les 👤 _comptes_ suivants sont des 🙂 _utilisateurs_,
+et `/setup` n'est plus accessible.
+
+```gherkin
+Scénario: Premier lancement
+  Étant donné qu'aucun 👤 compte n'existe
+  Quand quelqu'un crée un 👤 compte sur /setup
+  Alors ce 👤 compte est 👑 administrateur
+  Et le 👤 compte créé ensuite est un simple 🙂 utilisateur
+```
+
+## ACC-002 — Les inconnus ne peuvent pas créer de 👤 _compte_
+
+Sans 📨 _lien d'inscription_ ni ✉️ _lien d'invitation_, il est impossible de
+créer un 👤 _compte_. La page de connexion ne propose pas d'inscription.
+
+## ACC-003 — Un 🎟️ _invité_ peut créer un 👤 _compte_ et garde ses 👥 _groupes_
+
+Un 🎟️ _invité_ qui a rejoint un 👥 _groupe_ peut créer un 👤 _compte_. Il
+retrouve alors ses 👥 _groupes_ et les 🛒 _éléments_ qu'il a ajoutés, et peut
+créer ses propres 👥 _groupes_. Un 🎟️ _invité_ qui n'a rejoint aucun
+👥 _groupe_ ne peut pas créer de 👤 _compte_.
+
+```gherkin
+Scénario: Gus passe d'🎟️ invité à 🙂 utilisateur
+  Étant donné que Gus a rejoint le 👥 groupe "Famille" en 🎟️ invité
+  Quand Gus crée un 👤 compte depuis le lien "Créer un compte"
+  Alors son prénom est prérempli
+  Et il voit toujours le 👥 groupe "Famille"
+  Et il peut créer un nouveau 👥 groupe
+```
+
+## ACC-004 — Seul l'👑 _administrateur_ crée des 📨 _liens d'inscription_
+
+Depuis la page `/account`, l'👑 _administrateur_ crée un 📨 _lien d'inscription_
+qui permet à un ami de créer un 👤 _compte_ sans passer par un 👥 _groupe_.
+Si un 🙂 _utilisateur_ ou un 🎟️ _invité_ tente de créer un
+📨 _lien d'inscription_, il reçoit `FORBIDDEN`. Recevoir et utiliser un tel lien
+reste ouvert à tous (voir ACC-005).
+
+## ACC-005 — Un 📨 _lien d'inscription_ sert une seule fois, pendant 7 jours
+
+Un 📨 _lien d'inscription_ permet de créer **un** 👤 _compte_. Il est
+inutilisable après usage ou après 7 jours. Un lien inventé est refusé.
+
+Un 🎟️ _invité_ peut lui aussi utiliser un 📨 _lien d'inscription_ : il garde
+alors ses 👥 _groupes_, comme en ACC-003, et le lien est consommé, même si
+l'🎟️ _invité_ aurait pu créer son 👤 _compte_ sans lui.
+
+```gherkin
+Scénario: Lou, 🎟️ invité, crée son 👤 compte avec un 📨 lien d'inscription
+  Étant donné que Lou a rejoint le 👥 groupe "Voisins" en 🎟️ invité
+  Et que l'👑 administrateur lui envoie un 📨 lien d'inscription
+  Quand Lou crée un 👤 compte depuis ce lien, dans le même navigateur
+  Et confirme son adresse e-mail
+  Alors il voit toujours le 👥 groupe "Voisins"
+  Et il peut créer un nouveau 👥 groupe
+  Et le 📨 lien d'inscription ne fonctionne plus
+```
+
+## ACC-006 — Un 🎟️ _invité_ utilise les 📝 _listes_ mais ne crée ni 👥 _groupe_ ni invitation
+
+Un 🎟️ _invité_ peut ajouter et cocher des 🛒 _éléments_. Il ne peut pas créer
+de 👥 _groupe_, créer de ✉️ _lien d'invitation_, ni devenir
+🔑 _propriétaire_ (`ACCOUNT_REQUIRED`).
+
+## ACC-007 — L'app est réservée aux personnes connectées
+
+Une page protégée redirige vers la connexion, puis revient à la page
+demandée. Côté serveur, tout appel anonyme est refusé (`UNAUTHENTICATED`).
+
+## ACC-008 — Réinitialiser son mot de passe
+
+Depuis « Mot de passe oublié », un 🙂 _utilisateur_ reçoit un e-mail avec un
+lien pour choisir un nouveau mot de passe (au moins 8 caractères). L'ancien
+mot de passe ne fonctionne plus.
+
+```gherkin
+Scénario: Rita a oublié son mot de passe
+  Étant donné que Rita est une 🙂 utilisatrice
+  Quand elle demande un lien depuis « Mot de passe oublié »
+  Et qu'elle choisit un nouveau mot de passe depuis l'e-mail reçu
+  Alors elle se connecte avec le nouveau mot de passe
+  Et l'ancien est refusé
+```
+
+## ACC-009 — Confirmer son adresse e-mail
+
+Un 👤 _compte_ créé avec un e-mail et un mot de passe n'est utilisable qu'après
+avoir ouvert le lien de confirmation reçu par e-mail. Pour un 🎟️ _invité_ qui
+crée son 👤 _compte_, ce lien doit être ouvert dans le même navigateur pour
+garder ses 👥 _groupes_.

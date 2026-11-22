@@ -1,5 +1,6 @@
-import { expect, test as setup } from "@playwright/test";
 import {
+  expect,
+  test as setup,
   ADMIN,
   ADMIN_STATE,
   expectNoA11yViolations,
@@ -11,7 +12,7 @@ import {
 
 // Runs before the other projects: creates the admin on first launch, or
 // signs it in when the deployment already has it.
-setup("admin account", async ({ browser }) => {
+setup("admin account @ACC-001 @ACC-009", async ({ browser }) => {
   const page = await newUserPage(browser);
   await open(page, "/login");
 

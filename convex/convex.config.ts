@@ -20,6 +20,9 @@ const app = defineApp({
     // Tests only: sends email to a fake Resend server instead of the real
     // API (see scripts/fake-resend.mjs). Never set it in production.
     AUTH_RESEND_URL: v.optional(v.string()),
+    // Tests only: multiplies every app rate limit, so the end-to-end suite,
+    // which runs as one admin, is not throttled. Never set it in production.
+    RATE_LIMIT_SCALE: v.optional(v.string()),
   },
 });
 

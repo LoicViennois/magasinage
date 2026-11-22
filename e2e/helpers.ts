@@ -1,6 +1,54 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect } from "@playwright/test";
-import type { Browser, BrowserContextOptions, Page } from "@playwright/test";
+import { test as base, expect } from "@playwright/test";
+import type {
+  Browser,
+  BrowserContextOptions,
+  Page,
+  TestInfo,
+} from "@playwright/test";
+
+/** Pages opened with newUserPage during the current test. */
+const userPages: Array<Page> = [];
+
+function videoMode(testInfo: TestInfo) {
+  const video = testInfo.project.use.video;
+  return typeof video === "string" ? video : (video?.mode ?? "off");
+}
+
+/**
+ * Playwright records videos only for the contexts it creates itself. This
+ * fixture closes the contexts of newUserPage at the end of each test and
+ * attaches their videos, so they appear in reports like the others.
+ */
+export const test = base.extend<{ userPageVideos: void }>({
+  userPageVideos: [
+    // Playwright requires the destructuring pattern, even when empty.
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, use, testInfo) => {
+      userPages.length = 0;
+      await use();
+      const failed = testInfo.status !== testInfo.expectedStatus;
+      const mode = videoMode(testInfo);
+      const keep =
+        mode === "on" || (failed && mode.startsWith("retain-on-failure"));
+      for (const [index, page] of userPages.entries()) {
+        const video = page.video();
+        await page.context().close();
+        if (!video) continue;
+        if (keep) {
+          await testInfo.attach(`video-${index + 1}`, {
+            path: await video.path(),
+            contentType: "video/webm",
+          });
+        } else {
+          await video.delete();
+        }
+      }
+    },
+    { auto: true },
+  ],
+});
+export { expect };
 
 export const ADMIN = {
   name: "Admin E2E",
@@ -47,11 +95,17 @@ export async function newUserPage(
   options: BrowserContextOptions = {},
 ) {
   const ip = `10.${rand()}.${rand()}.${rand()}`;
+  const testInfo = test.info();
   const context = await browser.newContext({
     ...options,
     extraHTTPHeaders: { "x-forwarded-for": ip },
+    ...(videoMode(testInfo) === "off"
+      ? {}
+      : { recordVideo: { dir: testInfo.outputPath("videos") } }),
   });
-  return context.newPage();
+  const page = await context.newPage();
+  userPages.push(page);
+  return page;
 }
 
 function rand() {

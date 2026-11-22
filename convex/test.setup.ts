@@ -12,6 +12,13 @@ export const modules = import.meta.glob([
   "!./betterAuth/**",
 ]);
 
+declare module "vitest" {
+  // Decision tables from specs/, provided by scripts/specs/vitest-setup.ts.
+  export interface ProvidedContext {
+    specTables: Record<string, Array<Record<string, string>>>;
+  }
+}
+
 export function setup() {
   const t = convexTest(schema, modules);
   rateLimiter.register(t);

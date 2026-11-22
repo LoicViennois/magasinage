@@ -12,17 +12,32 @@ const localConvex = {
   },
 };
 
+// `pnpm test:e2e:report` records everything and opens the HTML report.
+// CI writes JSON results for the spec report on pull requests, and keeps
+// traces and screenshots of failures.
+const fullReport = process.env.npm_lifecycle_event === "test:e2e:report";
+const ci = !!process.env.CI;
+
 // End-to-end tests run the real app against a local Convex backend
 // (anonymous mode, no Convex account needed). Mobile only while prototyping.
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
+  // Tests follow several people through a whole journey, emails included:
+  // the default 30 s per test is too short on slow CI runners.
+  timeout: 90_000,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? "github" : "list",
+  reporter: fullReport
+    ? [["list"], ["html", { open: "always" }]]
+    : ci
+      ? [["github"], ["json", { outputFile: "reports/playwright.json" }]]
+      : "list",
   use: {
     baseURL: `http://localhost:${port}`,
-    trace: "retain-on-failure",
+    trace: fullReport ? "on" : "retain-on-failure",
+    video: fullReport ? "on" : "off",
+    screenshot: fullReport ? "on" : "only-on-failure",
   },
   projects: [
     { name: "setup", testMatch: /admin\.setup\.ts/ },

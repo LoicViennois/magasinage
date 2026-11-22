@@ -1,6 +1,7 @@
 import { HOUR, MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
 import type { RateLimitConfig } from "@convex-dev/rate-limiter";
 import { components } from "../_generated/api";
+import { env } from "../_generated/server";
 import type { MutationCtx } from "../_generated/server";
 import { appError } from "./errors";
 
@@ -28,12 +29,27 @@ export type RateLimitName = keyof typeof limits;
 
 export const rateLimiter = new RateLimiter(components.rateLimiter, limits);
 
+/** The end-to-end tests raise every limit (RATE_LIMIT_SCALE). */
+export function scaled(config: RateLimitConfig, scale: number) {
+  if (!Number.isFinite(scale) || scale <= 1) return config;
+  return {
+    ...config,
+    rate: config.rate * scale,
+    capacity: (config.capacity ?? config.rate) * scale,
+  };
+}
+
 export async function enforceRateLimit(
   ctx: MutationCtx,
   name: RateLimitName,
   key: string,
 ) {
-  const { ok, retryAfter } = await rateLimiter.limit(ctx, name, { key });
+  // Named as a plain string so the scaled config can be passed inline.
+  const inlineName: string = name;
+  const { ok, retryAfter } = await rateLimiter.limit(ctx, inlineName, {
+    key,
+    config: scaled(limits[name], Number(env.RATE_LIMIT_SCALE ?? 1)),
+  });
   if (!ok) {
     const seconds = Math.ceil(retryAfter / 1000);
     throw appError(

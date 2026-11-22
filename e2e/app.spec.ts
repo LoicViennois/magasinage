@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
 import {
+  expect,
+  test,
   ADMIN_STATE,
   expectNoA11yViolations,
   fillSignUp,
@@ -10,7 +11,7 @@ import {
 } from "./helpers";
 
 test.describe("signed out", () => {
-  test("protected pages redirect to an accessible sign-in page", async ({
+  test("protected pages redirect to an accessible sign-in page @ACC-007 @UI-002 @UI-003", async ({
     page,
   }) => {
     await page.goto("/");
@@ -19,7 +20,9 @@ test.describe("signed out", () => {
     await expectNoA11yViolations(page);
   });
 
-  test("strangers cannot create an account", async ({ page }) => {
+  test("strangers cannot create an account @ACC-001 @ACC-002", async ({
+    page,
+  }) => {
     await open(page, "/login");
     await expect(page.getByRole("tab", { name: /Créer/ })).toHaveCount(0);
     await expect(page.getByLabel("Nom", { exact: true })).toHaveCount(0);
@@ -28,7 +31,7 @@ test.describe("signed out", () => {
     await expect(page).toHaveURL(/\/login$/);
   });
 
-  test("the theme follows the system and remembers the user's choice", async ({
+  test("the theme follows the system and remembers the user's choice @UI-001 @UI-002", async ({
     page,
   }) => {
     await page.emulateMedia({ colorScheme: "dark" });
@@ -50,7 +53,7 @@ test.describe("signed out", () => {
   });
 });
 
-test("the admin shares a group with a guest, who later creates an account", async ({
+test("the admin shares a group with a guest, who later creates an account @GRP-001 @INV-003 @ITM-001 @ACC-003 @ACC-006 @ACC-009 @UI-002", async ({
   browser,
 }) => {
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
@@ -112,7 +115,7 @@ test("the admin shares a group with a guest, who later creates an account", asyn
   await expect(guest.getByLabel("Nom du nouveau groupe")).toBeVisible();
 });
 
-test("the admin invites a friend to create an account without a group", async ({
+test("the admin invites a friend to create an account without a group @ACC-004 @ACC-005 @ACC-009 @UI-002", async ({
   browser,
 }) => {
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
@@ -147,7 +150,63 @@ test("the admin invites a friend to create an account without a group", async ({
   await expect(stranger.getByRole("alert")).toBeVisible();
 });
 
-test("a user resets a forgotten password", async ({ browser }) => {
+test("a guest creates an account from a sign-up link and keeps their groups @ACC-005 @ACC-009", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await admin.getByLabel("Nom du nouveau groupe").fill("Voisins");
+  await admin.getByRole("button", { name: "Créer le groupe" }).click();
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Voisins" }),
+  ).toBeVisible();
+  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await admin
+    .getByRole("textbox", { name: "Lien d’invitation" })
+    .inputValue();
+
+  const guest = await newUserPage(browser);
+  await open(guest, inviteLink);
+  await guest.getByLabel("Votre prénom").fill("Lou");
+  await guest.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await expect(guest.getByRole("tab", { name: "Liste" })).toBeVisible();
+  await open(guest, "/");
+  await expect(guest.getByRole("link", { name: /Voisins/ })).toBeVisible();
+
+  await open(admin, "/account");
+  await admin
+    .getByRole("button", { name: "Créer un lien d’inscription" })
+    .click();
+  const signupLink = await admin
+    .getByRole("textbox", { name: "Lien d’inscription" })
+    .inputValue();
+
+  // The guest signs up from the link, in the browser of their guest session.
+  await open(guest, signupLink);
+  await expectNoA11yViolations(guest);
+  const louEmail = uniqueEmail("lou");
+  await fillSignUp(
+    guest,
+    { name: "Lou", email: louEmail, password: "password1234" },
+    "Créer le compte",
+  );
+  await open(guest, await linkFromEmail(louEmail, /Confirm/));
+  await expect(
+    guest.getByRole("heading", { level: 1, name: "Vos groupes" }),
+  ).toBeVisible();
+  await expect(guest.getByRole("link", { name: /Voisins/ })).toBeVisible();
+  await expect(guest.getByLabel("Nom du nouveau groupe")).toBeVisible();
+
+  // The link is used up, even though the guest did not need it.
+  const stranger = await newUserPage(browser);
+  await open(stranger, signupLink);
+  await expect(stranger.getByRole("alert")).toBeVisible();
+});
+
+test("a user resets a forgotten password @ACC-008", async ({ browser }) => {
   // Rita gets an account from a sign-up link.
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/account");
@@ -174,6 +233,7 @@ test("a user resets a forgotten password", async ({ browser }) => {
   const device = await newUserPage(browser);
   await open(device, "/login");
   await device.getByRole("link", { name: "Mot de passe oublié ?" }).click();
+  await expect(device).toHaveURL(/\/forgot-password/);
   await device.getByLabel("E-mail", { exact: true }).fill(email);
   await device.getByRole("button", { name: "Envoyer le lien" }).click();
   await expect(device.getByText(/un lien de réinitialisation/)).toBeVisible();

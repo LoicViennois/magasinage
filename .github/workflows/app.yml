@@ -1,19 +1,22 @@
 name: App
 
 # Skipped when a change only touches docs or agent skills; the CI workflow
-# still lints and formats every change.
+# still lints and formats every change. Specs are markdown but drive the
+# spec report, so a change to specs/ runs the tests. Pull requests to any
+# branch run it, so stacked pull requests get their own spec report.
 on:
   pull_request:
-    branches: ["main"]
-    paths-ignore: &docs-only
-      - "**/*.md"
-      - ".agents/**"
-      - ".claude/**"
-      - "skills-lock.json"
-      - ".github/dependabot.yml"
+    paths: &app-files
+      - "**"
+      - "!**/*.md"
+      - "specs/**"
+      - "!.agents/**"
+      - "!.claude/**"
+      - "!skills-lock.json"
+      - "!.github/dependabot.yml"
   push:
     branches: ["main"]
-    paths-ignore: *docs-only
+    paths: *app-files
 
 permissions:
   contents: read
@@ -39,7 +42,15 @@ jobs:
         run: pnpm run typecheck
 
       - name: Unit and authorization tests
-        run: pnpm run test
+        run: pnpm run test:ci
+
+      - name: Upload test results for the spec report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitest-results
+          path: reports/vitest.json
+          retention-days: 7
 
   build:
     name: Build
@@ -75,10 +86,80 @@ jobs:
       - name: Run end-to-end tests against a local Convex backend
         run: pnpm run test:e2e
 
-      - name: Upload Playwright traces
-        if: failure()
+      # Results for the spec report, traces of failures.
+      - name: Upload Playwright results
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-traces
-          path: test-results/
+          name: e2e-results
+          path: |
+            reports/playwright.json
+            test-results/
           retention-days: 7
+
+  spec-report:
+    name: Spec report
+    needs: [test, e2e]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up pnpm and Node.js
+        uses: pnpm/setup@v3
+        with:
+          cache: true
+
+      - name: Download unit test results
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: vitest-results
+          path: reports
+
+      - name: Download end-to-end results
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: e2e-results
+
+      # The Specs workflow enforces these two; here they only feed the report.
+      - name: Trace requirements and judge modified tests
+        env:
+          SPECS_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          pnpm run specs:check || true
+          pnpm run specs:guard || true
+
+      - name: Build the report
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: pnpm run specs:report
+
+      # Forks get a read-only token: their report stays in the job summary.
+      - name: Comment on the pull request
+        if: ${{ env.SAME_REPO == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- spec-report -->")) | .id' | head -n 1)"
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@reports/comment.md > /dev/null
+          else
+            gh pr comment "$PR_NUMBER" --body-file reports/comment.md
+          fi
+
+      - name: Add the report to the job summary
+        run: cat reports/comment.md >> "$GITHUB_STEP_SUMMARY"

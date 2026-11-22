@@ -24,8 +24,13 @@
     "format": "prettier --write . && eslint --fix",
     "typecheck": "tsc --noEmit && tsc --noEmit -p convex",
     "test": "vitest run",
+    "test:ci": "vitest run --reporter=default --reporter=json --outputFile.json=reports/vitest.json",
     "test:e2e": "playwright test",
+    "test:e2e:report": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "specs:check": "node scripts/specs/check.ts",
+    "specs:guard": "node scripts/specs/guard.ts",
+    "specs:report": "node scripts/specs/report.ts",
     "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
