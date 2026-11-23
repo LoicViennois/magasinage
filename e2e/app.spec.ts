@@ -55,6 +55,56 @@ test.describe("signed out", () => {
   });
 });
 
+test("the app can be installed on the home screen @UI-006", async ({
+  page,
+}) => {
+  await open(page, "/login");
+  const href = await page.locator('link[rel="manifest"]').getAttribute("href");
+  expect(href).toBeTruthy();
+  const response = await page.request.get(href ?? "");
+  expect(response.ok()).toBe(true);
+  expect(response.headers()["content-type"]).toContain(
+    "application/manifest+json",
+  );
+  const manifest = (await response.json()) as {
+    icons: Array<{ src: string; sizes: string; purpose?: string }>;
+  };
+  expect(manifest).toMatchObject({
+    id: "/",
+    short_name: "Magasinage",
+    lang: "fr",
+    start_url: "/",
+    scope: "/",
+    display: "standalone",
+    theme_color: "#047857",
+  });
+  const icon = (sizes: string, purpose: string) =>
+    manifest.icons.find(
+      (i) =>
+        i.sizes === sizes && (i.purpose ?? "any").split(" ").includes(purpose),
+    );
+  const icons = [
+    icon("192x192", "any"),
+    icon("512x512", "any"),
+    icon("512x512", "maskable"),
+  ];
+  for (const found of icons) {
+    expect(found).toBeDefined();
+    const image = await page.request.get(found?.src ?? "");
+    expect(image.ok()).toBe(true);
+    expect(image.headers()["content-type"]).toBe("image/png");
+  }
+
+  // iOS reads its icon and title from the page rather than the manifest.
+  const touchIcon = await page
+    .locator('link[rel="apple-touch-icon"]')
+    .getAttribute("href");
+  expect((await page.request.get(touchIcon ?? "")).ok()).toBe(true);
+  await expect(
+    page.locator('meta[name="apple-mobile-web-app-title"]'),
+  ).toHaveAttribute("content", "Magasinage");
+});
+
 test("the admin shares a group with a guest, who later creates an account @GRP-001 @INV-003 @ITM-001 @ACC-003 @ACC-006 @ACC-009 @UI-002", async ({
   browser,
 }) => {

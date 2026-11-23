@@ -54,3 +54,38 @@ Scénario: Rita oublie son mot de passe dans le formulaire
   Quand elle saisit son e-mail et clique sur « Se connecter »
   Alors le focus est sur le champ mot de passe
 ```
+
+## UI-006 — L'app s'installe sur l'écran d'accueil
+
+L'app peut être installée depuis le navigateur, sur téléphone comme sur
+ordinateur. Installée, elle s'ouvre dans sa propre fenêtre, sans barre
+d'adresse, avec son nom, son icône (y compris l'icône adaptative d'Android)
+et sa couleur.
+
+## UI-007 — Hors connexion, une page l'explique
+
+Une fois l'app ouverte une première fois, ses fichiers restent sur
+l'appareil. Si le réseau manque, ouvrir une page affiche une page « Hors
+connexion » dans la langue de l'app, au lieu de l'erreur du navigateur. Elle
+propose de réessayer et recharge la page d'elle-même au retour du réseau.
+
+```gherkin
+Scénario : ouvrir l'app sans réseau
+  Étant donné que j'ai déjà ouvert l'app
+  Et que je n'ai plus de réseau
+  Quand j'ouvre une page de l'app
+  Alors je vois la page « Hors connexion »
+  Quand je clique sur « Réessayer » toujours sans réseau
+  Alors je vois encore la page « Hors connexion »
+  Quand le réseau revient
+  Alors la page demandée s'affiche d'elle-même
+```
+
+## UI-008 — Les mises à jour s'installent d'elles-mêmes
+
+Quand une nouvelle version est publiée, l'app la télécharge en arrière-plan
+et l'applique quand personne ne la regarde : autre onglet, app en
+arrière-plan, téléphone verrouillé. Il n'y a rien à cliquer. Une app restée
+ouverte longtemps cherche une nouvelle version toutes les heures, quand le
+réseau est là. En attendant, la page ouverte continue de fonctionner avec sa
+version.

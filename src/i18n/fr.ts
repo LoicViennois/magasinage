@@ -169,6 +169,11 @@ export const fr: Messages = {
     open: "Ouvrir le groupe",
     invalid: "Ce lien d’invitation est invalide ou a expiré.",
   },
+  offline: {
+    title: "Hors connexion",
+    description:
+      "Vérifiez votre connexion internet. La page se recharge d’elle-même au retour du réseau.",
+  },
   errors: {
     UNAUTHENTICATED: "Votre session a expiré. Reconnectez-vous.",
     FORBIDDEN: "Vous n’avez pas le droit de faire cela.",

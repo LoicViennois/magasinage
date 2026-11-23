@@ -89,6 +89,12 @@ function RootComponent() {
   useEffect(() => {
     // Lets end-to-end tests wait until React handles input events.
     document.documentElement.dataset.hydrated = "true";
+    // Only production builds have a service worker (see vite.config.ts).
+    if (import.meta.env.PROD && "serviceWorker" in navigator) {
+      void import("#/features/pwa/register").then((pwa) =>
+        pwa.registerServiceWorker(),
+      );
+    }
   }, []);
 
   return (

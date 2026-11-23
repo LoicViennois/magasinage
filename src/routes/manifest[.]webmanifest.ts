@@ -9,6 +9,9 @@ export const Route = createFileRoute("/manifest.webmanifest")({
       GET: () =>
         new Response(
           JSON.stringify({
+            // Stable identity, so a later change of start_url does not
+            // create a second installed app.
+            id: "/",
             name: appConfig.longName,
             short_name: appConfig.shortName,
             description: appConfig.description,
@@ -19,8 +22,19 @@ export const Route = createFileRoute("/manifest.webmanifest")({
             background_color: "#ffffff",
             theme_color: appConfig.themeColor,
             icons: [
-              { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
-              { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
+              {
+                src: "/icon-192.png",
+                sizes: "192x192",
+                type: "image/png",
+                purpose: "any",
+              },
+              {
+                src: "/icon-512.png",
+                sizes: "512x512",
+                type: "image/png",
+                purpose: "any",
+              },
+              { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
               {
                 src: "/icon-maskable-512.png",
                 sizes: "512x512",

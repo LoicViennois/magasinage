@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const port = 3100;
+// A production build, for what only exists there (the service worker).
+const productionPort = 3101;
 const fakeResendPort = 3221;
 
 const localConvex = {
@@ -45,6 +47,15 @@ export default defineConfig({
       name: "mobile",
       use: { ...devices["Pixel 7"] },
       dependencies: ["setup"],
+      testIgnore: /pwa\.spec\.ts/,
+    },
+    {
+      name: "pwa",
+      use: {
+        ...devices["Pixel 7"],
+        baseURL: `http://localhost:${productionPort}`,
+      },
+      testMatch: /pwa\.spec\.ts/,
     },
   ],
   // Two processes, so Playwright can stop both: `convex dev --start` would
@@ -76,6 +87,13 @@ export default defineConfig({
         APP_URL: `http://localhost:${port}`,
         FAKE_RESEND_PORT: String(fakeResendPort),
       },
+    },
+    {
+      command: `pnpm run build && node scripts/wait-for.mjs ${localConvex.siteUrl}/api/auth/ok && node .output/server/index.mjs`,
+      url: `http://localhost:${productionPort}/login`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 180_000,
+      env: { ...localConvex.env, PORT: String(productionPort) },
     },
   ],
 });

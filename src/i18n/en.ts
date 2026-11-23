@@ -162,6 +162,11 @@ export const en = {
     open: "Open the group",
     invalid: "This invite link is invalid or has expired.",
   },
+  offline: {
+    title: "Offline",
+    description:
+      "Check your internet connection. The page reloads by itself when the network is back.",
+  },
   errors: {
     UNAUTHENTICATED: "Your session has expired. Please sign in again.",
     FORBIDDEN: "You are not allowed to do this.",
