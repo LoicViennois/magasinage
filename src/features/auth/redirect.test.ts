@@ -8,3 +8,10 @@ test("only same-origin paths are accepted as redirects", () => {
   expect(sanitizeRedirect("/\\evil.example")).toBe("/");
   expect(sanitizeRedirect(undefined)).toBe("/");
 });
+
+test("the login page is never a post-login redirect @ACC-007", () => {
+  expect(sanitizeRedirect("/login")).toBe("/");
+  expect(sanitizeRedirect("/login?redirect=%2Fgroups")).toBe("/");
+  expect(sanitizeRedirect("/login/")).toBe("/");
+  expect(sanitizeRedirect("/loginx")).toBe("/loginx");
+});

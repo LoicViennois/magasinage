@@ -4,8 +4,8 @@ import {
   Link,
   Outlet,
   redirect,
-  useLocation,
   useNavigate,
+  useRouterState,
 } from "@tanstack/react-router";
 import { useConvexAuth } from "convex/react";
 import { RoutePending } from "#/components/app/route-status";
@@ -66,18 +66,25 @@ function AuthedLayout() {
 /**
  * Sends the user to the login page if the session ends while the page is
  * open (expiry, sign-out in another tab).
+ *
+ * Uses the page currently shown, not the one being loaded: while the
+ * navigation to /login is pending this layout is still mounted, and reading
+ * the pending location would nest /login in its own `redirect` param forever.
  */
 function useRedirectWhenSignedOut() {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const navigate = useNavigate();
-  const location = useLocation();
+  const href = useRouterState({ select: (s) => s.resolvedLocation?.href });
+  const isNavigating = useRouterState({
+    select: (s) => s.location.href !== s.resolvedLocation?.href,
+  });
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
+    if (!isLoading && !isAuthenticated && !isNavigating) {
       void navigate({
         to: "/login",
-        search: { redirect: location.href },
+        search: { redirect: href },
         replace: true,
       });
     }
-  }, [isAuthenticated, isLoading, navigate, location.href]);
+  }, [isAuthenticated, isLoading, isNavigating, navigate, href]);
 }

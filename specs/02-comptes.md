@@ -76,7 +76,8 @@ de 👥 _groupe_, créer de ✉️ _lien d'invitation_, ni devenir
 ## ACC-007 — L'app est réservée aux personnes connectées
 
 Une page protégée redirige vers la connexion, puis revient à la page
-demandée. Côté serveur, tout appel anonyme est refusé (`UNAUTHENTICATED`).
+demandée. Si la page demandée est la connexion elle-même, on arrive sur
+l'accueil. Côté serveur, tout appel anonyme est refusé (`UNAUTHENTICATED`).
 
 ## ACC-008 — Réinitialiser son mot de passe
 
