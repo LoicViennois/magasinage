@@ -13,8 +13,7 @@ import { getAuthErrorMessage } from "./errors";
 import { validateEmail } from "./validation";
 
 /**
- * Google and magic-link sign-in, shown only when the backend has the
- * matching credentials.
+ * Magic-link sign-in, shown only when the backend can send emails.
  */
 export function AlternativeSignIn({ redirectTo }: { redirectTo: string }) {
   const methods = useQuery(api.auth.getSignInMethods);
@@ -22,7 +21,7 @@ export function AlternativeSignIn({ redirectTo }: { redirectTo: string }) {
   const [pending, setPending] = useState(false);
   const [email, setEmail] = useState("");
 
-  if (!methods || (!methods.google && !methods.email)) {
+  if (!methods?.email) {
     return null;
   }
 
@@ -49,45 +48,29 @@ export function AlternativeSignIn({ redirectTo }: { redirectTo: string }) {
     <div className="flex flex-col gap-4">
       <FieldSeparator>{m.auth.or}</FieldSeparator>
       <FormMessage message={message} />
-      {methods.google && (
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() =>
-            void authClient.signIn.social({
-              provider: "google",
-              callbackURL: redirectTo,
-            })
-          }
-        >
-          {m.auth.continueWithGoogle}
+      <form
+        noValidate
+        className="flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void sendMagicLink();
+        }}
+      >
+        <Field>
+          <FieldLabel htmlFor="magic-link-email">{m.auth.email}</FieldLabel>
+          <Input
+            id="magic-link-email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </Field>
+        <Button type="submit" variant="outline" disabled={pending}>
+          <Mail aria-hidden="true" />
+          {m.auth.sendMagicLink}
         </Button>
-      )}
-      {methods.email && (
-        <form
-          noValidate
-          className="flex flex-col gap-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void sendMagicLink();
-          }}
-        >
-          <Field>
-            <FieldLabel htmlFor="magic-link-email">{m.auth.email}</FieldLabel>
-            <Input
-              id="magic-link-email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </Field>
-          <Button type="submit" variant="outline" disabled={pending}>
-            <Mail aria-hidden="true" />
-            {m.auth.sendMagicLink}
-          </Button>
-        </form>
-      )}
+      </form>
     </div>
   );
 }

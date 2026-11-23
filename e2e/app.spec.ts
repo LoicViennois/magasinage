@@ -22,6 +22,29 @@ test.describe("signed out", () => {
     await expectNoA11yViolations(page);
   });
 
+  test("signing in returns to the requested page without reloading it @ACC-007", async ({
+    browser,
+  }) => {
+    const page = await newUserPage(browser);
+    await open(page, "/account");
+    await expect(page).toHaveURL(/\/login\?redirect=%2Faccount/);
+    // A full page load would drop this marker.
+    await page.evaluate(() => {
+      document.documentElement.dataset.sameDocument = "true";
+    });
+    await page.getByLabel("E-mail", { exact: true }).first().fill(ADMIN.email);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(ADMIN.password);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Compte" }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/account$/);
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-same-document",
+      "true",
+    );
+  });
+
   test("strangers cannot create an account @ACC-001 @ACC-002", async ({
     page,
   }) => {
@@ -286,6 +309,13 @@ test("a user resets a forgotten password @ACC-008", async ({ browser }) => {
   await open(device, "/login");
   await device.getByRole("link", { name: "Mot de passe oublié ?" }).click();
   await expect(device).toHaveURL(/\/forgot-password/);
+  // The URL changes before the page's code has loaded and replaced the login form.
+  await expect(
+    device.getByRole("heading", {
+      level: 1,
+      name: "Réinitialiser le mot de passe",
+    }),
+  ).toBeVisible();
   await device.getByLabel("E-mail", { exact: true }).fill(email);
   await device.getByRole("button", { name: "Envoyer le lien" }).click();
   await expect(device.getByText(/un lien de réinitialisation/)).toBeVisible();

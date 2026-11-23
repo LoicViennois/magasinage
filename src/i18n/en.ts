@@ -26,7 +26,6 @@ export const en = {
     signUp: "Create account",
     signOut: "Sign out",
     or: "or",
-    continueWithGoogle: "Continue with Google",
     sendMagicLink: "Email me a sign-in link",
     forgotPassword: "Forgot your password?",
     forgotTitle: "Reset your password",

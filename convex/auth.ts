@@ -9,11 +9,10 @@ export const { onCreate, onUpdate, onDelete } = authComponent.triggersApi();
 export const getSignInMethods = query({
   args: {},
   // `email` enables magic links, email verification and password resets.
-  returns: v.object({ google: v.boolean(), email: v.boolean() }),
+  returns: v.object({ email: v.boolean() }),
   handler: async () => {
-    // These booleans contain no credentials and only control the sign-in UI.
-    const google = !!(env.AUTH_GOOGLE_ID && env.AUTH_GOOGLE_SECRET);
+    // This boolean contains no credentials and only controls the sign-in UI.
     const email = !!(env.AUTH_RESEND_KEY && env.AUTH_RESEND_FROM);
-    return { google, email };
+    return { email };
   },
 });

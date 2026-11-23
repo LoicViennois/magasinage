@@ -47,12 +47,11 @@ Preview deployments are seeded with two accounts sharing a group: `ana@demo.exam
 - **Sign-up links**: admin only, from `/account`, single use, valid 7 days.
 - Nobody else can sign up.
 
-Optional sign-in methods, enabled by setting both variables on the Convex deployment:
+Optional email features, enabled by setting both variables on the Convex deployment:
 
-| Method | Variables                              | Setup                                                                       |
-| ------ | -------------------------------------- | --------------------------------------------------------------------------- |
-| Google | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Redirect URI `https://<frontend-origin>/api/auth/callback/google`           |
-| Email  | `AUTH_RESEND_KEY`, `AUTH_RESEND_FROM`  | Verified Resend domain. Enables magic links, email verification and resets. |
+| Method | Variables                             | Setup                                                                       |
+| ------ | ------------------------------------- | --------------------------------------------------------------------------- |
+| Email  | `AUTH_RESEND_KEY`, `AUTH_RESEND_FROM` | Verified Resend domain. Enables magic links, email verification and resets. |
 
 Auth endpoints and app mutations are rate limited. The limits stop accidents and casual abuse, not determined attackers.
 

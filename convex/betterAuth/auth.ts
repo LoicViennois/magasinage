@@ -77,8 +77,6 @@ export const authComponent = createClient<DataModel, typeof schema>(
 
 // Better Auth Options
 export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
-  const googleId = env.AUTH_GOOGLE_ID;
-  const googleSecret = env.AUTH_GOOGLE_SECRET;
   const email = getResendConfig(
     env.AUTH_RESEND_KEY,
     env.AUTH_RESEND_FROM,
@@ -113,8 +111,8 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
     databaseHooks: {
       user: {
         create: {
-          // Who may create an account (every method: password, Google,
-          // magic link): the very first user, who becomes admin, people
+          // Who may create an account (every method: password, magic
+          // link): the very first user, who becomes admin, people
           // with a sign-up link from the admin (cookie set by
           // /signup/$token), and guests who joined a group through an
           // invite link. Guest sessions themselves are always allowed; they
@@ -208,10 +206,6 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
           },
         }
       : undefined,
-    socialProviders:
-      googleId && googleSecret
-        ? { google: { clientId: googleId, clientSecret: googleSecret } }
-        : undefined,
     plugins: [
       convex({ authConfig }),
       // Guests: invite links create an anonymous session tied to the

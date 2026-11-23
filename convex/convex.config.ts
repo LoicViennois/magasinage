@@ -13,8 +13,6 @@ const app = defineApp({
     SITE_URL: v.optional(v.string()),
     // Set to "true" on preview deployments only; enables seed:preview.
     SEED_DEMO_DATA: v.optional(v.string()),
-    AUTH_GOOGLE_ID: v.optional(v.string()),
-    AUTH_GOOGLE_SECRET: v.optional(v.string()),
     AUTH_RESEND_KEY: v.optional(v.string()),
     AUTH_RESEND_FROM: v.optional(v.string()),
     // Tests only: sends email to a fake Resend server instead of the real

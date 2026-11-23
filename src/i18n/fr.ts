@@ -27,7 +27,6 @@ export const fr: Messages = {
     signUp: "Créer le compte",
     signOut: "Se déconnecter",
     or: "ou",
-    continueWithGoogle: "Continuer avec Google",
     sendMagicLink: "Recevoir un lien de connexion",
     forgotPassword: "Mot de passe oublié ?",
     forgotTitle: "Réinitialiser le mot de passe",

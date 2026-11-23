@@ -23,7 +23,7 @@ export const Route = createFileRoute("/signup/$token")({
 
 /**
  * The sign-up gate runs inside Better Auth, so the token travels in a
- * short-lived cookie: it then also works for Google and magic links.
+ * short-lived cookie: it then also works for magic links.
  */
 function setSignupInviteCookie(token: string | null) {
   const secure = window.location.protocol === "https:" ? "; Secure" : "";
