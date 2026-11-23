@@ -10,16 +10,22 @@ import tailwindcss from "@tailwindcss/vite";
 import { nitro } from "nitro/vite";
 import { VitePWA } from "vite-plugin-pwa";
 
-/** Changes on every deploy, so installed apps refetch the offline page. */
-function buildRevision() {
+/** The deployed commit, or "dev" outside a git checkout. */
+function commitSha() {
   if (process.env.VERCEL_GIT_COMMIT_SHA) {
     return process.env.VERCEL_GIT_COMMIT_SHA;
   }
   try {
     return execSync("git rev-parse HEAD", { encoding: "utf8" }).trim();
   } catch {
-    return String(Date.now());
+    return "dev";
   }
+}
+
+/** Changes on every deploy, so installed apps refetch the offline page. */
+function buildRevision() {
+  const sha = commitSha();
+  return sha === "dev" ? String(Date.now()) : sha;
 }
 
 /**
@@ -74,6 +80,8 @@ function pwa(): Array<Plugin> {
 }
 
 const config = defineConfig({
+  // Shown in the account menu (src/lib/build-info.ts).
+  define: { __COMMIT_SHA__: JSON.stringify(commitSha()) },
   resolve: { tsconfigPaths: true },
   ssr: {
     noExternal: ["@convex-dev/better-auth"],

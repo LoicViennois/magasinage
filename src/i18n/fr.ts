@@ -113,6 +113,7 @@ export const fr: Messages = {
   },
   shell: {
     home: "Accueil",
+    build: "Version",
     skipToContent: "Aller au contenu",
   },
   groups: {

@@ -78,6 +78,21 @@ test.describe("signed out", () => {
   });
 });
 
+test("the account menu shows the running build @UI-009 @UI-002", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(page, "/");
+  await page.getByRole("button", { name: "Menu du compte" }).click();
+  const build = page.getByRole("menuitem", { name: /^Version [0-9a-f]{7}$/ });
+  await expect(build).toBeVisible();
+  await expect(build).toHaveAttribute(
+    "href",
+    /^https:\/\/github\.com\/LoicViennois\/magasinage\/commit\/[0-9a-f]{40}$/,
+  );
+  await expectNoA11yViolations(page);
+});
+
 test("the app can be installed on the home screen @UI-006", async ({
   page,
 }) => {

@@ -108,6 +108,7 @@ export const en = {
   },
   shell: {
     home: "Home",
+    build: "Version",
     skipToContent: "Skip to content",
   },
   groups: {

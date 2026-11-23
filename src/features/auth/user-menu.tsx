@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
 import { m } from "#/i18n";
+import { commitSha, commitUrl, shortSha } from "#/lib/build-info";
 import { useSignOut } from "./use-sign-out";
 
 export function initials(name: string) {
@@ -59,6 +60,21 @@ export function UserMenu() {
         <DropdownMenuItem onClick={() => void signOut()}>
           <LogOut aria-hidden="true" />
           {m.auth.signOut}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {/* The running build, to know which code is online. */}
+        <DropdownMenuItem
+          render={
+            <a
+              href={commitUrl}
+              title={commitSha}
+              target="_blank"
+              rel="noopener"
+            />
+          }
+          className="text-xs text-muted-foreground"
+        >
+          {m.shell.build} <span className="font-mono">{shortSha}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
