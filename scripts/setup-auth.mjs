@@ -100,6 +100,20 @@ if (!names.has("SITE_URL")) {
   process.stdout.write(`Updated Better Auth site URL: ${siteUrl}\n`);
 }
 
+// Email runs in Convex functions, which only see the Convex deployment's
+// environment, not Vercel's. Copy the Resend settings from the build
+// environment so they can be managed in Vercel. Values are never printed.
+for (const name of ["AUTH_RESEND_KEY", "AUTH_RESEND_FROM"]) {
+  const value = process.env[name]?.trim();
+  if (!value) {
+    continue;
+  }
+  if (!names.has(name) || value !== (await convexEnv(["get", name]))) {
+    await convexEnv(["set", name], value);
+    process.stdout.write(`Synced ${name} to Convex.\n`);
+  }
+}
+
 // Preview deployments start empty: mark them as demo deployments and seed
 // two accounts sharing a group (see convex/seed.ts).
 if (previewKey) {

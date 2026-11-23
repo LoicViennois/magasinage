@@ -47,7 +47,7 @@ Preview deployments are seeded with two accounts sharing a group: `ana@demo.exam
 - **Sign-up links**: admin only, from `/account`, single use, valid 7 days.
 - Nobody else can sign up.
 
-Optional email features, enabled by setting both variables on the Convex deployment:
+Optional email features, enabled by setting both variables in Vercel: each build copies them to the Convex deployment, where the email code runs. Setting them directly on the Convex deployment also works.
 
 | Method | Variables                             | Setup                                                                       |
 | ------ | ------------------------------------- | --------------------------------------------------------------------------- |
