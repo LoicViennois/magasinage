@@ -9,6 +9,7 @@ import { m } from "#/i18n";
 import { authClient } from "#/lib/auth-client";
 import { notifyError, notifySuccess } from "#/lib/notify";
 import { MAX_NAME_LENGTH, validateName } from "./validation";
+import { submitForm } from "#/components/form/submit-form";
 
 export function UpdateNameForm({ currentName }: { currentName: string }) {
   const updateName = useMutation(api.users.updateName);
@@ -31,13 +32,7 @@ export function UpdateNameForm({ currentName }: { currentName: string }) {
   });
 
   return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        void form.handleSubmit();
-      }}
-    >
+    <form noValidate onSubmit={(event) => void submitForm(form, event)}>
       <form.Field
         name="name"
         validators={{

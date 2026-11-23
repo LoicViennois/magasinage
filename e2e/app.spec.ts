@@ -1,6 +1,8 @@
+import type { Page } from "@playwright/test";
 import {
   expect,
   test,
+  ADMIN,
   ADMIN_STATE,
   expectNoA11yViolations,
   fillSignUp,
@@ -308,4 +310,131 @@ test("a user changes their name on the account page @ACC-010 @UI-002", async ({
   await open(user, groupUrl);
   await user.getByRole("tab", { name: "Membres" }).click();
   await expect(user.getByText("Samuel")).toBeVisible();
+});
+
+test.describe("autofill", () => {
+  // Fills an input from outside React, as browsers and password managers do:
+  // no focus, no blur, only the input events. `bypassReact` assigns the value
+  // like some extensions do, so React never sees the change.
+  async function autofill(
+    page: Page,
+    label: string,
+    value: string,
+    { bypassReact = false } = {},
+  ) {
+    await page
+      .getByLabel(label, { exact: true })
+      .first()
+      .evaluate(
+        (input: HTMLInputElement, args) => {
+          if (args.bypassReact) {
+            input.value = args.value;
+          } else {
+            Object.getOwnPropertyDescriptor(
+              HTMLInputElement.prototype,
+              "value",
+            )?.set?.call(input, args.value);
+          }
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+        },
+        { value, bypassReact },
+      );
+  }
+
+  const emailError = (page: Page) =>
+    page.getByText("Saisissez une adresse e-mail valide.");
+  const passwordError = (page: Page) =>
+    page.getByText("Utilisez au moins 8 caractères.");
+
+  // Leaves an invalid email, so its field shows an error. Sign-in accepts
+  // any non-empty password, and an empty field waits for the submit.
+  async function typeInvalidSignIn(page: Page) {
+    await page.getByLabel("E-mail", { exact: true }).first().fill("rita");
+    await page.getByLabel("E-mail", { exact: true }).first().blur();
+    await expect(emailError(page)).toBeVisible();
+  }
+
+  test("an empty field only shows its error when the form is sent @UI-004", async ({
+    browser,
+  }) => {
+    const page = await newUserPage(browser);
+    await open(page, "/login");
+
+    // Password managers on mobile blur the field briefly before filling it.
+    await page.getByLabel("E-mail", { exact: true }).first().focus();
+    await page.getByLabel("Mot de passe").focus();
+    await page.getByLabel("Mot de passe").blur();
+    await expect(emailError(page)).toHaveCount(0);
+    await expect(passwordError(page)).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(emailError(page)).toBeVisible();
+    await expect(passwordError(page)).toBeVisible();
+
+    await autofill(page, "E-mail", ADMIN.email);
+    await autofill(page, "Mot de passe", ADMIN.password);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Vos groupes" }),
+    ).toBeVisible();
+  });
+
+  test("filled fields clear their errors and one click signs in @UI-004", async ({
+    browser,
+  }) => {
+    const page = await newUserPage(browser);
+    await open(page, "/login");
+    await typeInvalidSignIn(page);
+
+    await autofill(page, "E-mail", ADMIN.email);
+    await autofill(page, "Mot de passe", ADMIN.password);
+    await expect(emailError(page)).toHaveCount(0);
+    await expect(passwordError(page)).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Vos groupes" }),
+    ).toBeVisible();
+  });
+
+  test("values filled behind React's back are sent on the first click @UI-004", async ({
+    browser,
+  }) => {
+    const page = await newUserPage(browser);
+    await open(page, "/login");
+    await typeInvalidSignIn(page);
+
+    await autofill(page, "E-mail", ADMIN.email, { bypassReact: true });
+    await autofill(page, "Mot de passe", ADMIN.password, { bypassReact: true });
+
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Vos groupes" }),
+    ).toBeVisible();
+  });
+
+  test("a refused submit focuses the first invalid field @UI-005 @UI-002", async ({
+    browser,
+  }) => {
+    const page = await newUserPage(browser);
+    await open(page, "/login");
+    const email = page.getByLabel("E-mail", { exact: true }).first();
+    const password = page.getByLabel("Mot de passe");
+    const signIn = page.getByRole("button", { name: "Se connecter" });
+
+    await signIn.click();
+    await expect(email).toBeFocused();
+    await expect(email).toHaveAccessibleDescription(
+      /Saisissez une adresse e-mail valide/,
+    );
+
+    await email.fill(ADMIN.email);
+    await signIn.click();
+    await expect(password).toBeFocused();
+    await expect(password).toHaveAccessibleDescription(
+      /Utilisez au moins 8 caractères/,
+    );
+    await expectNoA11yViolations(page);
+  });
 });

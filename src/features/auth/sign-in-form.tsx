@@ -12,6 +12,7 @@ import { authClient } from "#/lib/auth-client";
 import { getAuthErrorMessage } from "./errors";
 import { useAfterSignIn } from "./use-after-sign-in";
 import { validateEmail } from "./validation";
+import { submitForm } from "#/components/form/submit-form";
 
 export function SignInForm({ redirectTo }: { redirectTo: string }) {
   const [message, setMessage] = useState<FormMessageState>(null);
@@ -35,13 +36,7 @@ export function SignInForm({ redirectTo }: { redirectTo: string }) {
   });
 
   return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        void form.handleSubmit();
-      }}
-    >
+    <form noValidate onSubmit={(event) => void submitForm(form, event)}>
       <FieldGroup>
         <FormMessage message={message} />
         <form.Field name="email" validators={{ onBlur: validateEmail }}>

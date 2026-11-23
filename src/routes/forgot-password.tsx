@@ -12,6 +12,7 @@ import { getAuthErrorMessage } from "#/features/auth/errors";
 import { validateEmail } from "#/features/auth/validation";
 import { m } from "#/i18n";
 import { authClient } from "#/lib/auth-client";
+import { submitForm } from "#/components/form/submit-form";
 
 export const Route = createFileRoute("/forgot-password")({
   head: () => ({ meta: [{ title: m.auth.forgotTitle }] }),
@@ -42,13 +43,7 @@ function ForgotPasswordPage() {
       title={m.auth.forgotTitle}
       description={m.auth.forgotDescription}
     >
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void form.handleSubmit();
-        }}
-      >
+      <form noValidate onSubmit={(event) => void submitForm(form, event)}>
         <FieldGroup>
           <FormMessage message={message} />
           <form.Field name="email" validators={{ onBlur: validateEmail }}>

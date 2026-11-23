@@ -1,3 +1,4 @@
+import { useStore } from "@tanstack/react-form";
 import type { AnyFieldApi } from "@tanstack/react-form";
 import type { ComponentProps } from "react";
 import {
@@ -28,7 +29,15 @@ export function TextField({
   ...inputProps
 }: TextFieldProps) {
   const id = `field-${field.name}`;
-  const errors = field.state.meta.isTouched
+  const submitted = useStore(
+    field.form.store,
+    (state) => state.submissionAttempts > 0,
+  );
+  // An empty field only shows its error once the form is sent: password
+  // managers briefly blur the field they are about to fill.
+  const showErrors =
+    field.state.meta.isTouched && (field.state.value !== "" || submitted);
+  const errors = showErrors
     ? (field.state.meta.errors as Array<string | undefined>)
     : [];
   const invalid = errors.length > 0;
@@ -44,7 +53,14 @@ export function TextField({
         id={id}
         name={field.name}
         value={field.state.value as string}
-        onChange={(event) => field.handleChange(event.target.value)}
+        onChange={(event) => {
+          field.handleChange(event.target.value);
+          // Autofill may blur the field before filling it: clear an onBlur
+          // error as soon as the new value is valid.
+          if (field.state.meta.errorMap.onBlur) {
+            void field.validate("blur");
+          }
+        }}
         onBlur={field.handleBlur}
         aria-invalid={invalid}
         aria-describedby={describedBy}

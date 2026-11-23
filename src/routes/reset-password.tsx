@@ -12,6 +12,7 @@ import { getAuthErrorMessage } from "#/features/auth/errors";
 import { validatePassword } from "#/features/auth/validation";
 import { m } from "#/i18n";
 import { authClient } from "#/lib/auth-client";
+import { submitForm } from "#/components/form/submit-form";
 
 type ResetSearch = { token?: string; error?: string };
 
@@ -71,13 +72,7 @@ function ResetPasswordPage() {
 
   return (
     <AuthLayout title={m.auth.resetTitle}>
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void form.handleSubmit();
-        }}
-      >
+      <form noValidate onSubmit={(event) => void submitForm(form, event)}>
         <FieldGroup>
           <FormMessage message={message} />
           {!done && (

@@ -8,6 +8,7 @@ import { Field, FieldError, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import { m } from "#/i18n";
 import { notifyError } from "#/lib/notify";
+import { submitForm } from "#/components/form/submit-form";
 
 export function CreateGroupForm() {
   const createGroup = useMutation(api.groups.create);
@@ -26,13 +27,7 @@ export function CreateGroupForm() {
   });
 
   return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        void form.handleSubmit();
-      }}
-    >
+    <form noValidate onSubmit={(event) => void submitForm(form, event)}>
       <form.Field
         name="name"
         validators={{
