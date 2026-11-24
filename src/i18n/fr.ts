@@ -187,6 +187,42 @@ export const fr: Messages = {
     description:
       "Vérifiez votre connexion internet. La page se recharge d’elle-même au retour du réseau.",
   },
+  emails: {
+    linkLifetime: (duration: string) => `Ce lien est valable ${duration}.`,
+    hours: (count: number) => `${count} heure${count === 1 ? "" : "s"}`,
+    minutes: (count: number) => `${count} minute${count === 1 ? "" : "s"}`,
+    fallback:
+      "Le bouton ne fonctionne pas ? Copiez ce lien dans votre navigateur :",
+    verifyEmail: {
+      subject: "Confirmez votre adresse e-mail",
+      preview: (app: string) =>
+        `Un clic pour terminer la création de votre compte ${app}.`,
+      heading: "Confirmez votre adresse e-mail",
+      intro: (app: string) =>
+        `Bienvenue sur ${app} ! Confirmez votre adresse pour terminer la création de votre compte et commencer à partager vos listes.`,
+      action: "Confirmer mon adresse",
+      note: "Si vous n’avez pas créé de compte, vous pouvez ignorer cet e-mail.",
+    },
+    resetPassword: {
+      subject: "Réinitialisez votre mot de passe",
+      preview: (app: string) =>
+        `Choisissez un nouveau mot de passe pour votre compte ${app}.`,
+      heading: "Réinitialisez votre mot de passe",
+      intro: (app: string) =>
+        `Quelqu’un a demandé à réinitialiser le mot de passe de votre compte ${app}. Choisissez-en un nouveau avec le bouton ci-dessous.`,
+      action: "Choisir un nouveau mot de passe",
+      note: "Si vous n’êtes pas à l’origine de cette demande, vous pouvez ignorer cet e-mail : votre mot de passe reste le même.",
+    },
+    magicLink: {
+      subject: "Votre lien de connexion",
+      preview: (app: string) => `Connectez-vous à ${app} sans mot de passe.`,
+      heading: (app: string) => `Connexion à ${app}`,
+      intro:
+        "Utilisez le bouton ci-dessous pour vous connecter, sans mot de passe.",
+      action: "Se connecter",
+      note: "Si vous n’avez pas demandé ce lien, vous pouvez ignorer cet e-mail : personne ne peut se connecter sans lui.",
+    },
+  },
   errors: {
     UNAUTHENTICATED: "Votre session a expiré. Reconnectez-vous.",
     FORBIDDEN: "Vous n’avez pas le droit de faire cela.",

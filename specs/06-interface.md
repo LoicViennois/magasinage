@@ -121,10 +121,12 @@ même lien est écrit en clair, pour le copier si le bouton ne s'ouvre pas.
 Les deux versions disent combien de temps le lien reste valable. Le texte
 respecte les contrastes WCAG AA, et l'e-mail reste lisible sur un téléphone.
 
+Comme l'app (UI-003), les e-mails sont en français, objet compris.
+
 Les tests lisent ce tableau : ajouter une ligne ajoute un cas de test.
 
-| E-mail                 | Validité du lien |
-| ---------------------- | ---------------- |
-| confirmation d'adresse | 1 heure          |
-| nouveau mot de passe   | 1 heure          |
-| 🔗 _lien de connexion_ | 5 minutes        |
+| E-mail                 | Objet                            | Validité du lien |
+| ---------------------- | -------------------------------- | ---------------- |
+| confirmation d'adresse | Confirmez votre adresse e-mail   | 1 heure          |
+| nouveau mot de passe   | Réinitialisez votre mot de passe | 1 heure          |
+| 🔗 _lien de connexion_ | Votre lien de connexion          | 5 minutes        |

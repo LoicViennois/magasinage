@@ -181,6 +181,40 @@ export const en = {
     description:
       "Check your internet connection. The page reloads by itself when the network is back.",
   },
+  emails: {
+    linkLifetime: (duration: string) => `This link works for ${duration}.`,
+    hours: (count: number) => `${count} hour${count === 1 ? "" : "s"}`,
+    minutes: (count: number) => `${count} minute${count === 1 ? "" : "s"}`,
+    fallback: "Button not working? Copy this link into your browser:",
+    verifyEmail: {
+      subject: "Confirm your email address",
+      preview: (app: string) =>
+        `One click to finish creating your ${app} account.`,
+      heading: "Confirm your email address",
+      intro: (app: string) =>
+        `Welcome to ${app}! Confirm your address to finish creating your account and start sharing lists.`,
+      action: "Confirm my address",
+      note: "If you did not create an account, you can ignore this email.",
+    },
+    resetPassword: {
+      subject: "Reset your password",
+      preview: (app: string) =>
+        `Choose a new password for your ${app} account.`,
+      heading: "Reset your password",
+      intro: (app: string) =>
+        `Someone asked to reset the password of your ${app} account. Choose a new one with the button below.`,
+      action: "Choose a new password",
+      note: "If you did not ask for this, you can ignore this email: your password stays the same.",
+    },
+    magicLink: {
+      subject: "Your sign-in link",
+      preview: (app: string) => `Sign in to ${app} without a password.`,
+      heading: (app: string) => `Sign in to ${app}`,
+      intro: "Use the button below to sign in. No password needed.",
+      action: "Sign in",
+      note: "If you did not ask for this link, you can ignore this email: nobody can sign in without it.",
+    },
+  },
   errors: {
     UNAUTHENTICATED: "Your session has expired. Please sign in again.",
     FORBIDDEN: "You are not allowed to do this.",

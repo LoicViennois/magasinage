@@ -2,6 +2,11 @@
 //
 // Email clients ignore most CSS: the layout uses tables and inline styles,
 // and the colors mirror the app's theme (src/styles.css, src/config.ts).
+// The words come from the app's dictionaries (src/i18n), in its locale.
+
+import { appConfig } from "../../src/config";
+import { messages } from "../../src/i18n/messages";
+import type { Locale, Messages } from "../../src/i18n/messages";
 
 /** How long each emailed link works. Passed to Better Auth as well. */
 export const LINK_LIFETIME_SECONDS = {
@@ -30,6 +35,8 @@ type EmailContent = {
   lifetimeSeconds: number;
 };
 
+type Strings = Messages["emails"];
+
 export type RenderedEmail = { subject: string; text: string; html: string };
 
 // Light theme, with WCAG AA contrast for each text on its background.
@@ -56,21 +63,19 @@ function escapeHtml(value: string) {
     .replaceAll("'", "&#39;");
 }
 
-export function formatLifetime(seconds: number) {
+export function formatLifetime(strings: Strings, seconds: number) {
   const minutes = Math.round(seconds / 60);
-  if (minutes % 60 === 0) {
-    const hours = minutes / 60;
-    return `${hours} hour${hours === 1 ? "" : "s"}`;
-  }
-  return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+  return minutes % 60 === 0
+    ? strings.hours(minutes / 60)
+    : strings.minutes(minutes);
 }
 
-function renderText(content: EmailContent, site: Site) {
+function renderText(content: EmailContent, site: Site, strings: Strings) {
   return [
     content.heading,
     content.intro,
-    `${content.action}: ${content.url}`,
-    `This link works for ${formatLifetime(content.lifetimeSeconds)}.`,
+    `${content.action}\n${content.url}`,
+    strings.linkLifetime(formatLifetime(strings, content.lifetimeSeconds)),
     content.note,
     `— ${site.appName}`,
   ].join("\n\n");
@@ -90,11 +95,18 @@ function renderHeader(site: Site) {
 </table>`;
 }
 
-function renderHtml(content: EmailContent, site: Site) {
+function renderHtml(
+  content: EmailContent,
+  site: Site,
+  strings: Strings,
+  locale: Locale,
+) {
   const url = escapeHtml(content.url);
-  const lifetime = formatLifetime(content.lifetimeSeconds);
+  const lifetime = strings.linkLifetime(
+    formatLifetime(strings, content.lifetimeSeconds),
+  );
   return `<!doctype html>
-<html lang="en" dir="ltr">
+<html lang="${locale}" dir="ltr">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -138,9 +150,9 @@ ${renderHeader(site)}
                 </td>
               </tr>
             </table>
-            <p class="email-muted" style="margin: 16px 0 0; font-size: 13px; line-height: 20px; color: ${color.muted};">This link works for ${lifetime}.</p>
+            <p class="email-muted" style="margin: 16px 0 0; font-size: 13px; line-height: 20px; color: ${color.muted};">${escapeHtml(lifetime)}</p>
             <hr class="email-divider" style="margin: 24px 0; border: 0; border-top: 1px solid ${color.border};" />
-            <p class="email-muted" style="margin: 0 0 6px; font-size: 13px; line-height: 20px; color: ${color.muted};">Button not working? Copy this link into your browser:</p>
+            <p class="email-muted" style="margin: 0 0 6px; font-size: 13px; line-height: 20px; color: ${color.muted};">${escapeHtml(strings.fallback)}</p>
             <p style="margin: 0; font-size: 13px; line-height: 20px; word-break: break-all;"><a href="${url}" target="_blank" class="email-link" style="color: ${color.brand}; text-decoration: underline;">${url}</a></p>
           </td>
         </tr>
@@ -155,60 +167,47 @@ ${renderHeader(site)}
 </html>`;
 }
 
-function render(content: EmailContent, site: Site): RenderedEmail {
+type EmailInput = Site & { url: string };
+
+/** The emails Better Auth sends, written in `locale`. */
+export function authEmailsFor(
+  locale: Locale,
+): Record<AuthEmailKind, (input: EmailInput) => RenderedEmail> {
+  const strings = messages[locale].emails;
+  const render = (
+    kind: AuthEmailKind,
+    { url, ...site }: EmailInput,
+    heading: string,
+  ): RenderedEmail => {
+    const words = strings[kind];
+    const content: EmailContent = {
+      subject: words.subject,
+      preview: words.preview(site.appName),
+      heading,
+      intro:
+        typeof words.intro === "string"
+          ? words.intro
+          : words.intro(site.appName),
+      action: words.action,
+      note: words.note,
+      url,
+      lifetimeSeconds: LINK_LIFETIME_SECONDS[kind],
+    };
+    return {
+      subject: content.subject,
+      text: renderText(content, site, strings),
+      html: renderHtml(content, site, strings, locale),
+    };
+  };
   return {
-    subject: content.subject,
-    text: renderText(content, site),
-    html: renderHtml(content, site),
+    verifyEmail: (input) =>
+      render("verifyEmail", input, strings.verifyEmail.heading),
+    resetPassword: (input) =>
+      render("resetPassword", input, strings.resetPassword.heading),
+    magicLink: (input) =>
+      render("magicLink", input, strings.magicLink.heading(input.appName)),
   };
 }
 
-type EmailInput = Site & { url: string };
-
-export const authEmails: Record<
-  AuthEmailKind,
-  (input: EmailInput) => RenderedEmail
-> = {
-  verifyEmail: ({ url, ...site }) =>
-    render(
-      {
-        subject: "Confirm your email address",
-        preview: `One click to finish creating your ${site.appName} account.`,
-        heading: "Confirm your email address",
-        intro: `Welcome to ${site.appName}! Confirm your address to finish creating your account and start sharing lists.`,
-        action: "Confirm my address",
-        note: "If you did not create an account, you can ignore this email.",
-        url,
-        lifetimeSeconds: LINK_LIFETIME_SECONDS.verifyEmail,
-      },
-      site,
-    ),
-  resetPassword: ({ url, ...site }) =>
-    render(
-      {
-        subject: "Reset your password",
-        preview: `Choose a new password for your ${site.appName} account.`,
-        heading: "Reset your password",
-        intro: `Someone asked to reset the password of your ${site.appName} account. Choose a new one with the button below.`,
-        action: "Choose a new password",
-        note: "If you did not ask for this, you can ignore this email: your password stays the same.",
-        url,
-        lifetimeSeconds: LINK_LIFETIME_SECONDS.resetPassword,
-      },
-      site,
-    ),
-  magicLink: ({ url, ...site }) =>
-    render(
-      {
-        subject: "Your sign-in link",
-        preview: `Sign in to ${site.appName} without a password.`,
-        heading: `Sign in to ${site.appName}`,
-        intro: "Use the button below to sign in. No password needed.",
-        action: "Sign in",
-        note: "If you did not ask for this link, you can ignore this email: nobody can sign in without it.",
-        url,
-        lifetimeSeconds: LINK_LIFETIME_SECONDS.magicLink,
-      },
-      site,
-    ),
-};
+/** The emails in the app's language (src/config.ts). */
+export const authEmails = authEmailsFor(appConfig.locale);

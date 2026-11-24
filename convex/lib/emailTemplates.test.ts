@@ -20,14 +20,20 @@ function minutes(lifetime: string) {
 const cases = inject("specTables")["UI-011"].map((row) => ({
   email: row["E-mail"],
   kind: kinds[row["E-mail"]],
-  minutes: minutes(row["Validité du lien"]),
+  subject: row["Objet"],
+  lifetime: row["Validité du lien"],
 }));
 
-describe.for(cases)("the $email email", ({ kind, minutes: lifetime }) => {
+describe.for(cases)("the $email email", ({ kind, subject, lifetime }) => {
   const email = authEmails[kind]({ url, ...site });
 
+  test("is in French, like the app @UI-011", () => {
+    expect(email.subject).toBe(subject);
+    expect(email.html).toContain('<html lang="fr"');
+    expect(email.html).toContain(`<title>${subject}</title>`);
+  });
+
   test("has a text and an HTML version with the link @UI-011", () => {
-    expect(email.subject).not.toBe("");
     // The first link of the text version is the one to open.
     expect(email.text.match(/https?:\/\/\S+/)?.[0]).toBe(url);
     const escaped = url.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
@@ -38,7 +44,6 @@ describe.for(cases)("the $email email", ({ kind, minutes: lifetime }) => {
   });
 
   test("shows the app's icon, name and green button @UI-011", () => {
-    expect(email.html).toContain('<html lang="en"');
     expect(email.html).toContain('src="https://app.example.com/icon-192.png"');
     expect(email.html).toContain(`alt="${site.appName}"`);
     expect(email.html).toMatch(/background-color:\s*#047857/);
@@ -46,11 +51,10 @@ describe.for(cases)("the $email email", ({ kind, minutes: lifetime }) => {
   });
 
   test("says how long the link works @UI-011", () => {
-    expect(LINK_LIFETIME_SECONDS[kind]).toBe(lifetime * 60);
-    const duration =
-      lifetime >= 60 ? `${lifetime / 60} hour` : `${lifetime} minutes`;
-    expect(email.text).toContain(duration);
-    expect(email.html).toContain(duration);
+    expect(LINK_LIFETIME_SECONDS[kind]).toBe(minutes(lifetime) * 60);
+    const sentence = `Ce lien est valable ${lifetime}.`;
+    expect(email.text).toContain(sentence);
+    expect(email.html).toContain(sentence);
   });
 });
 

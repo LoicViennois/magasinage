@@ -85,9 +85,10 @@ l'accueil. Côté serveur, tout appel anonyme est refusé (`UNAUTHENTICATED`).
 
 ## ACC-008 — Réinitialiser son mot de passe
 
-Depuis « Mot de passe oublié », un 🙂 _utilisateur_ reçoit un e-mail avec un
-lien pour choisir un nouveau mot de passe (au moins 8 caractères). L'ancien
-mot de passe ne fonctionne plus.
+Depuis « Mot de passe oublié », un 🙂 _utilisateur_ reçoit l'e-mail
+« Réinitialisez votre mot de passe », avec un lien valable 1 heure pour choisir
+un nouveau mot de passe (au moins 8 caractères). L'ancien mot de passe ne
+fonctionne plus.
 
 ```gherkin
 Scénario: Rita a oublié son mot de passe
@@ -122,7 +123,8 @@ Scénario: Changer son nom depuis la page Compte
 ## ACC-011 — Un 🔗 _lien de connexion_ n'est envoyé qu'à un 👤 _compte_ existant
 
 Depuis la page de connexion, on peut demander un 🔗 _lien de connexion_ par
-e-mail. Il n'est envoyé que si l'adresse est celle d'un 👤 _compte_ existant,
+e-mail : il arrive dans l'e-mail « Votre lien de connexion » et reste valable
+5 minutes. Il n'est envoyé que si l'adresse est celle d'un 👤 _compte_ existant,
 et il ne crée jamais de 👤 _compte_. Sinon, aucun e-mail ne part, mais la page
 affiche le même message, pour ne pas révéler quelles adresses ont un
 👤 _compte_. Un 🎟️ _invité_ crée son 👤 _compte_ depuis « Créer un compte »

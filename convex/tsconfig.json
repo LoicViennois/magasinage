@@ -12,6 +12,8 @@
     "skipLibCheck": true,
     "allowSyntheticDefaultImports": true,
     "types": ["node"],
+    /* Email templates read the app's dictionaries in src/i18n. */
+    "paths": { "#/*": ["../src/*"] },
 
     /* These compiler options are required by Convex */
     "target": "ESNext",

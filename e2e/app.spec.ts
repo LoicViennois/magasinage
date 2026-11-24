@@ -409,7 +409,7 @@ test("a user resets a forgotten password @ACC-008", async ({ browser }) => {
   await expectNoA11yViolations(device);
 
   // The emailed link lets her choose a new password.
-  await open(device, await linkFromEmail(email, /Reset/));
+  await open(device, await linkFromEmail(email, /Réinitialisez/));
   await device.getByLabel("Nouveau mot de passe").fill("new-password-5678");
   await device.getByRole("button", { name: "Mettre à jour" }).click();
   await expect(device.getByText(/mot de passe a été mis à jour/)).toBeVisible();
@@ -471,7 +471,7 @@ test("a sign-in link is only emailed to an existing account @ACC-011", async ({
   // On another device, she asks for a link, which signs her in.
   const lina = await newUserPage(browser);
   await requestLink(lina, email);
-  await open(lina, await linkFromEmail(email, /sign-in link/));
+  await open(lina, await linkFromEmail(email, /lien de connexion/));
   await expect(
     lina.getByRole("heading", { level: 1, name: "Vos groupes" }),
   ).toBeVisible();
