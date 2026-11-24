@@ -160,3 +160,17 @@ export async function emailsTo(to: string) {
   };
   return data;
 }
+
+/**
+ * Creates a named sign-up link from the admin's /account page and returns
+ * its URL.
+ */
+export async function createSignupLink(admin: Page, name: string) {
+  await admin.getByLabel("Pour qui ?").fill(name);
+  await admin
+    .getByRole("button", { name: "Créer un lien d’inscription" })
+    .click();
+  const link = admin.getByRole("textbox", { name: "Lien d’inscription" });
+  await expect(link).toHaveValue(/\/signup\//);
+  return link.inputValue();
+}

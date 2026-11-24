@@ -5,6 +5,7 @@ import {
   ADMIN,
   ADMIN_STATE,
   emailsTo,
+  createSignupLink,
   expectNoA11yViolations,
   fillSignUp,
   linkFromEmail,
@@ -224,12 +225,7 @@ test("the admin invites a friend to create an account without a group @ACC-004 @
 }) => {
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/account");
-  await admin
-    .getByRole("button", { name: "Créer un lien d’inscription" })
-    .click();
-  const signupLink = await admin
-    .getByRole("textbox", { name: "Lien d’inscription" })
-    .inputValue();
+  const signupLink = await createSignupLink(admin, "Zoé");
   await expectNoA11yViolations(admin);
 
   const friend = await newUserPage(browser);
@@ -281,12 +277,7 @@ test("a guest creates an account from a sign-up link and keeps their groups @ACC
   await expect(guest.getByRole("link", { name: /Voisins/ })).toBeVisible();
 
   await open(admin, "/account");
-  await admin
-    .getByRole("button", { name: "Créer un lien d’inscription" })
-    .click();
-  const signupLink = await admin
-    .getByRole("textbox", { name: "Lien d’inscription" })
-    .inputValue();
+  const signupLink = await createSignupLink(admin, "Lou");
 
   // The guest signs up from the link, in the browser of their guest session.
   await open(guest, signupLink);
@@ -315,12 +306,7 @@ test("signing up from a sign-up link asks to confirm the email, not that the lin
 }) => {
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/account");
-  await admin
-    .getByRole("button", { name: "Créer un lien d’inscription" })
-    .click();
-  const signupLink = await admin
-    .getByRole("textbox", { name: "Lien d’inscription" })
-    .inputValue();
+  const signupLink = await createSignupLink(admin, "Noé");
 
   const friend = await newUserPage(browser);
   await open(friend, signupLink);
@@ -342,16 +328,56 @@ test("signing up from a sign-up link asks to confirm the email, not that the lin
   await expect(friend.getByRole("alert")).toHaveCount(0);
 });
 
+test("the admin keeps track of used sign-up links @ACC-013 @ACC-004 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/account");
+
+  // A link needs a name.
+  await admin
+    .getByRole("button", { name: "Créer un lien d’inscription" })
+    .click();
+  await expect(admin.getByText("Donnez un nom au lien.")).toBeVisible();
+
+  const linkName = `Zoé ${Date.now()}`;
+  const signupLink = await createSignupLink(admin, linkName);
+  const row = admin.getByRole("listitem").filter({ hasText: linkName });
+  await expect(row.getByText("En attente")).toBeVisible();
+  await expect(
+    row.getByRole("button", { name: `Révoquer le lien pour ${linkName}` }),
+  ).toBeVisible();
+  await expectNoA11yViolations(admin);
+
+  const friend = await newUserPage(browser);
+  await open(friend, signupLink);
+  const email = uniqueEmail("zoe");
+  await fillSignUp(
+    friend,
+    { name: "Zoé Martin", email, password: "password1234" },
+    "Créer le compte",
+  );
+  await open(friend, await linkFromEmail(email, /Confirm/));
+  await expect(
+    friend.getByRole("heading", { level: 1, name: "Vos groupes" }),
+  ).toBeVisible();
+
+  // The used link stays listed until the admin deletes it.
+  await open(admin, "/account");
+  await expect(row.getByText("Utilisé", { exact: true })).toBeVisible();
+  await expect(row.getByText(/Par Zoé Martin le/)).toBeVisible();
+  await expectNoA11yViolations(admin);
+  await row
+    .getByRole("button", { name: `Supprimer le lien pour ${linkName}` })
+    .click();
+  await expect(row).toHaveCount(0);
+});
+
 test("a user resets a forgotten password @ACC-008", async ({ browser }) => {
   // Rita gets an account from a sign-up link.
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/account");
-  await admin
-    .getByRole("button", { name: "Créer un lien d’inscription" })
-    .click();
-  const signupLink = await admin
-    .getByRole("textbox", { name: "Lien d’inscription" })
-    .inputValue();
+  const signupLink = await createSignupLink(admin, "Rita");
   const email = uniqueEmail("rita");
   const rita = await newUserPage(browser);
   await open(rita, signupLink);
@@ -428,12 +454,7 @@ test("a sign-in link is only emailed to an existing account @ACC-011", async ({
   // Lina gets an account from a sign-up link.
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/account");
-  await admin
-    .getByRole("button", { name: "Créer un lien d’inscription" })
-    .click();
-  const signupLink = await admin
-    .getByRole("textbox", { name: "Lien d’inscription" })
-    .inputValue();
+  const signupLink = await createSignupLink(admin, "Lina");
   const email = uniqueEmail("lina");
   const signup = await newUserPage(browser);
   await open(signup, signupLink);
@@ -543,12 +564,7 @@ test("a user changes their name on the account page @ACC-010 @UI-002", async ({
 }) => {
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/account");
-  await admin
-    .getByRole("button", { name: "Créer un lien d’inscription" })
-    .click();
-  const signupLink = await admin
-    .getByRole("textbox", { name: "Lien d’inscription" })
-    .inputValue();
+  const signupLink = await createSignupLink(admin, "Sam");
 
   const email = uniqueEmail("sam");
   const user = await newUserPage(browser);

@@ -47,12 +47,23 @@ export default defineSchema({
   // joining a group first.
   signupInvitations: defineTable({
     token: v.string(),
+    // Required on creation; links created before names existed have none.
+    name: v.optional(v.string()),
     createdBy: v.id("users"),
     expiresAt: v.number(),
     usedBy: v.optional(v.id("users")),
+    usedAt: v.optional(v.number()),
   })
     .index("by_token", ["token"])
-    .index("by_createdBy", ["createdBy"]),
+    // Lists the admin's links newest first (sorted by _creationTime).
+    // eslint-disable-next-line @convex-dev/no-duplicate-indexes
+    .index("by_createdBy", ["createdBy"])
+    // Finds the pending links, oldest expiry first.
+    .index("by_createdBy_and_usedBy_and_expiresAt", [
+      "createdBy",
+      "usedBy",
+      "expiresAt",
+    ]),
 
   // Demo feature: a shared checklist per group (shopping list, chores…).
   items: defineTable({

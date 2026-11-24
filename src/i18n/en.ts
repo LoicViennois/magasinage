@@ -74,12 +74,26 @@ export const en = {
     sectionTitle: "Invite someone to create an account",
     sectionHint:
       "For friends who are not in a group yet. Each link works once, for 7 days.",
+    nameLabel: "Who is it for?",
+    namePlaceholder: "Zoé",
+    nameHint: "A name to recognize the link, up to 80 characters.",
+    nameRequired: "Name the link.",
+    nameTooLong: "Use at most 80 characters.",
     create: "Create a sign-up link",
     linkLabel: "Sign-up link",
-    pending: (count: number) =>
-      count === 1 ? "1 unused link" : `${count} unused links`,
-    revoke: "Revoke",
-    revokeLink: (expires: string) => `Revoke the link expiring on ${expires}`,
+    listTitle: "Your sign-up links",
+    unnamed: "Unnamed link",
+    loadMore: "Show more links",
+    status: { pending: "Pending", used: "Used", expired: "Expired" },
+    expires: (date: string) => `Expires on ${date}`,
+    expired: (date: string) => `Expired on ${date}`,
+    usedBy: (name: string | undefined, date: string | undefined) =>
+      [name ? `By ${name}` : "", date ? `on ${date}` : ""]
+        .filter(Boolean)
+        .join(" ") || "Account created",
+    copyLink: (name: string) => `Copy the link for ${name}`,
+    revokeLink: (name: string) => `Revoke the link for ${name}`,
+    deleteLink: (name: string) => `Delete the link for ${name}`,
     title: "Create your account",
     description: "You have been invited to create an account.",
     invalid: "This sign-up link is invalid, expired or already used.",

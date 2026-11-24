@@ -43,7 +43,9 @@ Scénario: Gus passe d'🎟️ invité à 🙂 utilisateur
 
 Depuis la page `/account`, l'👑 _administrateur_ crée un 📨 _lien d'inscription_
 qui permet à un ami de créer un 👤 _compte_ sans passer par un 👥 _groupe_.
-Si un 🙂 _utilisateur_ ou un 🎟️ _invité_ tente de créer un
+Il lui donne un nom, entre 1 et 80 caractères (espaces superflus retirés), pour
+savoir à qui il l'a envoyé, par exemple « Zoé ». Un nom vide ou trop long est
+refusé (`INVALID_ARGUMENT`). Si un 🙂 _utilisateur_ ou un 🎟️ _invité_ tente de créer un
 📨 _lien d'inscription_, il reçoit `FORBIDDEN`. Recevoir et utiliser un tel lien
 reste ouvert à tous (voir ACC-005).
 
@@ -168,4 +170,31 @@ Scénario: Lina demande un 🔗 lien de connexion sans adresse
   Quand elle clique sur « Recevoir un lien de connexion » sans rien saisir
   Alors le champ e-mail affiche un message d'erreur et prend le focus
   Et le champ mot de passe n'affiche aucun message d'erreur
+```
+
+## ACC-013 — L'👑 _administrateur_ garde la trace de tous ses 📨 _liens d'inscription_
+
+Sur la page `/account`, l'👑 _administrateur_ voit tous les
+📨 _liens d'inscription_ qu'il a créés, dans un historique qui va du plus
+récent au plus ancien, avec leur nom et leur état :
+
+| État       | Ce qui s'affiche                                        | Actions possibles |
+| ---------- | ------------------------------------------------------- | ----------------- |
+| en attente | « Expire le … »                                         | copier, révoquer  |
+| utilisé    | « Utilisé par … le … », avec le nom du 👤 _compte_ créé | supprimer         |
+| expiré     | « Expiré le … »                                         | supprimer         |
+
+Un lien utilisé ou expiré reste dans l'historique jusqu'à ce que
+l'👑 _administrateur_ le supprime, pour faire le ménage. Révoquer un lien en
+attente le rend inutilisable et le retire de l'historique. L'historique
+s'affiche par pages de 20 liens.
+
+```gherkin
+Scénario: L'👑 administrateur voit que Zoé a utilisé son 📨 lien d'inscription
+  Étant donné que l'👑 administrateur a créé un 📨 lien d'inscription nommé "Zoé"
+  Alors l'historique affiche "Zoé", en attente
+  Quand Zoé crée son 👤 compte depuis ce lien
+  Alors l'historique affiche toujours "Zoé", utilisé par Zoé
+  Quand l'👑 administrateur supprime ce lien
+  Alors l'historique n'affiche plus "Zoé"
 ```

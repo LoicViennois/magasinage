@@ -77,13 +77,26 @@ export const fr: Messages = {
     sectionTitle: "Inviter quelqu’un à créer un compte",
     sectionHint:
       "Pour les proches qui ne sont dans aucun groupe. Chaque lien sert une seule fois, pendant 7 jours.",
+    nameLabel: "Pour qui ?",
+    namePlaceholder: "Zoé",
+    nameHint: "Un nom pour reconnaître le lien, 80 caractères au plus.",
+    nameRequired: "Donnez un nom au lien.",
+    nameTooLong: "Utilisez au plus 80 caractères.",
     create: "Créer un lien d’inscription",
     linkLabel: "Lien d’inscription",
-    pending: (count: number) =>
-      count === 1 ? "1 lien non utilisé" : `${count} liens non utilisés`,
-    revoke: "Révoquer",
-    revokeLink: (expires: string) =>
-      `Révoquer le lien qui expire le ${expires}`,
+    listTitle: "Vos liens d’inscription",
+    unnamed: "Lien sans nom",
+    loadMore: "Afficher plus de liens",
+    status: { pending: "En attente", used: "Utilisé", expired: "Expiré" },
+    expires: (date: string) => `Expire le ${date}`,
+    expired: (date: string) => `Expiré le ${date}`,
+    usedBy: (name: string | undefined, date: string | undefined) =>
+      [name ? `Par ${name}` : "", date ? `le ${date}` : ""]
+        .filter(Boolean)
+        .join(" ") || "Compte créé",
+    copyLink: (name: string) => `Copier le lien pour ${name}`,
+    revokeLink: (name: string) => `Révoquer le lien pour ${name}`,
+    deleteLink: (name: string) => `Supprimer le lien pour ${name}`,
     title: "Créer votre compte",
     description: "Vous êtes invité·e à créer un compte.",
     invalid: "Ce lien d’inscription est invalide, expiré ou déjà utilisé.",

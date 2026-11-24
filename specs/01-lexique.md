@@ -87,7 +87,7 @@ nécessaire pendant 7 jours, sauf s'il est révoqué.
 
 Formes : lien d'inscription, liens d'inscription
 
-Un lien créé par l'👑 _administrateur_ pour qu'une personne crée un
+Un lien nommé, créé par l'👑 _administrateur_ pour qu'une personne crée un
 👤 _compte_ sans passer par un 👥 _groupe_. Il sert une seule fois, pendant
 7 jours.
 

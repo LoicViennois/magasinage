@@ -20,6 +20,13 @@ async function joinAsGuest(
   return { groupId, guest };
 }
 
+function listLinks(someone: Awaited<ReturnType<typeof createUser>>) {
+  return someone.as.query(api.signupInvitations.list, {
+    now: Date.now(),
+    paginationOpts: { numItems: 20, cursor: null },
+  });
+}
+
 describe("first launch", () => {
   test("the first account becomes admin, the next ones users @ACC-001", async () => {
     const t = setup();
@@ -163,15 +170,32 @@ describe("sign-up links", () => {
     const guest = await createUser(t, "Gus", "guest");
     for (const someone of [user, guest]) {
       await expect(
-        someone.as.mutation(api.signupInvitations.create, {}),
+        someone.as.mutation(api.signupInvitations.create, { name: "Zoé" }),
       ).rejects.toEqual(errorCode("FORBIDDEN"));
     }
+  });
+
+  test("need a name of 1 to 80 characters @ACC-004", async () => {
+    const t = setup();
+    const admin = await createUser(t, "Admin", "admin");
+    for (const name of ["", "   ", "x".repeat(81)]) {
+      await expect(
+        admin.as.mutation(api.signupInvitations.create, { name }),
+      ).rejects.toEqual(errorCode("INVALID_ARGUMENT"));
+    }
+    await admin.as.mutation(api.signupInvitations.create, {
+      name: "  Zoé  ",
+    });
+    const { page } = await listLinks(admin);
+    expect(page).toMatchObject([{ name: "Zoé", status: "pending" }]);
   });
 
   test("let one person create an account, once, within 7 days @ACC-005", async () => {
     const t = setup();
     const admin = await createUser(t, "Admin", "admin");
-    const { token } = await admin.as.mutation(api.signupInvitations.create, {});
+    const { token } = await admin.as.mutation(api.signupInvitations.create, {
+      name: "Friend",
+    });
     const canSignUp = (signupToken: string) =>
       t.query(internal.users.canCreateAccount, {
         email: "friend@x.com",
@@ -191,15 +215,110 @@ describe("sign-up links", () => {
       authId: friend.authId,
     });
     expect(await canSignUp(token)).toBe(false);
-    expect(
-      await admin.as.query(api.signupInvitations.listPending, {
-        now: Date.now(),
-      }),
-    ).toEqual([]);
+    expect((await listLinks(admin)).page).toMatchObject([{ status: "used" }]);
 
-    const second = await admin.as.mutation(api.signupInvitations.create, {});
+    const second = await admin.as.mutation(api.signupInvitations.create, {
+      name: "Second",
+    });
     vi.advanceTimersByTime(8 * 24 * 60 * 60 * 1000);
     expect(await canSignUp(second.token)).toBe(false);
+  });
+
+  test("stay listed, newest first, once used or expired @ACC-013", async () => {
+    const t = setup();
+    const admin = await createUser(t, "Admin", "admin");
+    const expiring = await admin.as.mutation(api.signupInvitations.create, {
+      name: "Max",
+    });
+    vi.advanceTimersByTime(8 * 24 * 60 * 60 * 1000);
+    const used = await admin.as.mutation(api.signupInvitations.create, {
+      name: "Zoé",
+    });
+    vi.advanceTimersByTime(60 * 1000);
+    await admin.as.mutation(api.signupInvitations.create, { name: "Léa" });
+
+    const zoe = await createUser(t, "Zoé Martin", "user");
+    await t.mutation(internal.signupInvitations.consume, {
+      token: used.token,
+      authId: zoe.authId,
+    });
+
+    const { page } = await listLinks(admin);
+    expect(page).toEqual([
+      expect.objectContaining({ name: "Léa", status: "pending" }),
+      expect.objectContaining({
+        name: "Zoé",
+        status: "used",
+        usedByName: "Zoé Martin",
+        usedAt: expect.any(Number),
+      }),
+      expect.objectContaining({
+        name: "Max",
+        status: "expired",
+        expiresAt: expiring.expiresAt,
+      }),
+    ]);
+    // Only pending links can be copied again.
+    expect(
+      page.map((link) => ("token" in link ? link.token : undefined)),
+    ).toEqual([expect.any(String), undefined, undefined]);
+  });
+
+  test("can be revoked while pending, and deleted once used or expired @ACC-013", async () => {
+    const t = setup();
+    const admin = await createUser(t, "Admin", "admin");
+    await admin.as.mutation(api.signupInvitations.create, { name: "Max" });
+    vi.advanceTimersByTime(8 * 24 * 60 * 60 * 1000);
+    const used = await admin.as.mutation(api.signupInvitations.create, {
+      name: "Zoé",
+    });
+    const pending = await admin.as.mutation(api.signupInvitations.create, {
+      name: "Léa",
+    });
+    const zoe = await createUser(t, "Zoé", "user");
+    await t.mutation(internal.signupInvitations.consume, {
+      token: used.token,
+      authId: zoe.authId,
+    });
+
+    const [lea, zoeLink, max] = (await listLinks(admin)).page;
+    await admin.as.mutation(api.signupInvitations.remove, {
+      invitationId: lea._id,
+    });
+    expect(
+      await t.query(api.signupInvitations.preview, {
+        token: pending.token,
+        now: Date.now(),
+      }),
+    ).toEqual({ valid: false });
+    await admin.as.mutation(api.signupInvitations.remove, {
+      invitationId: zoeLink._id,
+    });
+    await admin.as.mutation(api.signupInvitations.remove, {
+      invitationId: max._id,
+    });
+    expect((await listLinks(admin)).page).toEqual([]);
+  });
+
+  test("can only be deleted by the admin who created them @ACC-013", async () => {
+    const t = setup();
+    const admin = await createUser(t, "Admin", "admin");
+    const user = await createUser(t, "Bob", "user");
+    await admin.as.mutation(api.signupInvitations.create, { name: "Zoé" });
+    const [link] = (await listLinks(admin)).page;
+    await expect(
+      user.as.mutation(api.signupInvitations.remove, {
+        invitationId: link._id,
+      }),
+    ).rejects.toEqual(errorCode("FORBIDDEN"));
+    expect((await listLinks(admin)).page).toHaveLength(1);
+  });
+
+  test("are only listed to the admin @ACC-013", async () => {
+    const t = setup();
+    await createUser(t, "Admin", "admin");
+    const user = await createUser(t, "Bob", "user");
+    await expect(listLinks(user)).rejects.toEqual(errorCode("FORBIDDEN"));
   });
 });
 
