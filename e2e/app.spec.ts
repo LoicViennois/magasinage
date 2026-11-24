@@ -310,6 +310,38 @@ test("a guest creates an account from a sign-up link and keeps their groups @ACC
   await expect(stranger.getByRole("alert")).toBeVisible();
 });
 
+test("signing up from a sign-up link asks to confirm the email, not that the link is used @ACC-005", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/account");
+  await admin
+    .getByRole("button", { name: "Créer un lien d’inscription" })
+    .click();
+  const signupLink = await admin
+    .getByRole("textbox", { name: "Lien d’inscription" })
+    .inputValue();
+
+  const friend = await newUserPage(browser);
+  await open(friend, signupLink);
+  await fillSignUp(
+    friend,
+    { name: "Noé", email: uniqueEmail("noe"), password: "password1234" },
+    "Créer le compte",
+  );
+
+  // Wait until the sign-up has consumed the link.
+  const stranger = await newUserPage(browser);
+  await open(stranger, signupLink);
+  await expect(stranger.getByRole("alert")).toBeVisible();
+
+  // The page that signed up still asks to confirm the email address.
+  await expect(
+    friend.getByRole("status").filter({ hasText: "confirmez votre adresse" }),
+  ).toBeVisible();
+  await expect(friend.getByRole("alert")).toHaveCount(0);
+});
+
 test("a user resets a forgotten password @ACC-008", async ({ browser }) => {
   // Rita gets an account from a sign-up link.
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });

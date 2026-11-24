@@ -47,6 +47,8 @@ The owner reads specs and test reports, not code. Follow [specs/README.md](specs
   declare why in the PR description (`test-change: EXP-001 bugfix|refactor|spec|weak-test`);
   CI checks the proof. A bug fix starts with a test that fails on `main`.
 - If the expected behavior changes, change the spec first, in the same PR.
+- Specs describe the expected behavior, never the bugs to avoid (no "the page no longer
+  shows…"). A bug fix makes the spec more precise only if the expected behavior was missing.
 - Never delete a requirement or reuse its id: mark it `Statut : obsolète` with the date and its
   replacement, and remove or reassign the tests that cite it.
 - Use the business terms of `specs/01-lexique.md` with their icon, as in `👥 _groupe_`; add a new term

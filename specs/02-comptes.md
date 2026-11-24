@@ -51,6 +51,8 @@ reste ouvert à tous (voir ACC-005).
 
 Un 📨 _lien d'inscription_ permet de créer **un** 👤 _compte_. Il est
 inutilisable après usage ou après 7 jours. Un lien inventé est refusé.
+Après la création du 👤 _compte_, la page invite à confirmer son adresse
+e-mail.
 
 Un 🎟️ _invité_ peut lui aussi utiliser un 📨 _lien d'inscription_ : il garde
 alors ses 👥 _groupes_, comme en ACC-003, et le lien est consommé, même si

@@ -50,6 +50,13 @@ participants.
 - **Lacune assumée** : la ligne `Statut : non testé` dit qu'aucun test ne
   couvre encore l'exigence. Elle reste signalée ⚠️ dans le rapport.
 
+Une exigence décrit le comportement attendu, pas les bugs à éviter. On
+écrit « Après la création du 👤 _compte_, la page invite à confirmer son
+adresse e-mail », pas « la page n'affiche plus que le lien est déjà
+utilisé ». Un bug corrigé se traduit par une exigence précisée, quand il
+révèle un comportement qu'elle ne décrivait pas, et par un test qui le
+vérifie.
+
 ## Retirer une exigence
 
 Une exigence abandonnée n'est pas supprimée : on garde son titre et on

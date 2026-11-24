@@ -37,6 +37,13 @@ function SignupPage() {
   // Captured once: queries must not read the clock themselves.
   const [now] = useState(() => Date.now());
   const preview = useQuery(api.signupInvitations.preview, { token, now });
+  // Signing up consumes the link, which flips the reactive preview to
+  // invalid. Keep the form, and its "check your email" message, once the
+  // link was valid when the page opened.
+  const [wasValid, setWasValid] = useState(false);
+  if (preview?.valid && !wasValid) {
+    setWasValid(true);
+  }
 
   useEffect(() => {
     if (preview?.valid) {
@@ -44,7 +51,7 @@ function SignupPage() {
     }
   }, [preview?.valid, token]);
 
-  if (preview === undefined) {
+  if (preview === undefined && !wasValid) {
     return (
       <AuthLayout title={m.signupInvite.title}>
         <RoutePending />
@@ -52,7 +59,7 @@ function SignupPage() {
     );
   }
 
-  if (!preview.valid) {
+  if (!wasValid && !preview?.valid) {
     return (
       <AuthLayout title={m.signupInvite.title}>
         <FormMessage
