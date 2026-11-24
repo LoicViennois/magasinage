@@ -13,7 +13,8 @@ import { getAuthErrorMessage } from "./errors";
 import { validateEmail } from "./validation";
 
 /**
- * Magic-link sign-in, shown only when the backend can send emails.
+ * Magic-link sign-in next to a sign-up form, shown only when the backend can
+ * send emails. The sign-in page has it built into `SignInForm`.
  */
 export function AlternativeSignIn({ redirectTo }: { redirectTo: string }) {
   const methods = useQuery(api.auth.getSignInMethods);

@@ -143,3 +143,27 @@ Scénario: Lina se connecte avec un 🔗 lien de connexion
   Et qu'elle ouvre le lien reçu par e-mail
   Alors elle est connectée
 ```
+
+## ACC-012 — Un seul formulaire pour se connecter par mot de passe ou par 🔗 _lien de connexion_
+
+La page de connexion n'a qu'un champ e-mail, partagé par les deux façons de se
+connecter : « Se connecter » utilise le mot de passe, « Recevoir un lien de
+connexion » envoie un 🔗 _lien de connexion_ (ACC-011) sans demander de mot de
+passe. Le champ e-mail et le champ mot de passe sont présents dès l'ouverture
+de la page, avec les valeurs `autocomplete` `username` et `current-password`,
+pour qu'un gestionnaire de mots de passe les remplisse en une fois.
+
+```gherkin
+Scénario: Lina demande un 🔗 lien de connexion sans mot de passe
+  Étant donné que Lina a ouvert la page de connexion
+  Alors la page n'a qu'un champ e-mail
+  Quand elle saisit son adresse et clique sur « Recevoir un lien de connexion »
+  Alors la page lui dit de consulter sa boîte mail
+  Et le champ mot de passe n'affiche aucun message d'erreur
+
+Scénario: Lina demande un 🔗 lien de connexion sans adresse
+  Étant donné que Lina a ouvert la page de connexion
+  Quand elle clique sur « Recevoir un lien de connexion » sans rien saisir
+  Alors le champ e-mail affiche un message d'erreur et prend le focus
+  Et le champ mot de passe n'affiche aucun message d'erreur
+```

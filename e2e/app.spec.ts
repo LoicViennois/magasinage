@@ -377,7 +377,7 @@ test("a sign-in link is only emailed to an existing account @ACC-011", async ({
 }) => {
   const requestLink = async (page: Page, email: string) => {
     await open(page, "/login");
-    await page.locator("#magic-link-email").fill(email);
+    await page.getByLabel("E-mail", { exact: true }).fill(email);
     await page
       .getByRole("button", { name: "Recevoir un lien de connexion" })
       .click();
@@ -453,12 +453,57 @@ test("a guest gets no sign-in link for an address without an account @ACC-011", 
   // From the same browser, he asks for a link for a new address.
   const email = uniqueEmail("gus");
   await open(gus, "/login?redirect=%2F");
-  await gus.locator("#magic-link-email").fill(email);
+  await gus.getByLabel("E-mail", { exact: true }).fill(email);
   await gus
     .getByRole("button", { name: "Recevoir un lien de connexion" })
     .click();
   await expect(gus.getByText(/un lien de connexion vous attend/)).toBeVisible();
   expect(await emailsTo(email)).toEqual([]);
+});
+
+test("the sign-in page has one email field for both ways to sign in @ACC-012 @UI-002", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await open(page, "/login");
+  const email = page.getByLabel("E-mail", { exact: true });
+  const password = page.getByLabel("Mot de passe", { exact: true });
+  await expect(email).toHaveCount(1);
+  await expect(email).toHaveAttribute("autocomplete", "username");
+  await expect(password).toHaveAttribute("autocomplete", "current-password");
+
+  // The link only needs the address.
+  await email.fill(uniqueEmail("lina"));
+  await page
+    .getByRole("button", { name: "Recevoir un lien de connexion" })
+    .click();
+  await expect(
+    page.getByText(/un lien de connexion vous attend/),
+  ).toBeVisible();
+  await expect(password).not.toHaveAccessibleDescription(/./);
+  await expectNoA11yViolations(page);
+});
+
+test("asking for a sign-in link without an address focuses the email field @ACC-012 @UI-005", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await open(page, "/login");
+  const email = page.getByLabel("E-mail", { exact: true });
+  const password = page.getByLabel("Mot de passe", { exact: true });
+
+  await page
+    .getByRole("button", { name: "Recevoir un lien de connexion" })
+    .click();
+  await expect(email).toBeFocused();
+  await expect(email).toHaveAccessibleDescription(
+    /Saisissez une adresse e-mail valide/,
+  );
+  await expect(password).not.toHaveAccessibleDescription(/./);
+  await expect(page.getByText(/un lien de connexion vous attend/)).toHaveCount(
+    0,
+  );
+  await expectNoA11yViolations(page);
 });
 
 test("a user changes their name on the account page @ACC-010 @UI-002", async ({

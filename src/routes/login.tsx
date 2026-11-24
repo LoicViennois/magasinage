@@ -1,5 +1,4 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { AlternativeSignIn } from "#/features/auth/alternative-sign-in";
 import { AuthLayout } from "#/features/auth/auth-layout";
 import { sanitizeRedirect } from "#/features/auth/redirect";
 import { needsAdmin } from "#/features/auth/setup-status";
@@ -39,10 +38,7 @@ function LoginPage() {
       title={m.auth.signInTitle}
       description={m.auth.signInDescription}
     >
-      <div className="flex flex-col gap-6">
-        <SignInForm redirectTo={redirectTo} />
-        <AlternativeSignIn redirectTo={redirectTo} />
-      </div>
+      <SignInForm redirectTo={redirectTo} />
     </AuthLayout>
   );
 }
