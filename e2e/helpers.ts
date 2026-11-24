@@ -149,3 +149,14 @@ export async function linkFromEmail(to: string, subject: RegExp) {
     .toBeTruthy();
   return link as string;
 }
+
+/** Emails received so far by the fake Resend server for `to`. */
+export async function emailsTo(to: string) {
+  const response = await fetch(
+    `${FAKE_RESEND_URL}/emails?to=${encodeURIComponent(to)}`,
+  );
+  const { data } = (await response.json()) as {
+    data: Array<{ subject: string }>;
+  };
+  return data;
+}

@@ -90,3 +90,10 @@ Formes : lien d'inscription, liens d'inscription
 Un lien créé par l'👑 _administrateur_ pour qu'une personne crée un
 👤 _compte_ sans passer par un 👥 _groupe_. Il sert une seule fois, pendant
 7 jours.
+
+## 🔗 Lien de connexion
+
+Formes : lien de connexion, liens de connexion
+
+Un lien reçu par e-mail qui connecte à un 👤 _compte_ sans mot de passe. Il
+se demande depuis la page de connexion.

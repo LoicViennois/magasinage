@@ -111,8 +111,8 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
     databaseHooks: {
       user: {
         create: {
-          // Who may create an account (every method: password, magic
-          // link): the very first user, who becomes admin, people
+          // Who may create an account (magic links never create one, see
+          // below): the very first user, who becomes admin, people
           // with a sign-up link from the admin (cookie set by
           // /signup/$token), and guests who joined a group through an
           // invite link. Guest sessions themselves are always allowed; they
@@ -227,7 +227,17 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
       ...(email
         ? [
             magicLink({
-              sendMagicLink: async ({ email: to, url }) => {
+              // Sign-in only: accounts are created from the sign-up forms.
+              disableSignUp: true,
+              // Send the link only to an existing account, but answer the
+              // same either way so the form does not reveal which addresses
+              // have an account.
+              sendMagicLink: async ({ email: to, url }, endpoint) => {
+                const existing =
+                  await endpoint?.context.internalAdapter.findUserByEmail(to);
+                if (!existing) {
+                  return;
+                }
                 await sendEmail(email, {
                   to,
                   subject: "Your sign-in link",

@@ -114,3 +114,32 @@ Scénario: Changer son nom depuis la page Compte
   Quand il change son nom pour "Loïc" sur /account
   Alors son nouveau nom "Loïc" s'affiche sur /account et dans ses 👥 groupes
 ```
+
+## ACC-011 — Un 🔗 _lien de connexion_ n'est envoyé qu'à un 👤 _compte_ existant
+
+Depuis la page de connexion, on peut demander un 🔗 _lien de connexion_ par
+e-mail. Il n'est envoyé que si l'adresse est celle d'un 👤 _compte_ existant,
+et il ne crée jamais de 👤 _compte_. Sinon, aucun e-mail ne part, mais la page
+affiche le même message, pour ne pas révéler quelles adresses ont un
+👤 _compte_. Un 🎟️ _invité_ crée son 👤 _compte_ depuis « Créer un compte »
+(ACC-003), pas avec un 🔗 _lien de connexion_.
+
+```gherkin
+Scénario: Une adresse inconnue ne reçoit rien
+  Étant donné qu'aucun 👤 compte n'utilise l'adresse de Zoé
+  Quand Zoé demande un 🔗 lien de connexion pour son adresse
+  Alors la page lui dit de consulter sa boîte mail
+  Mais aucun e-mail ne lui est envoyé
+
+Scénario: Un 🎟️ invité ne reçoit rien pour une adresse sans 👤 compte
+  Étant donné que Gus a rejoint un 👥 groupe en 🎟️ invité
+  Quand Gus demande un 🔗 lien de connexion pour une adresse sans 👤 compte
+  Alors la page lui dit de consulter sa boîte mail
+  Mais aucun e-mail n'est envoyé à cette adresse
+
+Scénario: Lina se connecte avec un 🔗 lien de connexion
+  Étant donné que Lina est une 🙂 utilisatrice
+  Quand Lina demande un 🔗 lien de connexion pour son adresse
+  Et qu'elle ouvre le lien reçu par e-mail
+  Alors elle est connectée
+```

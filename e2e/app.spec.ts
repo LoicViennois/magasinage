@@ -4,6 +4,7 @@ import {
   test,
   ADMIN,
   ADMIN_STATE,
+  emailsTo,
   expectNoA11yViolations,
   fillSignUp,
   linkFromEmail,
@@ -369,6 +370,95 @@ test("a user resets a forgotten password @ACC-008", async ({ browser }) => {
   await expect(
     device.getByRole("heading", { level: 1, name: "Vos groupes" }),
   ).toBeVisible();
+});
+
+test("a sign-in link is only emailed to an existing account @ACC-011", async ({
+  browser,
+}) => {
+  const requestLink = async (page: Page, email: string) => {
+    await open(page, "/login");
+    await page.locator("#magic-link-email").fill(email);
+    await page
+      .getByRole("button", { name: "Recevoir un lien de connexion" })
+      .click();
+    await expect(
+      page.getByText(/un lien de connexion vous attend/),
+    ).toBeVisible();
+  };
+
+  // Zoé has no account: same message, but no email. The link is sent
+  // before the page answers, so there is nothing to wait for.
+  const zoe = await newUserPage(browser);
+  const unknown = uniqueEmail("zoe");
+  await requestLink(zoe, unknown);
+  expect(await emailsTo(unknown)).toEqual([]);
+
+  // Lina gets an account from a sign-up link.
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/account");
+  await admin
+    .getByRole("button", { name: "Créer un lien d’inscription" })
+    .click();
+  const signupLink = await admin
+    .getByRole("textbox", { name: "Lien d’inscription" })
+    .inputValue();
+  const email = uniqueEmail("lina");
+  const signup = await newUserPage(browser);
+  await open(signup, signupLink);
+  await fillSignUp(
+    signup,
+    { name: "Lina", email, password: "password-1234" },
+    "Créer le compte",
+  );
+  await open(signup, await linkFromEmail(email, /Confirm/));
+  await expect(
+    signup.getByRole("heading", { level: 1, name: "Vos groupes" }),
+  ).toBeVisible();
+
+  // On another device, she asks for a link, which signs her in.
+  const lina = await newUserPage(browser);
+  await requestLink(lina, email);
+  await open(lina, await linkFromEmail(email, /sign-in link/));
+  await expect(
+    lina.getByRole("heading", { level: 1, name: "Vos groupes" }),
+  ).toBeVisible();
+});
+
+test("a guest gets no sign-in link for an address without an account @ACC-011", async ({
+  browser,
+}) => {
+  // Gus joins a group as a guest.
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await admin.getByLabel("Nom du nouveau groupe").fill("Voisins");
+  await admin.getByRole("button", { name: "Créer le groupe" }).click();
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Voisins" }),
+  ).toBeVisible();
+  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await admin
+    .getByRole("textbox", { name: "Lien d’invitation" })
+    .inputValue();
+  const gus = await newUserPage(browser);
+  await open(gus, inviteLink);
+  await gus.getByLabel("Votre prénom").fill("Gus");
+  await gus.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await expect(
+    gus.getByRole("heading", { level: 1, name: "Voisins" }),
+  ).toBeVisible();
+
+  // From the same browser, he asks for a link for a new address.
+  const email = uniqueEmail("gus");
+  await open(gus, "/login?redirect=%2F");
+  await gus.locator("#magic-link-email").fill(email);
+  await gus
+    .getByRole("button", { name: "Recevoir un lien de connexion" })
+    .click();
+  await expect(gus.getByText(/un lien de connexion vous attend/)).toBeVisible();
+  expect(await emailsTo(email)).toEqual([]);
 });
 
 test("a user changes their name on the account page @ACC-010 @UI-002", async ({
