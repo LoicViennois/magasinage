@@ -110,3 +110,21 @@ Scénario : vérifier la version en ligne
 téléphone a le fond vert de l'app. Le téléphone ne permet qu'une seule
 couleur, qui ne peut suivre ni le thème du système ni celui choisi dans
 l'app : le vert ne fait de flash ni en clair ni en sombre.
+
+## UI-011 — Les e-mails ont la mise en page de l'app
+
+Chaque e-mail envoyé par l'app a une version HTML et une version texte, pour
+les messageries qui n'affichent pas le HTML. La version HTML reprend
+l'identité de l'app : son icône et son nom en en-tête, une carte blanche aux
+coins arrondis, et le lien présenté comme un bouton vert. Sous le bouton, le
+même lien est écrit en clair, pour le copier si le bouton ne s'ouvre pas.
+Les deux versions disent combien de temps le lien reste valable. Le texte
+respecte les contrastes WCAG AA, et l'e-mail reste lisible sur un téléphone.
+
+Les tests lisent ce tableau : ajouter une ligne ajoute un cas de test.
+
+| E-mail                 | Validité du lien |
+| ---------------------- | ---------------- |
+| confirmation d'adresse | 1 heure          |
+| nouveau mot de passe   | 1 heure          |
+| 🔗 _lien de connexion_ | 5 minutes        |

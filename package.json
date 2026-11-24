@@ -31,7 +31,8 @@
     "specs:check": "node scripts/specs/check.ts",
     "specs:guard": "node scripts/specs/guard.ts",
     "specs:report": "node scripts/specs/report.ts",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "emails:preview": "node scripts/email-preview.ts"
   },
   "dependencies": {
     "@base-ui/react": "~1.9.0",

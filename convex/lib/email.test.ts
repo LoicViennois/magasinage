@@ -29,3 +29,21 @@ test("emails go to Resend, or to the URL tests configure", async () => {
     "http://127.0.0.1:3221/emails",
   ]);
 });
+
+test("emails carry their HTML version along with the text @UI-011", async () => {
+  const fetchMock = vi.fn(
+    async (_url: string, _init: RequestInit) =>
+      new Response("{}", { status: 200 }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+
+  await sendEmail(getResendConfig("key", "a@x.com", undefined)!, {
+    to: "bob@x.com",
+    subject: "Hi",
+    text: "Hello",
+    html: "<p>Hello</p>",
+  });
+
+  const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
+  expect(body).toMatchObject({ text: "Hello", html: "<p>Hello</p>" });
+});

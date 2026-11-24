@@ -12,6 +12,7 @@ import { env } from "../_generated/server";
 import type { DataModel } from "../_generated/dataModel";
 import authConfig from "../auth.config";
 import { getResendConfig, sendEmail } from "../lib/email";
+import { LINK_LIFETIME_SECONDS, authEmails } from "../lib/emailTemplates";
 import { createProfile } from "../lib/profiles";
 import { readCookie, SIGNUP_INVITE_COOKIE } from "../lib/tokens";
 import schema from "./schema";
@@ -82,9 +83,10 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
     env.AUTH_RESEND_FROM,
     env.AUTH_RESEND_URL,
   );
+  const site = { appName: "Magasinage", siteUrl: env.SITE_URL };
 
   return {
-    appName: "Magasinage",
+    appName: site.appName,
     baseURL: env.SITE_URL,
     secret: env.BETTER_AUTH_SECRET,
     database: authComponent.adapter(ctx),
@@ -182,12 +184,12 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
       // unverified, which is only acceptable for local development.
       requireEmailVerification: email !== null,
       revokeSessionsOnPasswordReset: true,
+      resetPasswordTokenExpiresIn: LINK_LIFETIME_SECONDS.resetPassword,
       sendResetPassword: email
         ? async ({ user, url }) => {
             await sendEmail(email, {
               to: user.email,
-              subject: "Reset your password",
-              text: `Reset your password using this link: ${url}\n\nIf you did not ask for this, you can ignore this email.`,
+              ...authEmails.resetPassword({ url, ...site }),
             });
           }
         : undefined,
@@ -197,11 +199,11 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
           sendOnSignUp: true,
           sendOnSignIn: true,
           autoSignInAfterVerification: true,
+          expiresIn: LINK_LIFETIME_SECONDS.verifyEmail,
           sendVerificationEmail: async ({ user, url }) => {
             await sendEmail(email, {
               to: user.email,
-              subject: "Confirm your email address",
-              text: `Confirm your email address using this link: ${url}`,
+              ...authEmails.verifyEmail({ url, ...site }),
             });
           },
         }
@@ -229,6 +231,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
             magicLink({
               // Sign-in only: accounts are created from the sign-up forms.
               disableSignUp: true,
+              expiresIn: LINK_LIFETIME_SECONDS.magicLink,
               // Send the link only to an existing account, but answer the
               // same either way so the form does not reveal which addresses
               // have an account.
@@ -240,8 +243,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
                 }
                 await sendEmail(email, {
                   to,
-                  subject: "Your sign-in link",
-                  text: `Sign in using this link: ${url}`,
+                  ...authEmails.magicLink({ url, ...site }),
                 });
               },
             }),

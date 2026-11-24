@@ -50,6 +50,7 @@ const server = createServer(async (request, response) => {
       to,
       subject: body.subject,
       text: body.text ?? "",
+      html: body.html ?? "",
       createdAt: new Date().toISOString(),
     };
     emails.push(email);

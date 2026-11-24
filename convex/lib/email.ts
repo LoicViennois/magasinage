@@ -19,7 +19,7 @@ export function getResendConfig(
 
 export async function sendEmail(
   config: ResendConfig,
-  message: { to: string; subject: string; text: string },
+  message: { to: string; subject: string; text: string; html?: string },
 ) {
   const response = await fetch(`${config.apiUrl}/emails`, {
     method: "POST",
@@ -32,6 +32,7 @@ export async function sendEmail(
       to: [message.to],
       subject: message.subject,
       text: message.text,
+      ...(message.html ? { html: message.html } : {}),
     }),
   });
   if (!response.ok) {
