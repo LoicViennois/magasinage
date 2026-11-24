@@ -729,3 +729,34 @@ test.describe("autofill", () => {
     await expectNoA11yViolations(page);
   });
 });
+
+test("the admin sees the accounts with redacted emails @ACC-014 @ACC-015 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/account");
+  const signupLink = await createSignupLink(admin, `Zélie ${Date.now()}`);
+
+  const friend = await newUserPage(browser);
+  await open(friend, signupLink);
+  const email = uniqueEmail("zelie");
+  await fillSignUp(
+    friend,
+    { name: "Zélie Quark", email, password: "password1234" },
+    "Créer le compte",
+  );
+  await open(friend, await linkFromEmail(email, /Confirm/));
+  await expect(
+    friend.getByRole("heading", { level: 1, name: "Vos groupes" }),
+  ).toBeVisible();
+
+  await open(admin, "/account");
+  const accounts = admin.getByRole("region", { name: "Comptes" });
+  const zelie = accounts
+    .getByRole("listitem")
+    .filter({ hasText: "Zélie Quark" });
+  await expect(zelie).toContainText("z•••@e•••.com");
+  await expect(zelie).toContainText("Utilisateur");
+  await expect(admin.getByText(email)).toHaveCount(0);
+  await expectNoA11yViolations(admin);
+});

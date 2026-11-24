@@ -73,6 +73,13 @@ export const fr: Messages = {
       "Créez le compte administrateur. Vous pourrez ensuite créer des groupes et inviter vos proches.",
     submit: "Créer le compte administrateur",
   },
+  accountList: {
+    sectionTitle: "Comptes",
+    noEmail: "Pas d’e-mail",
+    createdOn: (date: string) => `Créé le ${date}`,
+    kinds: { admin: "Administrateur", user: "Utilisateur", guest: "Invité" },
+    loadMore: "Afficher plus",
+  },
   signupInvite: {
     sectionTitle: "Inviter quelqu’un à créer un compte",
     sectionHint:

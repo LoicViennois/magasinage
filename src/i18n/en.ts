@@ -70,6 +70,13 @@ export const en = {
       "Create the administrator account. You will then create groups and invite people.",
     submit: "Create the administrator account",
   },
+  accountList: {
+    sectionTitle: "Accounts",
+    noEmail: "No email",
+    createdOn: (date: string) => `Created on ${date}`,
+    kinds: { admin: "Administrator", user: "User", guest: "Guest" },
+    loadMore: "Show more",
+  },
   signupInvite: {
     sectionTitle: "Invite someone to create an account",
     sectionHint:

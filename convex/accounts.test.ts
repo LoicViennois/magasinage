@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  test,
+  vi,
+} from "vitest";
 import { api, internal } from "./_generated/api";
 import { createProfile } from "./lib/profiles";
 import { createUser, setup } from "./test.setup";
@@ -350,4 +358,77 @@ describe("profile", () => {
       t.mutation(api.users.updateName, { name: "Anonyme" }),
     ).rejects.toEqual(errorCode("UNAUTHENTICATED"));
   });
+});
+
+describe("account list", () => {
+  const paginationOpts = { numItems: 20, cursor: null };
+
+  test("only the admin may list accounts @ACC-014", async () => {
+    const t = setup();
+    await createUser(t, "Admin", "admin");
+    const bob = await createUser(t, "Bob", "user");
+    const gus = await createUser(t, "Gus", "guest");
+    for (const caller of [bob, gus]) {
+      await expect(
+        caller.as.query(api.users.listAccounts, { paginationOpts }),
+      ).rejects.toEqual(errorCode("FORBIDDEN"));
+    }
+    await expect(
+      t.query(api.users.listAccounts, { paginationOpts }),
+    ).rejects.toEqual(errorCode("UNAUTHENTICATED"));
+  });
+
+  test("lists every account, newest first, by pages @ACC-014", async () => {
+    const t = setup();
+    const admin = await createUser(t, "Admin", "admin");
+    await createUser(t, "Bob", "user");
+    await createUser(t, "Gus", "guest");
+
+    const first = await admin.as.query(api.users.listAccounts, {
+      paginationOpts: { numItems: 2, cursor: null },
+    });
+    expect(first.page.map((a) => a.kind)).toEqual(["guest", "user"]);
+    expect(first.isDone).toBe(false);
+    const second = await admin.as.query(api.users.listAccounts, {
+      paginationOpts: { numItems: 2, cursor: first.continueCursor },
+    });
+    expect(second.page.map((a) => a.kind)).toEqual(["admin"]);
+  });
+
+  const redactionCases = inject("specTables")["ACC-015"].map((row) => ({
+    kind: row["Sorte"],
+    email: row["E-mail"],
+    redactedEmail: row["E-mail caviardé"],
+  }));
+  test.for(redactionCases)(
+    "$kind <$email> is shown as <$redactedEmail> @ACC-015",
+    async ({ kind, email, redactedEmail }) => {
+      const t = setup();
+      const admin = await createUser(t, "Admin", "admin");
+      const kinds = { utilisateur: "user", invité: "guest" } as const;
+      if (kind !== "utilisateur" && kind !== "invité") {
+        throw new Error(`Unknown account kind in specs: ${kind}`);
+      }
+      await t.run(async (ctx) =>
+        ctx.db.insert("users", {
+          authId: "listed",
+          name: "Zélie Quark",
+          email,
+          kind: kinds[kind],
+        }),
+      );
+      const { page } = await admin.as.query(api.users.listAccounts, {
+        paginationOpts,
+      });
+      expect(page[0]).toEqual({
+        _id: expect.any(String),
+        _creationTime: expect.any(Number),
+        kind: kinds[kind],
+        name: "Zélie Quark",
+        email: redactedEmail === "—" ? null : redactedEmail,
+      });
+      // Nothing in the response gives the address away.
+      expect(JSON.stringify(page[0])).not.toContain(email);
+    },
+  );
 });

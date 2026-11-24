@@ -200,3 +200,37 @@ Scénario: L'👑 administrateur voit que Zoé a utilisé son 📨 lien d'inscri
   Quand l'👑 administrateur supprime ce lien
   Alors l'historique n'affiche plus "Zoé"
 ```
+
+## ACC-014 — L'👑 _administrateur_ voit tous les 👤 _comptes_
+
+Sur la page `/account`, l'👑 _administrateur_ voit tous les 👤 _comptes_ de
+l'app, du plus récent au plus ancien : leur nom, leur sorte
+(👑 _administrateur_, 🙂 _utilisateur_ ou 🎟️ _invité_), leur date de création
+et leur e-mail caviardé (voir ACC-015). Les 👤 _comptes_ s'affichent par pages
+de 20, avec un bouton « Afficher plus ». Si un 🙂 _utilisateur_ ou un
+🎟️ _invité_ demande ces 👤 _comptes_, il reçoit `FORBIDDEN`.
+
+```gherkin
+Scénario: L'👑 administrateur consulte les 👤 comptes
+  Étant donné que Zélie a créé un 👤 compte avec un 📨 lien d'inscription
+  Quand l'👑 administrateur ouvre /account
+  Alors il voit le 👤 compte de Zélie parmi les 👤 comptes, avec son nom et la sorte « Utilisateur »
+  Et l'e-mail de Zélie n'apparaît pas en clair
+```
+
+## ACC-015 — L'e-mail des 👤 _comptes_ est caviardé
+
+En ACC-014, le serveur ne renvoie jamais l'e-mail en clair. Il n'en garde que
+la première lettre de l'adresse, la première lettre du domaine et la dernière
+partie du domaine, séparées par `•••`. Le masque a toujours trois points, pour
+ne pas révéler la longueur. Un 🎟️ _invité_ n'a pas d'e-mail : en base, il a
+seulement une adresse de remplissage, qui n'est jamais affichée. La page indique
+« Pas d’e-mail » (`—` dans la table).
+
+| Sorte       | E-mail                   | E-mail caviardé |
+| ----------- | ------------------------ | --------------- |
+| utilisateur | camille.martin@gmail.com | c•••@g•••.com   |
+| utilisateur | zelie@example.fr         | z•••@e•••.fr    |
+| utilisateur | e.durand@mail.orange.fr  | e•••@m•••.fr    |
+| utilisateur | al@x.io                  | a•••@x•••.io    |
+| invité      | temp@abc123.com          | —               |

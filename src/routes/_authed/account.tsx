@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "#/components/ui/card";
+import { AccountListSection } from "#/features/auth/account-list-section";
 import { AlternativeSignIn } from "#/features/auth/alternative-sign-in";
 import { SignupInviteSection } from "#/features/auth/signup-invite-section";
 import { SignUpForm } from "#/features/auth/sign-up-form";
@@ -46,6 +47,7 @@ function AccountPage() {
           </CardContent>
         </Card>
         {me.kind === "admin" && <SignupInviteSection />}
+        {me.kind === "admin" && <AccountListSection />}
       </div>
     );
   }

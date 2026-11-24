@@ -1,3 +1,7 @@
+import {
+  paginationOptsValidator,
+  paginationResultValidator,
+} from "convex/server";
 import { v } from "convex/values";
 import {
   env,
@@ -5,7 +9,13 @@ import {
   internalQuery,
   query,
 } from "./_generated/server";
-import { authedMutation, getUser } from "./lib/functions";
+import {
+  authedMutation,
+  authedQuery,
+  getUser,
+  requireAdmin,
+} from "./lib/functions";
+import { redactEmail } from "./lib/redact";
 import { enforceRateLimit } from "./lib/rateLimit";
 import { cleanText } from "./lib/validation";
 import { getUsableSignupInvitation } from "./signupInvitations";
@@ -48,6 +58,40 @@ export const updateName = authedMutation({
     const name = cleanText(args.name, "Name", { max: 80 });
     await ctx.db.patch("users", ctx.user._id, { name });
     return null;
+  },
+});
+
+/**
+ * Every account, newest first, with redacted emails. Admin only.
+ */
+export const listAccounts = authedQuery({
+  args: { paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(
+    v.object({
+      _id: v.id("users"),
+      _creationTime: v.number(),
+      kind: userKindValidator,
+      name: v.string(),
+      email: v.union(v.string(), v.null()),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    requireAdmin(ctx.user);
+    const result = await ctx.db
+      .query("users")
+      .order("desc")
+      .paginate(args.paginationOpts);
+    return {
+      ...result,
+      page: result.page.map((user) => ({
+        _id: user._id,
+        _creationTime: user._creationTime,
+        kind: user.kind,
+        name: user.name,
+        // Guests have a placeholder address, not a real one.
+        email: user.kind === "guest" ? null : redactEmail(user.email),
+      })),
+    };
   },
 });
 
