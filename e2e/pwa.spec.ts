@@ -26,7 +26,13 @@ test("the app shows an offline page without network, then recovers @UI-007 @UI-0
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await expectNoA11yViolations(page);
 
-  await page.getByRole("button", { name: "Réessayer" }).click();
+  // Wait for the reload to finish: the offline page only listens for the
+  // network coming back once loaded, and the heading of the page being
+  // replaced would satisfy the next assertion too early.
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.getByRole("button", { name: "Réessayer" }).click(),
+  ]);
   await expect(
     page.getByRole("heading", { level: 1, name: "Hors connexion" }),
   ).toBeVisible();
