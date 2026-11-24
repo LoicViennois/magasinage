@@ -65,6 +65,11 @@ The owner reads specs and test reports, not code. Follow [specs/README.md](specs
 - Use gitmoji exclusively for commit messages (https://gitmoji.dev/)
 - Always commit and push when finishing a task
 - Always run `pnpm run format` before pushing
+- Never merge: no `git merge`, no merge commits, no "Update branch" merge button.
+  To bring a branch up to date, rebase it on the target branch
+  (`git fetch origin main && git rebase origin/main`), resolve each conflict as
+  the rebase stops on it (`git rebase --continue`), rerun the checks, then push
+  with `git push --force-with-lease`
 
 ## Pull Requests
 
