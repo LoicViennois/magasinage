@@ -9,6 +9,7 @@ import {
   internalQuery,
   query,
 } from "./_generated/server";
+import { isDemoEmail } from "./lib/demo";
 import {
   authedMutation,
   authedQuery,
@@ -123,10 +124,7 @@ export const canCreateAccount = internalQuery({
       return true;
     }
     // Demo accounts seeded on preview deployments.
-    if (
-      env.SEED_DEMO_DATA === "true" &&
-      args.email.endsWith("@demo.example.com")
-    ) {
+    if (env.SEED_DEMO_DATA === "true" && isDemoEmail(args.email)) {
       return true;
     }
     // Someone holding an unused sign-up link from the admin.

@@ -126,6 +126,6 @@ if (previewKey) {
     { stdio: "inherit" },
   );
   process.stdout.write(
-    "Seeded demo accounts ana@demo.example.com and bob@demo.example.com (password: demo-password).\n",
+    "Seeded demo accounts alice@loicviennois.dev and bob@loicviennois.dev (password: demo-password).\n",
   );
 }

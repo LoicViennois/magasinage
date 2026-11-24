@@ -38,7 +38,7 @@ Email works in the e2e tests as in production, but nothing leaves the machine: `
 
 The button sets up Vercel with the Convex integration. Each build deploys Convex, then configures `BETTER_AUTH_SECRET` and `SITE_URL`. Set `APP_URL` in Vercel when using a custom domain.
 
-Preview deployments are seeded with two accounts sharing a group: `ana@demo.example.com` (admin) and `bob@demo.example.com`, password `demo-password`.
+Preview deployments are seeded with two accounts sharing a group: `alice@loicviennois.dev` (admin) and `bob@loicviennois.dev` (user), password `demo-password`.
 
 ## Accounts
 

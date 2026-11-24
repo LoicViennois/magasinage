@@ -2,14 +2,11 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { env, internalAction, internalMutation } from "./_generated/server";
 import { createAuth } from "./betterAuth/auth";
+import { DEMO_USERS } from "./lib/demo";
 
 // Demo data for preview deployments, so every Vercel preview is usable
 // right away. Accounts share a public password: never seed production.
 export const DEMO_PASSWORD = "demo-password";
-const DEMO_USERS = [
-  { name: "Ana Demo", email: "ana@demo.example.com" },
-  { name: "Bob Demo", email: "bob@demo.example.com" },
-];
 const DEMO_ITEMS = ["Lait", "Pain", "Café", "Piles AA"];
 
 /**
