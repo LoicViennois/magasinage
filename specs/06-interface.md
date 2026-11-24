@@ -103,3 +103,10 @@ Scénario : vérifier la version en ligne
   Alors je vois « Version » suivi du numéro de build
   Et il mène au commit correspondant sur GitHub
 ```
+
+## UI-010 — L'écran de lancement est vert, quel que soit le thème
+
+À l'ouverture de l'app installée, l'écran de lancement affiché par le
+téléphone a le fond vert de l'app. Le téléphone ne permet qu'une seule
+couleur, qui ne peut suivre ni le thème du système ni celui choisi dans
+l'app : le vert ne fait de flash ni en clair ni en sombre.

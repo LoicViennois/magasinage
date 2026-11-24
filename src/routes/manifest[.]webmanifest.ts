@@ -19,7 +19,9 @@ export const Route = createFileRoute("/manifest.webmanifest")({
             start_url: "/",
             scope: "/",
             display: "standalone",
-            background_color: "#ffffff",
+            // Android paints the launch screen with this single color, which
+            // cannot follow the theme: the green suits both (UI-010).
+            background_color: appConfig.themeColor,
             theme_color: appConfig.themeColor,
             icons: [
               {

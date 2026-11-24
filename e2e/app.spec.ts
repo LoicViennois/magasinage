@@ -93,6 +93,19 @@ test("the account menu shows the running build @UI-009 @UI-002", async ({
   await expectNoA11yViolations(page);
 });
 
+test("the launch screen uses the app's green in both themes @UI-010", async ({
+  page,
+}) => {
+  await open(page, "/login");
+  const href = await page.locator('link[rel="manifest"]').getAttribute("href");
+  const manifest = (await (await page.request.get(href ?? "")).json()) as {
+    background_color: string;
+    theme_color: string;
+  };
+  expect(manifest.background_color).toBe("#047857");
+  expect(manifest.background_color).toBe(manifest.theme_color);
+});
+
 test("the app can be installed on the home screen @UI-006", async ({
   page,
 }) => {
