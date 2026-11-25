@@ -1,7 +1,16 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { Copy, Crown, Link2, LogOut, Trash2, UserMinus } from "lucide-react";
+import {
+  Copy,
+  Crown,
+  Link2,
+  LogOut,
+  Share,
+  Share2,
+  Trash2,
+  UserMinus,
+} from "lucide-react";
 import { api } from "#convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import { PersonAvatar } from "#/components/app/person-avatar";
@@ -12,6 +21,7 @@ import { Label } from "#/components/ui/label";
 import { m } from "#/i18n";
 import { notifyError, notifySuccess } from "#/lib/notify";
 import { ConfirmButton } from "./confirm-button";
+import { canShare, shareIconStyle } from "./share";
 
 type Group = FunctionReturnType<typeof api.groups.get>;
 
@@ -98,7 +108,7 @@ export function MembersPanel({ group }: { group: Group }) {
         </ul>
       </section>
 
-      {me && !isGuest && <InviteSection groupId={group._id} />}
+      {me && !isGuest && <InviteSection group={group} />}
 
       <section className="flex flex-wrap gap-2 border-t pt-6">
         <LeaveOrDelete group={group} />
@@ -107,13 +117,15 @@ export function MembersPanel({ group }: { group: Group }) {
   );
 }
 
-function InviteSection({ groupId }: { groupId: Group["_id"] }) {
+function InviteSection({ group }: { group: Group }) {
   const createInvitation = useMutation(api.invitations.create);
   const [link, setLink] = useState<string | null>(null);
+  // The members panel only renders in the browser, after sign-in.
+  const [shareable] = useState(canShare);
 
   const onCreate = async () => {
     try {
-      const { token } = await createInvitation({ groupId });
+      const { token } = await createInvitation({ groupId: group._id });
       setLink(`${window.location.origin}/invite/${token}`);
     } catch (error) {
       notifyError(error);
@@ -129,6 +141,24 @@ function InviteSection({ groupId }: { groupId: Group["_id"] }) {
       notifySuccess(m.groups.copied);
     } catch (error) {
       notifyError(error);
+    }
+  };
+
+  const onShare = async () => {
+    if (!link) {
+      return;
+    }
+    try {
+      await navigator.share({
+        title: group.name,
+        text: m.groups.shareText(group.name),
+        url: link,
+      });
+    } catch (error) {
+      // Closing the share sheet is not an error.
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        notifyError(error);
+      }
     }
   };
 
@@ -154,10 +184,22 @@ function InviteSection({ groupId }: { groupId: Group["_id"] }) {
             value={link}
             onFocus={(event) => event.target.select()}
           />
-          <Button variant="outline" onClick={() => void onCopy()}>
-            <Copy aria-hidden="true" />
-            {m.groups.copy}
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              className="flex-1"
+              onClick={() => void onCopy()}
+            >
+              <Copy aria-hidden="true" />
+              {m.groups.copy}
+            </Button>
+            {shareable && (
+              <Button className="flex-1" onClick={() => void onShare()}>
+                <ShareIcon />
+                {m.groups.share}
+              </Button>
+            )}
+          </div>
         </div>
       ) : (
         <Button variant="outline" onClick={() => void onCreate()}>
@@ -167,6 +209,13 @@ function InviteSection({ groupId }: { groupId: Group["_id"] }) {
       )}
     </section>
   );
+}
+
+/** The share icon of the device's own share buttons. */
+function ShareIcon() {
+  const style = shareIconStyle(navigator.userAgent);
+  const Icon = style === "apple" ? Share : Share2;
+  return <Icon aria-hidden="true" data-share-icon={style} />;
 }
 
 function LeaveOrDelete({ group }: { group: Group }) {

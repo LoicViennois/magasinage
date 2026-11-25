@@ -1,3 +1,4 @@
+import { appConfig } from "#/config";
 // Source of truth for UI strings. Other locales must match this shape,
 // which TypeScript enforces through the `Messages` type.
 export const en = {
@@ -151,6 +152,8 @@ export const en = {
       "Anyone with this link can join the group for 7 days, if their email is allowed to sign up.",
     inviteLinkLabel: "Invite link",
     copy: "Copy link",
+    share: "Share",
+    shareText: (group: string) => `Join “${group}” on ${appConfig.name}`,
     copied: "Link copied",
     revoke: "Revoke",
     removeMember: (name: string) => `Remove ${name} from the group`,

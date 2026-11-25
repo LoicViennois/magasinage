@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { devices } from "@playwright/test";
 import {
   expect,
   test,
@@ -759,4 +760,95 @@ test("the admin sees the accounts with redacted emails @ACC-014 @ACC-015 @UI-002
   await expect(zelie).toContainText("Utilisateur");
   await expect(admin.getByText(email)).toHaveCount(0);
   await expectNoA11yViolations(admin);
+});
+
+test.describe("sharing an invite link", () => {
+  /** Stands in for the device's share sheet and records what it got. */
+  async function stubShare(page: Page) {
+    await page.addInitScript(() => {
+      const shared: Array<ShareData> = [];
+      Object.assign(window, { shared });
+      Object.defineProperty(navigator, "share", {
+        configurable: true,
+        value: (data: ShareData) => {
+          shared.push(data);
+          return Promise.resolve();
+        },
+      });
+    });
+  }
+
+  async function createInvite(page: Page, groupName: string) {
+    await open(page, "/");
+    await page.getByLabel("Nom du nouveau groupe").fill(groupName);
+    await page.getByRole("button", { name: "Créer le groupe" }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: groupName }),
+    ).toBeVisible();
+    await page.getByRole("tab", { name: "Membres" }).click();
+    await page
+      .getByRole("button", { name: "Créer un lien d’invitation" })
+      .click();
+    return page
+      .getByRole("textbox", { name: "Lien d’invitation" })
+      .inputValue();
+  }
+
+  test("the admin sends the invite link with the phone's share sheet @INV-006 @UI-002", async ({
+    browser,
+  }) => {
+    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+    await stubShare(admin);
+    const link = await createInvite(admin, "Partage");
+
+    const share = admin.getByRole("button", { name: "Partager" });
+    await expect(share).toBeVisible();
+    await expect(share.locator("svg")).toHaveAttribute(
+      "data-share-icon",
+      "android",
+    );
+    await expect(
+      admin.getByRole("button", { name: "Copier le lien" }),
+    ).toBeVisible();
+    await expectNoA11yViolations(admin);
+
+    await share.click();
+    const shared = await admin.evaluate(
+      () => (window as unknown as { shared: Array<ShareData> }).shared,
+    );
+    expect(shared).toHaveLength(1);
+    expect(shared[0].url).toBe(link);
+    expect(shared[0].text).toContain("Partage");
+  });
+
+  test("an iPhone shows Apple's share icon @INV-006", async ({ browser }) => {
+    const admin = await newUserPage(browser, {
+      storageState: ADMIN_STATE,
+      userAgent: devices["iPhone 15"].userAgent,
+    });
+    await stubShare(admin);
+    await createInvite(admin, "Partage iPhone");
+
+    await expect(
+      admin.getByRole("button", { name: "Partager" }).locator("svg"),
+    ).toHaveAttribute("data-share-icon", "apple");
+  });
+
+  test("a device that cannot share only offers to copy the link @INV-006", async ({
+    browser,
+  }) => {
+    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+    await admin.addInitScript(() => {
+      // @ts-expect-error -- removes the Web Share API from this page.
+      delete Navigator.prototype.share;
+    });
+    await createInvite(admin, "Sans partage");
+
+    await expect(
+      admin.getByRole("button", { name: "Copier le lien" }),
+    ).toBeVisible();
+    await expect(admin.getByRole("button", { name: "Partager" })).toHaveCount(
+      0,
+    );
+  });
 });

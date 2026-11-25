@@ -1,3 +1,4 @@
+import { appConfig } from "#/config";
 import type { Messages } from "./messages";
 
 export const fr: Messages = {
@@ -155,6 +156,9 @@ export const fr: Messages = {
       "Toute personne ayant ce lien peut rejoindre le groupe pendant 7 jours, si son e-mail est autorisé à s’inscrire.",
     inviteLinkLabel: "Lien d’invitation",
     copy: "Copier le lien",
+    share: "Partager",
+    shareText: (group: string) =>
+      `Rejoignez « ${group} » sur ${appConfig.name}`,
     copied: "Lien copié",
     revoke: "Révoquer",
     removeMember: (name: string) => `Retirer ${name} du groupe`,

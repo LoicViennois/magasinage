@@ -45,3 +45,31 @@ Tout 🧑‍🤝‍🧑 _membre_ du 👥 _groupe_ qui n'est pas 🎟️ _invité
 🔑 _propriétaire_ ou simple 🧑‍🤝‍🧑 _membre_ — peut créer un
 ✉️ _lien d'invitation_. Un 🎟️ _invité_ ne le peut pas (voir ACC-006), ni une
 personne extérieure au 👥 _groupe_ (voir GRP-002).
+
+## INV-006 — Partager un ✉️ _lien d'invitation_
+
+Une fois le ✉️ _lien d'invitation_ créé, un bouton « Partager » ouvre le
+partage de l'appareil (messagerie, e-mail…) avec un court message et le lien,
+pour l'envoyer sans le copier. Le bouton « Copier le lien » reste proposé à
+côté. Un appareil qui ne sait pas partager n'affiche que « Copier le lien ».
+
+L'icône du bouton est celle du partage de l'appareil : celle d'Apple sur
+iPhone, iPad et Mac, celle d'Android ailleurs. Les tests lisent ce tableau :
+ajouter une ligne ajoute un cas de test.
+
+| Appareil | Icône   |
+| -------- | ------- |
+| iPhone   | Apple   |
+| iPad     | Apple   |
+| Mac      | Apple   |
+| Android  | Android |
+| Windows  | Android |
+
+```gherkin
+Scénario: L'👑 admin envoie le ✉️ lien d'invitation par messagerie
+  Étant donné que l'👑 admin est sur un téléphone Android qui sait partager
+  Et qu'il a créé un ✉️ lien d'invitation pour "Famille"
+  Quand il clique sur « Partager »
+  Alors le partage du téléphone s'ouvre avec le ✉️ lien d'invitation
+  Et le bouton porte l'icône de partage d'Android
+```
