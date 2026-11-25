@@ -4,12 +4,11 @@ import { useMutation, useQuery } from "convex/react";
 import { Copy, Crown, Link2, LogOut, Trash2, UserMinus } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
-import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
+import { PersonAvatar } from "#/components/app/person-avatar";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
-import { initials } from "#/features/auth/user-menu";
 import { m } from "#/i18n";
 import { notifyError, notifySuccess } from "#/lib/notify";
 import { ConfirmButton } from "./confirm-button";
@@ -26,23 +25,25 @@ export function MembersPanel({ group }: { group: Group }) {
   return (
     <div className="flex flex-col gap-8">
       <section aria-labelledby="members-heading" className="space-y-3">
-        <h3 id="members-heading" className="text-sm font-medium">
+        <h3 id="members-heading" className="pl-1 lettering text-2xl">
           {m.groups.membersCount(group.members.length)}
         </h3>
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y divide-dashed overflow-hidden rounded-3xl border bg-card">
           {group.members.map((member) => {
             const isMe = member.userId === me?._id;
             return (
               <li
                 key={member.userId}
-                className="flex items-center gap-3 px-4 py-2"
+                className="flex min-h-16 items-center gap-3 py-2 pr-2 pl-4"
               >
-                <Avatar>
-                  {member.image && <AvatarImage src={member.image} alt="" />}
-                  <AvatarFallback>{initials(member.name)}</AvatarFallback>
-                </Avatar>
+                <PersonAvatar
+                  id={member.userId}
+                  name={member.name}
+                  image={member.image}
+                  className="size-10"
+                />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">
+                  <p className="truncate font-semibold">
                     {member.name} {isMe && m.groups.you}
                   </p>
                   {/* Guests have a generated placeholder email. */}
@@ -53,10 +54,10 @@ export function MembersPanel({ group }: { group: Group }) {
                   )}
                 </div>
                 {member.role === "owner" && (
-                  <Badge variant="secondary">{m.groups.owner}</Badge>
+                  <Badge variant="sticker">{m.groups.owner}</Badge>
                 )}
                 {member.kind === "guest" && (
-                  <Badge variant="outline">{m.guest.badge}</Badge>
+                  <Badge variant="ticket">{m.guest.badge}</Badge>
                 )}
                 {isOwner &&
                   !isMe &&
@@ -133,13 +134,18 @@ function InviteSection({ groupId }: { groupId: Group["_id"] }) {
   };
 
   return (
-    <section aria-labelledby="invite-heading" className="space-y-3">
-      <h3 id="invite-heading" className="text-sm font-medium">
+    <section
+      aria-labelledby="invite-heading"
+      className="space-y-3 rounded-3xl border-2 border-dashed border-input p-5"
+    >
+      <h3 id="invite-heading" className="lettering text-xl">
         {m.groups.invite}
       </h3>
-      <p className="text-sm text-muted-foreground">{m.groups.inviteHint}</p>
+      <p className="text-sm text-pretty text-muted-foreground">
+        {m.groups.inviteHint}
+      </p>
       {link ? (
-        <div className="flex gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <Label htmlFor="invite-link" className="sr-only">
             {m.groups.inviteLinkLabel}
           </Label>

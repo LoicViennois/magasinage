@@ -30,15 +30,15 @@ function AccountPage() {
 
   if (me.kind !== "guest") {
     return (
-      <div className="flex flex-col gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">
+      <div className="flex flex-col gap-8">
+        <h1 className="lettering text-4xl leading-none sm:text-5xl">
           {m.auth.account}
         </h1>
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
               <CardTitle>{me.name}</CardTitle>
-              {me.kind === "admin" && <Badge variant="secondary">Admin</Badge>}
+              {me.kind === "admin" && <Badge variant="sticker">Admin</Badge>}
             </div>
             <CardDescription>{me.email}</CardDescription>
           </CardHeader>
@@ -57,10 +57,10 @@ function AccountPage() {
   return (
     <div className="mx-auto flex w-full max-w-sm flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h1 className="lettering text-4xl leading-none">
           {m.guest.accountTitle}
         </h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="mt-3 text-pretty text-muted-foreground">
           {m.guest.accountDescription}
         </p>
       </div>

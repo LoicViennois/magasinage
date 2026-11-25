@@ -26,15 +26,15 @@ export function AccountListSection() {
 
   return (
     <section aria-labelledby="account-list-heading" className="space-y-3">
-      <h2 id="account-list-heading" className="text-lg font-medium">
+      <h2 id="account-list-heading" className="lettering text-2xl">
         {m.accountList.sectionTitle}
       </h2>
       {results.length > 0 && (
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y divide-dashed overflow-hidden rounded-3xl border bg-card">
           {results.map((account) => (
             <li
               key={account._id}
-              className="flex items-start justify-between gap-3 px-4 py-2 text-sm"
+              className="flex items-start justify-between gap-3 px-5 py-3 text-sm"
             >
               <div className="min-w-0">
                 <p className="truncate font-medium">{account.name}</p>

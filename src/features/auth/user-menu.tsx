@@ -2,7 +2,8 @@ import { useQuery } from "convex/react";
 import { Link } from "@tanstack/react-router";
 import { LogOut, UserRound } from "lucide-react";
 import { api } from "#convex/_generated/api";
-import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
+import { PersonAvatar } from "#/components/app/person-avatar";
+import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
 import {
   DropdownMenu,
@@ -17,27 +18,23 @@ import { m } from "#/i18n";
 import { commitSha, commitUrl, shortSha } from "#/lib/build-info";
 import { useSignOut } from "./use-sign-out";
 
-export function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const letters =
-    parts.length > 1 ? parts[0][0] + parts[1][0] : name.slice(0, 2);
-  return letters.toUpperCase();
-}
-
 export function UserMenu() {
   const me = useQuery(api.users.me);
   const signOut = useSignOut();
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon" className="rounded-full" />}
-      >
+      <DropdownMenuTrigger render={<Button variant="awning" size="icon" />}>
         <span className="sr-only">{m.auth.accountMenu}</span>
-        <Avatar aria-hidden="true">
-          {me?.image && <AvatarImage src={me.image} alt="" />}
-          <AvatarFallback>{me ? initials(me.name) : ""}</AvatarFallback>
-        </Avatar>
+        <span aria-hidden="true">
+          {me ? (
+            <PersonAvatar id={me._id} name={me.name} image={me.image} />
+          ) : (
+            <Avatar>
+              <AvatarFallback className="bg-citron" />
+            </Avatar>
+          )}
+        </span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
         {me && (

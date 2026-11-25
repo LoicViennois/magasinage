@@ -15,16 +15,18 @@ function GroupsPage() {
   const me = useQuery(api.users.me);
   const isGuest = me?.kind === "guest";
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-3">
+        <h1 className="lettering text-4xl leading-none sm:text-5xl">
           {m.groups.title}
         </h1>
-        <p className="text-sm text-muted-foreground">{m.groups.description}</p>
+        <p className="text-pretty text-muted-foreground">
+          {m.groups.description}
+        </p>
       </div>
       {isGuest && <GuestBanner />}
-      {me && !isGuest && <CreateGroupForm />}
       <GroupList />
+      {me && !isGuest && <CreateGroupForm />}
     </div>
   );
 }

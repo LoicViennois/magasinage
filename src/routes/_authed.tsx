@@ -1,17 +1,16 @@
 import { useEffect } from "react";
 import {
   createFileRoute,
-  Link,
   Outlet,
   redirect,
   useNavigate,
   useRouterState,
 } from "@tanstack/react-router";
 import { useConvexAuth } from "convex/react";
+import { AwningHeader } from "#/components/app/awning-header";
 import { RoutePending } from "#/components/app/route-status";
 import { UserMenu } from "#/features/auth/user-menu";
 import { ThemeMenu } from "#/features/theme/theme-menu";
-import { appConfig } from "#/config";
 import { m } from "#/i18n";
 
 /**
@@ -36,26 +35,18 @@ function AuthedLayout() {
     <div className="flex min-h-svh flex-col">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:shadow"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-citron focus:font-semibold focus:text-citron-foreground focus:px-3 focus:py-2 focus:shadow"
       >
         {m.shell.skipToContent}
       </a>
-      <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-4 px-4">
-          <Link
-            to="/"
-            className="flex items-center gap-2 font-semibold tracking-tight"
-          >
-            <img src="/icon.svg" alt="" className="size-6 rounded-md" />
-            {appConfig.name}
-          </Link>
-          <div className="flex items-center gap-1">
-            <ThemeMenu />
-            {isAuthenticated && <UserMenu />}
-          </div>
-        </div>
-      </header>
-      <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
+      <AwningHeader>
+        <ThemeMenu />
+        {isAuthenticated && <UserMenu />}
+      </AwningHeader>
+      <main
+        id="main"
+        className="mx-auto w-full max-w-3xl flex-1 px-4 pt-12 pb-16 sm:pt-14"
+      >
         {/* Private queries start only once Convex has the session token. */}
         {isAuthenticated ? <Outlet /> : <RoutePending />}
       </main>

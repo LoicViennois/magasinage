@@ -3,85 +3,115 @@
 
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/anybody/standard.css";
+@import "@fontsource-variable/atkinson-hyperlegible-next";
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * "L'épicerie du coin": a corner grocer's green awning over the app,
+ * grocer-sign lettering for titles, citron price stickers for status.
+ * Every text color below reaches WCAG AA on the surfaces it sits on.
+ */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  /* Darker than shadcn's 0.556 so it reaches 4.5:1 on --muted (WCAG AA). */
-  --muted-foreground: oklch(0.5 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  /* Red 700 instead of 600: 4.5:1 as text on the 10% destructive tint. */
-  --destructive: oklch(0.505 0.213 27.518);
-  --destructive-foreground: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  /* Céleri: the page. Blanc: the sheets lists are written on. */
+  --background: #eef2e6;
+  --foreground: #10291d;
+  --card: #ffffff;
+  --card-foreground: #10291d;
+  --popover: #ffffff;
+  --popover-foreground: #10291d;
+  /* Émeraude: the app's green (theme color, launch screen, emails). */
+  --primary: #047857;
+  --primary-foreground: #ffffff;
+  --primary-edge: #03553e;
+  --secondary: #dde7d3;
+  --secondary-foreground: #10291d;
+  --muted: #e3eada;
+  --muted-foreground: #4a5e50;
+  --accent: #e3eada;
+  --accent-foreground: #10291d;
+  /* Tomate. */
+  --destructive: #b3361b;
+  --destructive-foreground: #b3361b;
+  --border: #d3dcca;
+  /* 3:1 on white, so field outlines stay visible (WCAG 1.4.11). */
+  --input: #7e9178;
+  --ring: #047857;
+  /* Citron: price stickers and the marker under the current tab. */
+  --citron: #ffd23f;
+  --citron-foreground: #10291d;
+  /* Épinette and émeraude: the awning stripes. */
+  --awning: #0f3d2a;
+  --awning-stripe: #135036;
+  --awning-foreground: #ffffff;
+  --chart-1: #047857;
+  --chart-2: #ffd23f;
+  --chart-3: #b3361b;
+  --chart-4: #4a5e50;
+  --chart-5: #0f3d2a;
+  --radius: 0.75rem;
+  --sidebar: #e3eada;
+  --sidebar-foreground: #10291d;
+  --sidebar-primary: #047857;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #dde7d3;
+  --sidebar-accent-foreground: #10291d;
+  --sidebar-border: #d3dcca;
+  --sidebar-ring: #047857;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.637 0.237 25.331);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  /* The same shop after closing time. */
+  --background: #0d1e16;
+  --foreground: #e6efe3;
+  --card: #14281e;
+  --card-foreground: #e6efe3;
+  --popover: #18301f;
+  --popover-foreground: #e6efe3;
+  --primary: #3dd68c;
+  --primary-foreground: #06281a;
+  --primary-edge: #1f9a60;
+  --secondary: #1e3a2b;
+  --secondary-foreground: #e6efe3;
+  --muted: #1a3226;
+  --muted-foreground: #a3b8a8;
+  --accent: #1e3a2b;
+  --accent-foreground: #e6efe3;
+  --destructive: #ff8a6b;
+  --destructive-foreground: #ff8a6b;
+  --border: #284634;
+  --input: #6b8a75;
+  --ring: #3dd68c;
+  --citron: #ffd23f;
+  --citron-foreground: #10291d;
+  --awning: #10402b;
+  --awning-stripe: #18583c;
+  --awning-foreground: #ffffff;
+  --chart-1: #3dd68c;
+  --chart-2: #ffd23f;
+  --chart-3: #ff8a6b;
+  --chart-4: #a3b8a8;
+  --chart-5: #e6efe3;
+  --sidebar: #14281e;
+  --sidebar-foreground: #e6efe3;
+  --sidebar-primary: #3dd68c;
+  --sidebar-primary-foreground: #06281a;
+  --sidebar-accent: #1e3a2b;
+  --sidebar-accent-foreground: #e6efe3;
+  --sidebar-border: #284634;
+  --sidebar-ring: #3dd68c;
 }
 
 @theme inline {
-  --font-sans: "Inter Variable", sans-serif;
+  --font-sans:
+    "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Anybody Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-citron: var(--citron);
+  --color-citron-foreground: var(--citron-foreground);
+  --color-awning: var(--awning);
+  --color-awning-foreground: var(--awning-foreground);
+  --color-primary-edge: var(--primary-edge);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -118,7 +148,8 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-display);
+  --font-heading--font-variation-settings: "wdth" 85;
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
@@ -133,6 +164,91 @@
   }
   html {
     @apply font-sans;
+  }
+}
+
+/* Grocer-sign lettering: page titles, group names, the wordmark. */
+@utility lettering {
+  font-family: var(--font-display);
+  font-stretch: 72%;
+  font-weight: 820;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+}
+
+/*
+ * The shop's striped awning. Its valance hangs below the bar in scallops,
+ * one per stripe, so the stripes run down into them.
+ */
+@utility awning {
+  --stripe: 2rem;
+  position: relative;
+  color: var(--awning-foreground);
+  background: repeating-linear-gradient(
+    90deg,
+    var(--awning) 0 var(--stripe),
+    var(--awning-stripe) var(--stripe) calc(var(--stripe) * 2)
+  );
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    height: calc(var(--stripe) / 2);
+    background: inherit;
+    pointer-events: none;
+    --scallop: radial-gradient(
+        circle calc(var(--stripe) / 2) at 50% 0,
+        #000 calc(100% - 0.5px),
+        transparent
+      )
+      0 0 / var(--stripe) calc(var(--stripe) / 2) repeat-x;
+    -webkit-mask: var(--scallop);
+    mask: var(--scallop);
+  }
+}
+
+/* Crossed off the list with a straight pen line, drawn left to right once. */
+@utility crossed-off {
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset-inline: -0.1em;
+    top: 50%;
+    height: max(2px, 0.11em);
+    translate: 0 -50%;
+    border-radius: 9999px;
+    background: currentColor;
+    animation: cross-off 320ms cubic-bezier(0.3, 0.7, 0.4, 1) both;
+  }
+}
+
+@keyframes cross-off {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* The checkbox tick draws itself in when an item is checked. */
+@utility tick-in {
+  & path {
+    stroke-dasharray: 24;
+    animation: tick-in 220ms ease-out both;
+  }
+}
+
+@keyframes tick-in {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
   }
 }
 

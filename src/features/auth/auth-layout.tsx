@@ -1,17 +1,11 @@
 import type { ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "#/components/ui/card";
-import { appConfig } from "#/config";
+import { AwningHeader } from "#/components/app/awning-header";
+import { Card, CardContent } from "#/components/ui/card";
 import { ThemeMenu } from "#/features/theme/theme-menu";
 
 /**
- * Centered card used by every signed-out page.
+ * Every signed-out page: the shop's awning, a lettered title and the form
+ * on a white sheet.
  */
 export function AuthLayout({
   title,
@@ -23,26 +17,23 @@ export function AuthLayout({
   children: ReactNode;
 }) {
   return (
-    <main className="relative flex min-h-svh flex-col items-center justify-center gap-6 bg-muted/40 px-4 py-10">
-      <div className="absolute top-3 right-3">
+    <div className="flex min-h-svh flex-col">
+      <AwningHeader>
         <ThemeMenu />
-      </div>
-      <Link
-        to="/"
-        className="flex items-center gap-2 text-lg font-semibold tracking-tight"
-      >
-        <img src="/icon.svg" alt="" className="size-7 rounded-lg" />
-        {appConfig.name}
-      </Link>
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>
-            <h1>{title}</h1>
-          </CardTitle>
-          {description && <CardDescription>{description}</CardDescription>}
-        </CardHeader>
-        <CardContent>{children}</CardContent>
-      </Card>
-    </main>
+      </AwningHeader>
+      <main className="flex flex-1 justify-center px-4 pt-14 pb-12 sm:pt-20">
+        <div className="flex w-full max-w-sm flex-col gap-6">
+          <div className="flex flex-col gap-3">
+            <h1 className="lettering text-4xl leading-none">{title}</h1>
+            {description && (
+              <p className="text-pretty text-muted-foreground">{description}</p>
+            )}
+          </div>
+          <Card>
+            <CardContent>{children}</CardContent>
+          </Card>
+        </div>
+      </main>
+    </div>
   );
 }

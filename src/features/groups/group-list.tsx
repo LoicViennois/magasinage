@@ -22,7 +22,7 @@ export function GroupList() {
 
   if (groups.length === 0) {
     return (
-      <Empty className="border">
+      <Empty className="border-2">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <Users aria-hidden="true" />
@@ -35,21 +35,23 @@ export function GroupList() {
   }
 
   return (
-    <ul className="divide-y rounded-lg border">
+    <ul className="divide-y divide-dashed overflow-hidden rounded-3xl border bg-card">
       {groups.map((group) => (
         <li key={group._id}>
           <Link
             to="/groups/$groupId"
             params={{ groupId: group._id }}
-            className="flex items-center justify-between gap-3 px-4 py-3 outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="flex items-center justify-between gap-3 py-4 pr-4 pl-5 outline-none hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
           >
-            <span className="truncate font-medium">{group.name}</span>
-            <span className="flex items-center gap-2">
+            <span className="truncate lettering text-[1.375rem] leading-tight">
+              {group.name}
+            </span>
+            <span className="flex shrink-0 items-center gap-3">
               {group.role === "owner" && (
-                <Badge variant="secondary">{m.groups.owner}</Badge>
+                <Badge variant="sticker">{m.groups.owner}</Badge>
               )}
               <ChevronRight
-                className="size-4 text-muted-foreground"
+                className="size-5 text-muted-foreground"
                 aria-hidden="true"
               />
             </span>

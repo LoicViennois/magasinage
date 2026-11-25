@@ -24,28 +24,32 @@ function GroupPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-2">
+    <div className="flex flex-col gap-7">
+      <div className="flex items-start gap-2">
         <Link
           to="/"
           aria-label={m.common.back}
-          className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+          className={buttonVariants({
+            variant: "ghost",
+            size: "icon",
+            className: "-ml-2 shrink-0",
+          })}
         >
-          <ArrowLeft aria-hidden="true" />
+          <ArrowLeft aria-hidden="true" className="size-5" />
         </Link>
-        <h1 className="truncate text-2xl font-semibold tracking-tight">
+        <h1 className="min-w-0 lettering text-4xl leading-none break-words">
           {group.name}
         </h1>
       </div>
-      <Tabs defaultValue="list">
-        <TabsList>
+      <Tabs defaultValue="list" className="gap-0">
+        <TabsList variant="marker">
           <TabsTrigger value="list">{m.groups.listTab}</TabsTrigger>
           <TabsTrigger value="members">{m.groups.membersTab}</TabsTrigger>
         </TabsList>
-        <TabsContent value="list" className="pt-4">
+        <TabsContent value="list" className="pt-6">
           <ItemList groupId={group._id} />
         </TabsContent>
-        <TabsContent value="members" className="pt-4">
+        <TabsContent value="members" className="pt-6">
           <MembersPanel group={group} />
         </TabsContent>
       </Tabs>

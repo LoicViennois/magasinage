@@ -1,11 +1,17 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, ShoppingBasket, Trash2 } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import type { Doc, Id } from "#convex/_generated/dataModel";
 import { RoutePending } from "#/components/app/route-status";
 import { Button } from "#/components/ui/button";
 import { Checkbox } from "#/components/ui/checkbox";
+import {
+  Empty,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "#/components/ui/empty";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { m } from "#/i18n";
@@ -39,11 +45,16 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
       <AddItemForm groupId={groupId} />
 
       {items.active.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">
-          {m.items.empty}
-        </p>
+        <Empty className="border-2 py-8">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <ShoppingBasket aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyTitle>{m.items.empty}</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y divide-dashed overflow-hidden rounded-3xl border bg-card">
           {items.active.map((item) => (
             <ItemRow key={item._id} item={item} />
           ))}
@@ -51,19 +62,17 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
       )}
 
       {items.completed.length > 0 && (
-        <section aria-labelledby="completed-heading" className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <h3
-              id="completed-heading"
-              className="text-sm font-medium text-muted-foreground"
-            >
+        <section aria-labelledby="completed-heading" className="space-y-3">
+          <div className="flex items-center justify-between gap-2 pl-1">
+            <h3 id="completed-heading" className="lettering text-2xl">
               {m.items.completedHeading(items.completed.length)}
             </h3>
             <Button variant="ghost" size="sm" onClick={() => void onClear()}>
               {m.items.clearCompleted}
             </Button>
           </div>
-          <ul className="divide-y rounded-lg border">
+          {/* Done items stay on the page, off the white sheet. */}
+          <ul className="divide-y divide-dashed rounded-3xl border border-dashed border-input">
             {items.completed.map((item) => (
               <ItemRow key={item._id} item={item} />
             ))}
@@ -107,8 +116,14 @@ function AddItemForm({ groupId }: { groupId: Id<"groups"> }) {
         placeholder={m.items.addPlaceholder}
         maxLength={200}
         autoComplete="off"
+        className="h-12"
       />
-      <Button type="submit" disabled={pending || !text.trim()}>
+      <Button
+        type="submit"
+        size="lg"
+        disabled={pending || !text.trim()}
+        className="text-sm"
+      >
         <Plus aria-hidden="true" />
         {m.items.add}
       </Button>
@@ -148,9 +163,10 @@ function ItemRow({ item }: { item: Doc<"items"> }) {
   );
 
   return (
-    <li className="flex items-center gap-3 px-4 py-2">
-      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-1">
+    <li className="flex items-center gap-2 pr-2 pl-5">
+      <label className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-4 py-2">
         <Checkbox
+          className="size-6 rounded-[7px] border-2"
           checked={item.completed}
           onCheckedChange={(checked) =>
             void setCompleted({ itemId: item._id, completed: checked }).catch(
@@ -161,8 +177,8 @@ function ItemRow({ item }: { item: Doc<"items"> }) {
         <span
           className={
             item.completed
-              ? "truncate text-muted-foreground line-through"
-              : "truncate"
+              ? "crossed-off truncate text-[1.0625rem] text-muted-foreground"
+              : "truncate text-[1.0625rem]"
           }
         >
           {item.text}
@@ -172,6 +188,7 @@ function ItemRow({ item }: { item: Doc<"items"> }) {
         variant="ghost"
         size="icon-sm"
         aria-label={m.items.remove(item.text)}
+        className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
         onClick={() => void remove({ itemId: item._id }).catch(notifyError)}
       >
         <Trash2 aria-hidden="true" />

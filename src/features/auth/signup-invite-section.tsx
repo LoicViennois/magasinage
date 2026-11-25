@@ -79,7 +79,7 @@ export function SignupInviteSection() {
 
   return (
     <section aria-labelledby="signup-invite-heading" className="space-y-3">
-      <h2 id="signup-invite-heading" className="text-lg font-medium">
+      <h2 id="signup-invite-heading" className="lettering text-2xl">
         {m.signupInvite.sectionTitle}
       </h2>
       <p className="text-sm text-muted-foreground">
@@ -135,12 +135,12 @@ export function SignupInviteSection() {
       )}
       {links.results.length > 0 && (
         <div className="space-y-2 pt-2">
-          <h3 id="signup-links-heading" className="text-sm font-medium">
+          <h3 id="signup-links-heading" className="lettering text-xl">
             {m.signupInvite.listTitle}
           </h3>
           <ul
             aria-labelledby="signup-links-heading"
-            className="divide-y rounded-lg border"
+            className="divide-y divide-dashed overflow-hidden rounded-3xl border bg-card"
           >
             {links.results.map((signupLink) => (
               <SignupLinkRow key={signupLink._id} link={signupLink} />
@@ -168,7 +168,7 @@ function SignupLinkRow({ link }: { link: SignupLink }) {
   const name = link.name ?? m.signupInvite.unnamed;
 
   return (
-    <li className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
+    <li className="flex items-center justify-between gap-3 py-3 pr-3 pl-5 text-sm">
       <div className="min-w-0 space-y-0.5">
         <div className="flex items-center gap-2">
           <span className="truncate font-medium">{name}</span>

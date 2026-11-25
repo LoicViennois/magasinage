@@ -27,7 +27,11 @@ export function CreateGroupForm() {
   });
 
   return (
-    <form noValidate onSubmit={(event) => void submitForm(form, event)}>
+    <form
+      noValidate
+      onSubmit={(event) => void submitForm(form, event)}
+      className="rounded-3xl border-2 border-dashed border-input p-5"
+    >
       <form.Field
         name="name"
         validators={{
@@ -39,10 +43,13 @@ export function CreateGroupForm() {
           const error = field.state.meta.errors[0] as string | undefined;
           return (
             <Field data-invalid={!!error}>
-              <FieldLabel htmlFor="new-group-name">
+              <FieldLabel
+                htmlFor="new-group-name"
+                className="lettering text-xl"
+              >
                 {m.groups.createLabel}
               </FieldLabel>
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-3 sm:flex-row">
                 <Input
                   id="new-group-name"
                   value={field.state.value}
