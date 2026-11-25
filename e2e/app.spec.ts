@@ -852,3 +852,68 @@ test.describe("sharing an invite link", () => {
     );
   });
 });
+
+test("done items are folded away until shown @UI-002", async ({ browser }) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await admin.getByLabel("Nom du nouveau groupe").fill("Repli");
+  await admin.getByRole("button", { name: "Créer le groupe" }).click();
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Repli" }),
+  ).toBeVisible();
+  for (const text of ["Lait", "Pain"]) {
+    await admin.getByLabel("Ajouter un élément").fill(text);
+    await admin.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect(admin.getByRole("checkbox", { name: text })).toBeVisible();
+  }
+
+  await admin.getByRole("checkbox", { name: "Lait" }).click();
+  const done = admin.getByRole("button", { name: "Fait (1)" });
+  await expect(done).toHaveAttribute("aria-expanded", "false");
+  await expect(admin.getByRole("checkbox", { name: "Lait" })).toBeHidden();
+  await expect(admin.getByRole("checkbox", { name: "Pain" })).toBeVisible();
+  await expect(
+    admin.getByRole("button", { name: "Effacer les éléments faits" }),
+  ).toBeVisible();
+  await expectNoA11yViolations(admin);
+
+  await done.click();
+  await expect(done).toHaveAttribute("aria-expanded", "true");
+  await expect(admin.getByRole("checkbox", { name: "Lait" })).toBeChecked();
+  await expectNoA11yViolations(admin);
+
+  // The device remembers the choice.
+  await admin.reload();
+  await expect(admin.getByRole("checkbox", { name: "Lait" })).toBeChecked();
+  await admin.getByRole("button", { name: "Fait (1)" }).click();
+  await expect(admin.getByRole("checkbox", { name: "Lait" })).toBeHidden();
+});
+
+test("checking the last item leaves the done section in place", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await admin.getByLabel("Nom du nouveau groupe").fill("Dernier");
+  await admin.getByRole("button", { name: "Créer le groupe" }).click();
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Dernier" }),
+  ).toBeVisible();
+  for (const text of ["Lait", "Pain"]) {
+    await admin.getByLabel("Ajouter un élément").fill(text);
+    await admin.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect(admin.getByRole("checkbox", { name: text })).toBeVisible();
+  }
+  await admin.getByRole("checkbox", { name: "Lait" }).click();
+  const done = admin.getByRole("button", { name: /^Fait \(\d\)$/ });
+  await expect(done).toHaveAccessibleName("Fait (1)");
+  const before = await done.boundingBox();
+
+  await admin.getByRole("checkbox", { name: "Pain" }).click();
+  await expect(done).toHaveAccessibleName("Fait (2)");
+  await expect(admin.getByText("La liste est vide.")).toBeVisible();
+  const after = await done.boundingBox();
+  expect(before && after).toBeTruthy();
+  if (!before || !after) return;
+  expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
+});

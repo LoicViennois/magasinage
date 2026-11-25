@@ -1,17 +1,12 @@
 import { useState } from "react";
+import { cn } from "cn";
 import { useMutation, useQuery } from "convex/react";
-import { Plus, ShoppingBasket, Trash2 } from "lucide-react";
+import { ChevronRight, Plus, ShoppingBasket, Trash2 } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import type { Doc, Id } from "#convex/_generated/dataModel";
 import { RoutePending } from "#/components/app/route-status";
 import { Button } from "#/components/ui/button";
 import { Checkbox } from "#/components/ui/checkbox";
-import {
-  Empty,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "#/components/ui/empty";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { m } from "#/i18n";
@@ -24,6 +19,7 @@ import { notifyError } from "#/lib/notify";
 export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
   const items = useQuery(api.items.list, { groupId });
   const clearCompleted = useMutation(api.items.clearCompleted);
+  const [showCompleted, setShowCompleted] = useShowCompleted();
 
   if (items === undefined) {
     return <RoutePending />;
@@ -45,14 +41,11 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
       <AddItemForm groupId={groupId} />
 
       {items.active.length === 0 ? (
-        <Empty className="border-2 py-8">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <ShoppingBasket aria-hidden="true" />
-            </EmptyMedia>
-            <EmptyTitle>{m.items.empty}</EmptyTitle>
-          </EmptyHeader>
-        </Empty>
+        // One item tall, so checking the last item moves nothing below.
+        <p className="flex min-h-14 items-center gap-4 rounded-3xl border border-dashed border-input box-content pl-5 text-[1.0625rem] text-muted-foreground">
+          <ShoppingBasket aria-hidden="true" className="size-6 shrink-0" />
+          {m.items.empty}
+        </p>
       ) : (
         <ul className="divide-y divide-dashed overflow-hidden rounded-3xl border bg-card">
           {items.active.map((item) => (
@@ -64,15 +57,45 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
       {items.completed.length > 0 && (
         <section aria-labelledby="completed-heading" className="space-y-3">
           <div className="flex items-center justify-between gap-2 pl-1">
-            <h3 id="completed-heading" className="lettering text-2xl">
-              {m.items.completedHeading(items.completed.length)}
+            <h3
+              id="completed-heading"
+              className="lettering min-w-0 flex-1 text-2xl"
+            >
+              <button
+                type="button"
+                aria-expanded={showCompleted}
+                aria-controls="completed-items"
+                onClick={() => setShowCompleted(!showCompleted)}
+                className="-ml-1 flex w-full items-center gap-1 rounded-lg px-1 text-left outline-none hover:text-foreground/80 focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <ChevronRight
+                  aria-hidden="true"
+                  className={cn(
+                    "size-6 transition-transform",
+                    showCompleted && "rotate-90",
+                  )}
+                />
+                {m.items.completedHeading(items.completed.length)}
+              </button>
             </h3>
-            <Button variant="ghost" size="sm" onClick={() => void onClear()}>
-              {m.items.clearCompleted}
+            {/* An icon, so a tap meant to unfold the section lands on the title. */}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={m.items.clearCompleted}
+              title={m.items.clearCompleted}
+              className="mr-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => void onClear()}
+            >
+              <Trash2 aria-hidden="true" />
             </Button>
           </div>
           {/* Done items stay on the page, off the white sheet. */}
-          <ul className="divide-y divide-dashed rounded-3xl border border-dashed border-input">
+          <ul
+            id="completed-items"
+            hidden={!showCompleted}
+            className="divide-y divide-dashed rounded-3xl border border-dashed border-input"
+          >
             {items.completed.map((item) => (
               <ItemRow key={item._id} item={item} />
             ))}
@@ -81,6 +104,31 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
       )}
     </div>
   );
+}
+
+const SHOW_COMPLETED_KEY = "show-completed-items";
+
+/**
+ * Whether the done items are unfolded, remembered on this device. Lists
+ * only render in the browser, so storage can be read on the first render.
+ */
+function useShowCompleted() {
+  const [show, setShow] = useState(() => {
+    try {
+      return localStorage.getItem(SHOW_COMPLETED_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
+  const update = (next: boolean) => {
+    setShow(next);
+    try {
+      localStorage.setItem(SHOW_COMPLETED_KEY, String(next));
+    } catch {
+      // Private browsing: the choice lasts until the page closes.
+    }
+  };
+  return [show, update] as const;
 }
 
 function AddItemForm({ groupId }: { groupId: Id<"groups"> }) {
