@@ -3,7 +3,6 @@ import { useQuery } from "convex/react";
 import { ChevronRight, Users } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import { RoutePending } from "#/components/app/route-status";
-import { Badge } from "#/components/ui/badge";
 import {
   Empty,
   EmptyDescription,
@@ -46,15 +45,10 @@ export function GroupList() {
             <span className="truncate lettering text-[1.375rem] leading-tight">
               {group.name}
             </span>
-            <span className="flex shrink-0 items-center gap-3">
-              {group.role === "owner" && (
-                <Badge variant="sticker">{m.groups.owner}</Badge>
-              )}
-              <ChevronRight
-                className="size-5 text-muted-foreground"
-                aria-hidden="true"
-              />
-            </span>
+            <ChevronRight
+              className="size-5 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
           </Link>
         </li>
       ))}

@@ -28,7 +28,7 @@ export function UserMenu() {
         <span className="sr-only">{m.auth.accountMenu}</span>
         <span aria-hidden="true">
           {me ? (
-            <PersonAvatar id={me._id} name={me.name} image={me.image} />
+            <PersonAvatar name={me.name} image={me.image} />
           ) : (
             <Avatar>
               <AvatarFallback className="bg-citron" />

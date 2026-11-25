@@ -34,10 +34,9 @@ export function MembersPanel({ group }: { group: Group }) {
             return (
               <li
                 key={member.userId}
-                className="flex min-h-16 items-center gap-3 py-2 pr-2 pl-4"
+                className="flex min-h-16 items-center gap-3 py-2 pr-4 pl-4 [&>button:last-child]:-mr-2"
               >
                 <PersonAvatar
-                  id={member.userId}
                   name={member.name}
                   image={member.image}
                   className="size-10"

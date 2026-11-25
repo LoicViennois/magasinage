@@ -12,10 +12,11 @@ export function AwningHeader({ children }: { children?: ReactNode }) {
       <div className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-4 px-4">
         <Link
           to="/"
-          className="flex items-center gap-2 rounded-lg pr-1 outline-none focus-visible:ring-3 focus-visible:ring-white/60"
+          className="flex items-end gap-2 rounded-lg pr-1 outline-none focus-visible:ring-3 focus-visible:ring-white/60"
         >
           <BagMark />
-          <span className="lettering text-[1.85rem] leading-none [text-box:trim-both_cap_alphabetic] not-supports-[text-box:trim-both_cap_alphabetic]:translate-y-[0.15em]">
+          {/* Trimmed to its baseline, so the name sits on the bag's bottom. */}
+          <span className="mb-px lettering text-[1.85rem] leading-none [text-box:trim-both_cap_alphabetic] not-supports-[text-box:trim-both_cap_alphabetic]:translate-y-[0.2em]">
             {appConfig.name}
           </span>
         </Link>
