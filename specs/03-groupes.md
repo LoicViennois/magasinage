@@ -54,3 +54,10 @@ rien lire ni modifier dans le 👥 _groupe_ (`NOT_FOUND`).
 
 Un 🔑 _propriétaire_ peut renommer le 👥 _groupe_, avec les mêmes règles de nom
 qu'à la création. Un simple 🧑‍🤝‍🧑 _membre_ ne peut pas.
+
+## GRP-009 — Les 🧑‍🤝‍🧑 _membres_ ne voient pas l'e-mail des autres
+
+Le serveur renvoie le nom, l'avatar, la sorte et le rôle de chaque
+🧑‍🤝‍🧑 _membre_, jamais son e-mail, même à un 🔑 _propriétaire_. Un
+🙂 _utilisateur_ ne voit que son propre e-mail. Seul l'👑 _administrateur_
+voit les e-mails des 👤 _comptes_, caviardés (ACC-015).

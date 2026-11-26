@@ -115,6 +115,26 @@ describe("groups", () => {
       ana.as.mutation(api.groups.rename, { groupId, name: "  " }),
     ).rejects.toEqual(errorCode("INVALID_ARGUMENT"));
   });
+
+  test("members never receive the email of other members @GRP-009", async () => {
+    const t = setup();
+    const ana = await createUser(t, "Ana");
+    const bob = await createUser(t, "Bob");
+    const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
+    const { token } = await ana.as.mutation(api.invitations.create, {
+      groupId,
+    });
+    await bob.as.mutation(api.invitations.accept, { token });
+
+    for (const caller of [ana, bob]) {
+      const group = await caller.as.query(api.groups.get, { groupId });
+      expect(group.members).toHaveLength(2);
+      for (const member of group.members) {
+        expect(member).not.toHaveProperty("email");
+      }
+      expect(JSON.stringify(group)).not.toContain("@example.com");
+    }
+  });
 });
 
 describe("invitations", () => {

@@ -25,7 +25,6 @@ const groupSummaryValidator = v.object({
 const memberValidator = v.object({
   userId: v.id("users"),
   name: v.string(),
-  email: v.string(),
   image: v.optional(v.string()),
   kind: userKindValidator,
   role: roleValidator,
@@ -58,6 +57,7 @@ export const list = authedQuery({
 
 /**
  * A group with its members. Throws NOT_FOUND for non-members.
+ * Never returns the members' emails (GRP-009).
  */
 export const get = authedQuery({
   args: { groupId: v.id("groups") },
@@ -84,7 +84,6 @@ export const get = authedQuery({
           ? {
               userId: user._id,
               name: user.name,
-              email: user.email,
               image: user.image,
               kind: user.kind,
               role: m.role,

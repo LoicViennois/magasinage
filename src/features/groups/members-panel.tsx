@@ -51,17 +51,9 @@ export function MembersPanel({ group }: { group: Group }) {
                   image={member.image}
                   className="size-10"
                 />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">
-                    {member.name} {isMe && m.groups.you}
-                  </p>
-                  {/* Guests have a generated placeholder email. */}
-                  {member.kind !== "guest" && (
-                    <p className="truncate text-xs text-muted-foreground">
-                      {member.email}
-                    </p>
-                  )}
-                </div>
+                <p className="min-w-0 flex-1 truncate font-semibold">
+                  {member.name} {isMe && m.groups.you}
+                </p>
                 {member.role === "owner" && (
                   <Badge variant="sticker">{m.groups.owner}</Badge>
                 )}
