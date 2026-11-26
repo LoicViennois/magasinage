@@ -5,6 +5,8 @@ import {
   test,
   ADMIN,
   ADMIN_STATE,
+  addItems,
+  createGroup,
   emailsTo,
   createSignupLink,
   expectNoA11yViolations,
@@ -12,6 +14,7 @@ import {
   linkFromEmail,
   newUserPage,
   open,
+  swipe,
   uniqueEmail,
 } from "./helpers";
 
@@ -164,13 +167,11 @@ test("the admin shares a group with a guest, who later creates an account @GRP-0
 }) => {
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/");
-  await admin.getByLabel("Nom du nouveau groupe").fill("Famille");
-  await admin.getByRole("button", { name: "Créer le groupe" }).click();
+  await createGroup(admin, "Famille");
   await expect(
     admin.getByRole("heading", { level: 1, name: "Famille" }),
   ).toBeVisible();
-  await admin.getByLabel("Ajouter un élément").fill("Lait");
-  await admin.getByRole("button", { name: "Ajouter" }).click();
+  await addItems(admin, "Lait");
   await expect(admin.getByText("Lait")).toBeVisible();
   await expectNoA11yViolations(admin);
 
@@ -199,7 +200,9 @@ test("the admin shares a group with a guest, who later creates an account @GRP-0
   // Guests see their groups but cannot create one.
   await open(guest, "/");
   await expect(guest.getByRole("link", { name: /Famille/ })).toBeVisible();
-  await expect(guest.getByLabel("Nom du nouveau groupe")).toHaveCount(0);
+  await expect(
+    guest.getByRole("button", { name: "Créer un groupe" }),
+  ).toHaveCount(0);
   await expectNoA11yViolations(guest);
 
   // The guest creates an account and keeps the group.
@@ -218,7 +221,9 @@ test("the admin shares a group with a guest, who later creates an account @GRP-0
     guest.getByRole("heading", { level: 1, name: "Vos groupes" }),
   ).toBeVisible();
   await expect(guest.getByRole("link", { name: /Famille/ })).toBeVisible();
-  await expect(guest.getByLabel("Nom du nouveau groupe")).toBeVisible();
+  await expect(
+    guest.getByRole("button", { name: "Créer un groupe" }),
+  ).toBeVisible();
 });
 
 test("the admin invites a friend to create an account without a group @ACC-004 @ACC-005 @ACC-009 @UI-002", async ({
@@ -243,7 +248,9 @@ test("the admin invites a friend to create an account without a group @ACC-004 @
     friend.getByRole("heading", { level: 1, name: "Vos groupes" }),
   ).toBeVisible();
   // A real account: no guest banner, and it can create groups.
-  await expect(friend.getByLabel("Nom du nouveau groupe")).toBeVisible();
+  await expect(
+    friend.getByRole("button", { name: "Créer un groupe" }),
+  ).toBeVisible();
 
   // The link works only once.
   const stranger = await newUserPage(browser);
@@ -256,8 +263,7 @@ test("a guest creates an account from a sign-up link and keeps their groups @ACC
 }) => {
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/");
-  await admin.getByLabel("Nom du nouveau groupe").fill("Voisins");
-  await admin.getByRole("button", { name: "Créer le groupe" }).click();
+  await createGroup(admin, "Voisins");
   await expect(
     admin.getByRole("heading", { level: 1, name: "Voisins" }),
   ).toBeVisible();
@@ -294,7 +300,9 @@ test("a guest creates an account from a sign-up link and keeps their groups @ACC
     guest.getByRole("heading", { level: 1, name: "Vos groupes" }),
   ).toBeVisible();
   await expect(guest.getByRole("link", { name: /Voisins/ })).toBeVisible();
-  await expect(guest.getByLabel("Nom du nouveau groupe")).toBeVisible();
+  await expect(
+    guest.getByRole("button", { name: "Créer un groupe" }),
+  ).toBeVisible();
 
   // The link is used up, even though the guest did not need it.
   const stranger = await newUserPage(browser);
@@ -484,8 +492,7 @@ test("a guest gets no sign-in link for an address without an account @ACC-011", 
   // Gus joins a group as a guest.
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/");
-  await admin.getByLabel("Nom du nouveau groupe").fill("Voisins");
-  await admin.getByRole("button", { name: "Créer le groupe" }).click();
+  await createGroup(admin, "Voisins");
   await expect(
     admin.getByRole("heading", { level: 1, name: "Voisins" }),
   ).toBeVisible();
@@ -581,8 +588,7 @@ test("a user changes their name on the account page @ACC-010 @UI-002", async ({
   ).toBeVisible();
 
   // Create a group so we can verify the new name appears in the members list.
-  await user.getByLabel("Nom du nouveau groupe").fill("Courses");
-  await user.getByRole("button", { name: "Créer le groupe" }).click();
+  await createGroup(user, "Courses");
   await expect(
     user.getByRole("heading", { level: 1, name: "Courses" }),
   ).toBeVisible();
@@ -780,8 +786,7 @@ test.describe("sharing an invite link", () => {
 
   async function createInvite(page: Page, groupName: string) {
     await open(page, "/");
-    await page.getByLabel("Nom du nouveau groupe").fill(groupName);
-    await page.getByRole("button", { name: "Créer le groupe" }).click();
+    await createGroup(page, groupName);
     await expect(
       page.getByRole("heading", { level: 1, name: groupName }),
     ).toBeVisible();
@@ -856,14 +861,12 @@ test.describe("sharing an invite link", () => {
 test("done items are folded away until shown @UI-002", async ({ browser }) => {
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/");
-  await admin.getByLabel("Nom du nouveau groupe").fill("Repli");
-  await admin.getByRole("button", { name: "Créer le groupe" }).click();
+  await createGroup(admin, "Repli");
   await expect(
     admin.getByRole("heading", { level: 1, name: "Repli" }),
   ).toBeVisible();
+  await addItems(admin, "Lait", "Pain");
   for (const text of ["Lait", "Pain"]) {
-    await admin.getByLabel("Ajouter un élément").fill(text);
-    await admin.getByRole("button", { name: "Ajouter", exact: true }).click();
     await expect(admin.getByRole("checkbox", { name: text })).toBeVisible();
   }
 
@@ -894,14 +897,12 @@ test("checking the last item leaves the done section in place", async ({
 }) => {
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/");
-  await admin.getByLabel("Nom du nouveau groupe").fill("Dernier");
-  await admin.getByRole("button", { name: "Créer le groupe" }).click();
+  await createGroup(admin, "Dernier");
   await expect(
     admin.getByRole("heading", { level: 1, name: "Dernier" }),
   ).toBeVisible();
+  await addItems(admin, "Lait", "Pain");
   for (const text of ["Lait", "Pain"]) {
-    await admin.getByLabel("Ajouter un élément").fill(text);
-    await admin.getByRole("button", { name: "Ajouter", exact: true }).click();
     await expect(admin.getByRole("checkbox", { name: text })).toBeVisible();
   }
   await admin.getByRole("checkbox", { name: "Lait" }).click();
@@ -923,8 +924,7 @@ test("the current invite link stays visible until it is revoked @INV-007 @INV-00
 }) => {
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/");
-  await admin.getByLabel("Nom du nouveau groupe").fill("Liens");
-  await admin.getByRole("button", { name: "Créer le groupe" }).click();
+  await createGroup(admin, "Liens");
   await expect(
     admin.getByRole("heading", { level: 1, name: "Liens" }),
   ).toBeVisible();
@@ -960,4 +960,206 @@ test("the current invite link stays visible until it is revoked @INV-007 @INV-00
   await expect(
     guest.getByText("Ce lien d’invitation est invalide ou a expiré."),
   ).toBeVisible();
+});
+
+test.describe("on a phone", () => {
+  test("the round button adds items from a sheet @UI-002", async ({
+    browser,
+  }) => {
+    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+    await open(admin, "/");
+    await expectNoA11yViolations(admin);
+    await admin.getByRole("button", { name: "Créer un groupe" }).click();
+    const groupSheet = admin.getByRole("dialog", { name: "Créer un groupe" });
+    await expect(groupSheet.getByLabel("Nom du nouveau groupe")).toBeFocused();
+    await expectNoA11yViolations(admin);
+    await groupSheet.getByLabel("Nom du nouveau groupe").fill("Maison");
+    await groupSheet.getByRole("button", { name: "Créer le groupe" }).click();
+    await expect(
+      admin.getByRole("heading", { level: 1, name: "Maison" }),
+    ).toBeVisible();
+
+    // No inline form on a phone, only the round button.
+    await expect(admin.getByLabel("Élément", { exact: true })).toHaveCount(0);
+    const add = admin.getByRole("button", { name: "Ajouter un élément" });
+    await add.click();
+    const sheet = admin.getByRole("dialog", { name: "Ajouter un élément" });
+    await expect(sheet.getByLabel("Élément", { exact: true })).toBeFocused();
+    await expectNoA11yViolations(admin);
+    for (const text of ["Lait", "Œufs"]) {
+      await sheet.getByLabel("Élément", { exact: true }).fill(text);
+      await sheet.getByLabel("Élément", { exact: true }).press("Enter");
+      await expect(sheet.getByLabel("Élément", { exact: true })).toHaveValue(
+        "",
+      );
+      await expect(sheet.getByLabel("Élément", { exact: true })).toBeFocused();
+    }
+    await sheet.getByRole("button", { name: "Terminé" }).click();
+    await expect(sheet).toBeHidden();
+    await expect(admin.getByRole("checkbox", { name: "Lait" })).toBeVisible();
+    await expect(admin.getByRole("checkbox", { name: "Œufs" })).toBeVisible();
+
+    // The button stays in the bottom-right corner, clear of the last item.
+    await addItems(admin, "Pain", "Café", "Riz", "Tomates", "Savon", "Sel");
+    await admin.mouse.wheel(0, 2000);
+    const viewport = admin.viewportSize();
+    const button = await add.boundingBox();
+    const lastItem = await admin
+      .getByRole("checkbox", { name: "Sel" })
+      .locator("xpath=ancestor::li")
+      .boundingBox();
+    expect(viewport && button && lastItem).toBeTruthy();
+    if (!viewport || !button || !lastItem) return;
+    expect(button.x + button.width).toBeGreaterThan(viewport.width - 32);
+    expect(button.y + button.height).toBeGreaterThan(viewport.height - 32);
+    expect(lastItem.y + lastItem.height).toBeLessThanOrEqual(button.y);
+  });
+
+  test("a swipe moves between the list and the members", async ({
+    browser,
+  }) => {
+    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+    await open(admin, "/");
+    await createGroup(admin, "Glisse");
+    await addItems(admin, "Lait");
+    const list = admin.getByRole("tab", { name: "Liste" });
+    const members = admin.getByRole("tab", { name: "Membres" });
+    await expect(list).toHaveAttribute("aria-selected", "true");
+
+    const viewport = admin.viewportSize();
+    if (!viewport) throw new Error("no viewport");
+    const y = viewport.height / 2;
+    await swipe(admin, y, viewport.width - 40, 60);
+    await expect(members).toHaveAttribute("aria-selected", "true");
+    await expect(
+      admin.getByRole("heading", { name: "1 membre" }),
+    ).toBeVisible();
+
+    await swipe(admin, y, 60, viewport.width - 40);
+    await expect(list).toHaveAttribute("aria-selected", "true");
+    await expect(admin.getByRole("checkbox", { name: "Lait" })).toBeVisible();
+
+    // A mostly vertical gesture scrolls, it does not change tabs.
+    const cdp = await admin.context().newCDPSession(admin);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: 200, y: y + 100 }],
+    });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: 140, y: y - 100 }],
+    });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect(list).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("a swipe follows the finger and can go back before letting go", async ({
+    browser,
+  }) => {
+    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+    await open(admin, "/");
+    await createGroup(admin, "Suivi");
+    await addItems(admin, "Lait");
+    const list = admin.getByRole("tab", { name: "Liste" });
+    const pages = admin.locator("[data-slot=tabs-content]");
+    const viewport = admin.viewportSize();
+    if (!viewport) throw new Error("no viewport");
+    const y = viewport.height / 2;
+    const x0 = viewport.width - 40;
+    const middle = viewport.width / 2;
+
+    const start = (await pages.nth(0).boundingBox())?.x;
+
+    const cdp = await admin.context().newCDPSession(admin);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x?: number) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: x === undefined ? [] : [{ x, y }],
+      });
+    await touch("touchStart", x0);
+    for (let i = 1; i <= 8; i++) {
+      await touch("touchMove", x0 + ((middle - x0) * i) / 8);
+    }
+    // Halfway: both pages share the screen, under the finger.
+    await expect
+      .poll(async () => (await pages.nth(1).boundingBox())?.x ?? viewport.width)
+      .toBeLessThan(viewport.width - 60);
+    const members = await pages.nth(1).boundingBox();
+    expect(members?.x).toBeGreaterThan(0);
+
+    // Back to where it started, then let go: still on the list.
+    for (let i = 1; i <= 8; i++) {
+      await touch("touchMove", middle + ((x0 - middle) * i) / 8);
+    }
+    await touch("touchEnd");
+    await expect(list).toHaveAttribute("aria-selected", "true");
+    await expect
+      .poll(async () => (await pages.nth(0).boundingBox())?.x)
+      .toBe(start);
+    await expect(admin.getByRole("checkbox", { name: "Lait" })).toBeVisible();
+  });
+
+  test("the list starts in the top quarter of a group's page @UI-002", async ({
+    browser,
+  }) => {
+    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+    await open(admin, "/");
+    await createGroup(admin, "Place");
+    await addItems(admin, "Lait");
+
+    const banner = admin.getByRole("banner");
+    await expect(
+      banner.getByRole("heading", { level: 1, name: "Place" }),
+    ).toBeVisible();
+    await expect(banner.getByText("Magasinage")).toBeHidden();
+    await expectNoA11yViolations(admin);
+
+    const viewport = admin.viewportSize();
+    const first = await admin
+      .getByRole("checkbox", { name: "Lait" })
+      .boundingBox();
+    expect(viewport && first).toBeTruthy();
+    if (!viewport || !first) return;
+    expect(first.y).toBeLessThan(viewport.height / 4);
+
+    await banner.getByRole("link", { name: "Retour" }).click();
+    await expect(
+      admin.getByRole("heading", { level: 1, name: "Vos groupes" }),
+    ).toBeVisible();
+    await expect(banner.getByText("Magasinage")).toBeVisible();
+  });
+});
+
+test("a computer keeps the add forms in the page", async ({ browser }) => {
+  const admin = await newUserPage(browser, {
+    storageState: ADMIN_STATE,
+    viewport: { width: 1280, height: 800 },
+    isMobile: false,
+    hasTouch: false,
+  });
+  await open(admin, "/");
+  await expect(
+    admin.getByRole("button", { name: "Créer un groupe" }),
+  ).toHaveCount(0);
+  await admin.getByLabel("Nom du nouveau groupe").fill("Bureau");
+  await admin.getByRole("button", { name: "Créer le groupe" }).click();
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Bureau" }),
+  ).toBeVisible();
+  await expect(
+    admin.getByRole("button", { name: "Ajouter un élément" }),
+  ).toHaveCount(0);
+  await admin.getByLabel("Élément", { exact: true }).fill("Stylos");
+  await admin.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(admin.getByRole("checkbox", { name: "Stylos" })).toBeVisible();
+  await expectNoA11yViolations(admin);
+
+  // Plain tabs: one page at a time, nothing to swipe.
+  await admin.getByRole("tab", { name: "Membres" }).click();
+  await expect(admin.getByRole("heading", { name: "1 membre" })).toBeVisible();
+  await expect(admin.getByRole("checkbox", { name: "Stylos" })).toBeHidden();
+  await expectNoA11yViolations(admin);
 });

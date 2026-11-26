@@ -1,28 +1,66 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
+import { buttonVariants } from "#/components/ui/button";
 import { appConfig } from "#/config";
+import { m } from "#/i18n";
+import { useAwningTitle } from "./awning-title";
 
 /**
  * The app's storefront: a striped awning with the shop's name on it.
- * `children` are the controls on its right (theme, account).
+ * `children` are the controls on its right (theme, account). A page can
+ * put its own title there instead, with a way back (useSetAwningTitle).
  */
 export function AwningHeader({ children }: { children?: ReactNode }) {
+  const title = useAwningTitle();
   return (
     <header className="awning sticky top-0 z-20">
       <div className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-4 px-4">
-        <Link
-          to="/"
-          className="flex items-end gap-2 rounded-lg pr-1 outline-none focus-visible:ring-3 focus-visible:ring-white/60"
-        >
-          <BagMark />
-          {/* Trimmed to its baseline, so the name sits on the bag's bottom. */}
-          <span className="mb-px lettering text-[1.85rem] leading-none [text-box:trim-both_cap_alphabetic] not-supports-[text-box:trim-both_cap_alphabetic]:translate-y-[0.2em]">
-            {appConfig.name}
-          </span>
-        </Link>
-        {children && <div className="flex items-center gap-1">{children}</div>}
+        {title === null ? <Wordmark /> : <PageTitle title={title} />}
+        {children && (
+          <div className="flex shrink-0 items-center gap-1">{children}</div>
+        )}
       </div>
     </header>
+  );
+}
+
+function PageTitle({ title }: { title: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-1">
+      <Link
+        to="/"
+        aria-label={m.common.back}
+        className={buttonVariants({
+          variant: "awning",
+          size: "icon",
+          className: "-ml-2 shrink-0",
+        })}
+      >
+        <ArrowLeft aria-hidden="true" className="size-6" />
+      </Link>
+      {/* Trimmed to its capitals, so they sit in the middle of the bar,
+          at the same height as the app name. The even padding gives the
+          accents and descenders room inside the truncating box. */}
+      <h1 className="-my-[0.3em] min-w-0 truncate py-[0.3em] lettering text-[1.85rem] leading-none [text-box:trim-both_cap_alphabetic]">
+        {title}
+      </h1>
+    </div>
+  );
+}
+
+function Wordmark() {
+  return (
+    <Link
+      to="/"
+      className="flex items-center gap-2 rounded-lg pr-1 lettering text-[1.85rem] leading-none outline-none focus-visible:ring-3 focus-visible:ring-white/60"
+    >
+      <BagMark />
+      {/* Trimmed to its capitals, so they sit in the middle of the bar. */}
+      <span className="[text-box:trim-both_cap_alphabetic]">
+        {appConfig.name}
+      </span>
+    </Link>
   );
 }
 

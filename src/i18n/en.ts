@@ -10,6 +10,7 @@ export const en = {
     back: "Back",
     retry: "Try again",
     goHome: "Go to the home page",
+    done: "Done",
   },
   auth: {
     signInTab: "Sign in",
@@ -139,8 +140,8 @@ export const en = {
     empty: "You are not in any group yet.",
     emptyHint: "Create one, or ask someone for an invite link.",
     createLabel: "New group name",
-    createPlaceholder: "Family, Flatmates…",
     create: "Create group",
+    createTitle: "Create a group",
     owner: "Owner",
     member: "Member",
     listTab: "List",
@@ -174,8 +175,8 @@ export const en = {
     },
   },
   items: {
-    addLabel: "Add an item",
-    addPlaceholder: "Milk, batteries…",
+    addLabel: "Item",
+    addTitle: "Add an item",
     add: "Add",
     empty: "Nothing on the list.",
     completedHeading: (count: number) => `Done (${count})`,

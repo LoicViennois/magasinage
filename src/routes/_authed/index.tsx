@@ -4,6 +4,8 @@ import { api } from "#convex/_generated/api";
 import { GuestBanner } from "#/features/auth/guest-banner";
 import { CreateGroupForm } from "#/features/groups/create-group-form";
 import { GroupList } from "#/features/groups/group-list";
+import { PhoneAddButton } from "#/components/app/phone-add-button";
+import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
 
 export const Route = createFileRoute("/_authed/")({
@@ -14,8 +16,11 @@ export const Route = createFileRoute("/_authed/")({
 function GroupsPage() {
   const me = useQuery(api.users.me);
   const isGuest = me?.kind === "guest";
+  const isPhone = useIsMobile();
   return (
-    <div className="flex flex-col gap-8">
+    <div
+      className={isPhone ? "flex flex-col gap-8 pb-20" : "flex flex-col gap-8"}
+    >
       <div className="flex flex-col gap-3">
         <h1 className="lettering text-4xl leading-none sm:text-5xl">
           {m.groups.title}
@@ -26,7 +31,15 @@ function GroupsPage() {
       </div>
       {isGuest && <GuestBanner />}
       <GroupList />
-      {me && !isGuest && <CreateGroupForm />}
+      {me &&
+        !isGuest &&
+        (isPhone ? (
+          <PhoneAddButton label={m.groups.createTitle}>
+            <CreateGroupForm inSheet />
+          </PhoneAddButton>
+        ) : (
+          <CreateGroupForm />
+        ))}
     </div>
   );
 }

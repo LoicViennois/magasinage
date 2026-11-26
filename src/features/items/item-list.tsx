@@ -1,14 +1,16 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { cn } from "cn";
 import { useMutation, useQuery } from "convex/react";
 import { ChevronRight, Plus, ShoppingBasket, Trash2 } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import type { Doc, Id } from "#convex/_generated/dataModel";
+import { PhoneAddButton } from "#/components/app/phone-add-button";
 import { RoutePending } from "#/components/app/route-status";
 import { Button } from "#/components/ui/button";
 import { Checkbox } from "#/components/ui/checkbox";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
+import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
 import { notifyError } from "#/lib/notify";
 
@@ -16,10 +18,18 @@ import { notifyError } from "#/lib/notify";
  * The group's shared checklist. Every member sees changes in real time;
  * toggles and deletions are applied optimistically.
  */
-export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
+export function ItemList({
+  groupId,
+  active = true,
+}: {
+  groupId: Id<"groups">;
+  /** False while another tab is shown: the round add button goes away. */
+  active?: boolean;
+}) {
   const items = useQuery(api.items.list, { groupId });
   const clearCompleted = useMutation(api.items.clearCompleted);
   const [showCompleted, setShowCompleted] = useShowCompleted();
+  const isPhone = useIsMobile();
 
   if (items === undefined) {
     return <RoutePending />;
@@ -37,8 +47,19 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <AddItemForm groupId={groupId} />
+    // On a phone, room under the list so the round button hides nothing.
+    <div
+      className={isPhone ? "flex flex-col gap-6 pb-20" : "flex flex-col gap-6"}
+    >
+      {isPhone ? (
+        active && (
+          <PhoneAddButton label={m.items.addTitle}>
+            <AddItemForm groupId={groupId} autoFocus />
+          </PhoneAddButton>
+        )
+      ) : (
+        <AddItemForm groupId={groupId} />
+      )}
 
       {items.active.length === 0 ? (
         // One item tall, so checking the last item moves nothing below.
@@ -131,8 +152,19 @@ function useShowCompleted() {
   return [show, update] as const;
 }
 
-function AddItemForm({ groupId }: { groupId: Id<"groups"> }) {
+/**
+ * Adds items one after the other: after each one the field empties and
+ * keeps the focus (and the phone keyboard) for the next.
+ */
+function AddItemForm({
+  groupId,
+  autoFocus = false,
+}: {
+  groupId: Id<"groups">;
+  autoFocus?: boolean;
+}) {
   const addItem = useMutation(api.items.add);
+  const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -145,6 +177,7 @@ function AddItemForm({ groupId }: { groupId: Id<"groups"> }) {
     try {
       await addItem({ groupId, text });
       setText("");
+      input.current?.focus();
     } catch (error) {
       notifyError(error);
     } finally {
@@ -158,12 +191,13 @@ function AddItemForm({ groupId }: { groupId: Id<"groups"> }) {
         {m.items.addLabel}
       </Label>
       <Input
+        ref={input}
         id="new-item"
         value={text}
         onChange={(event) => setText(event.target.value)}
-        placeholder={m.items.addPlaceholder}
         maxLength={200}
         autoComplete="off"
+        autoFocus={autoFocus}
         className="h-12"
       />
       <Button

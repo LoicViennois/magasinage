@@ -174,3 +174,47 @@ export async function createSignupLink(admin: Page, name: string) {
   await expect(link).toHaveValue(/\/signup\//);
   return link.inputValue();
 }
+
+/**
+ * Creates a group from the "Your groups" page and waits for its page. On
+ * phones (every e2e project), the round button opens the form in a sheet.
+ */
+export async function createGroup(page: Page, name: string) {
+  await page.getByRole("button", { name: "Créer un groupe" }).click();
+  await page.getByLabel("Nom du nouveau groupe").fill(name);
+  await page.getByRole("button", { name: "Créer le groupe" }).click();
+}
+
+/** Adds items to the open group's list from the round button's sheet. */
+export async function addItems(page: Page, ...texts: Array<string>) {
+  await page.getByRole("button", { name: "Ajouter un élément" }).click();
+  const sheet = page.getByRole("dialog", { name: "Ajouter un élément" });
+  for (const text of texts) {
+    await sheet.getByLabel("Élément", { exact: true }).fill(text);
+    await sheet.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect(sheet.getByLabel("Élément", { exact: true })).toHaveValue("");
+  }
+  await sheet.getByRole("button", { name: "Terminé" }).click();
+  await expect(sheet).toBeHidden();
+}
+
+/** A finger swipe across `x0` → `x1` at height `y`, as a phone sends it. */
+export async function swipe(page: Page, y: number, x0: number, x1: number) {
+  const cdp = await page.context().newCDPSession(page);
+  const steps = 8;
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: x0, y }],
+  });
+  for (let i = 1; i <= steps; i++) {
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: x0 + ((x1 - x0) * i) / steps, y }],
+    });
+  }
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await cdp.detach();
+}

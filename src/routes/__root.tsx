@@ -38,7 +38,9 @@ export const Route = createRootRouteWithContext<{
       },
       {
         name: "viewport",
-        content: "width=device-width, initial-scale=1, viewport-fit=cover",
+        // The keyboard shrinks the page, so bottom sheets stay above it.
+        content:
+          "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content",
       },
       {
         title: appConfig.longName,
@@ -108,7 +110,8 @@ function RootComponent() {
       </Toaster>
       <TanStackDevtools
         config={{
-          position: "bottom-right",
+          // Clear of the round add button, bottom right on phones.
+          position: "bottom-left",
         }}
         plugins={[
           {

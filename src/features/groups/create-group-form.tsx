@@ -10,7 +10,11 @@ import { m } from "#/i18n";
 import { notifyError } from "#/lib/notify";
 import { submitForm } from "#/components/form/submit-form";
 
-export function CreateGroupForm() {
+/**
+ * Creates a group and opens its page. `inSheet`: inside the phone's bottom
+ * sheet, which already says what the form is for.
+ */
+export function CreateGroupForm({ inSheet = false }: { inSheet?: boolean }) {
   const createGroup = useMutation(api.groups.create);
   const navigate = useNavigate();
 
@@ -30,7 +34,11 @@ export function CreateGroupForm() {
     <form
       noValidate
       onSubmit={(event) => void submitForm(form, event)}
-      className="rounded-3xl border-2 border-dashed border-input p-5"
+      className={
+        inSheet
+          ? undefined
+          : "rounded-3xl border-2 border-dashed border-input p-5"
+      }
     >
       <form.Field
         name="name"
@@ -45,7 +53,7 @@ export function CreateGroupForm() {
             <Field data-invalid={!!error}>
               <FieldLabel
                 htmlFor="new-group-name"
-                className="lettering text-xl"
+                className={inSheet ? undefined : "lettering text-xl"}
               >
                 {m.groups.createLabel}
               </FieldLabel>
@@ -55,7 +63,7 @@ export function CreateGroupForm() {
                   value={field.state.value}
                   onChange={(event) => field.handleChange(event.target.value)}
                   onBlur={field.handleBlur}
-                  placeholder={m.groups.createPlaceholder}
+                  autoFocus={inSheet}
                   maxLength={80}
                   aria-invalid={!!error}
                   aria-describedby={error ? "new-group-name-error" : undefined}

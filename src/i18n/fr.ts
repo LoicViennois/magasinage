@@ -10,6 +10,7 @@ export const fr: Messages = {
     back: "Retour",
     retry: "Réessayer",
     goHome: "Revenir à l’accueil",
+    done: "Terminé",
   },
   auth: {
     signInTab: "Connexion",
@@ -143,8 +144,8 @@ export const fr: Messages = {
     empty: "Vous n’êtes dans aucun groupe pour l’instant.",
     emptyHint: "Créez-en un, ou demandez un lien d’invitation.",
     createLabel: "Nom du nouveau groupe",
-    createPlaceholder: "Famille, Colocation…",
     create: "Créer le groupe",
+    createTitle: "Créer un groupe",
     owner: "Propriétaire",
     member: "Membre",
     listTab: "Liste",
@@ -180,8 +181,8 @@ export const fr: Messages = {
     },
   },
   items: {
-    addLabel: "Ajouter un élément",
-    addPlaceholder: "Lait, piles…",
+    addLabel: "Élément",
+    addTitle: "Ajouter un élément",
     add: "Ajouter",
     empty: "La liste est vide.",
     completedHeading: (count: number) => `Fait (${count})`,

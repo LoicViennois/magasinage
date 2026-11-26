@@ -7,7 +7,12 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { useConvexAuth } from "convex/react";
+import { cn } from "cn";
 import { AwningHeader } from "#/components/app/awning-header";
+import {
+  AwningTitleProvider,
+  useAwningTitle,
+} from "#/components/app/awning-title";
 import { RoutePending } from "#/components/app/route-status";
 import { UserMenu } from "#/features/auth/user-menu";
 import { ThemeMenu } from "#/features/theme/theme-menu";
@@ -28,8 +33,19 @@ export const Route = createFileRoute("/_authed")({
 });
 
 function AuthedLayout() {
-  const { isAuthenticated } = useConvexAuth();
   useRedirectWhenSignedOut();
+  return (
+    <AwningTitleProvider>
+      <AuthedShell />
+    </AwningTitleProvider>
+  );
+}
+
+function AuthedShell() {
+  const { isAuthenticated } = useConvexAuth();
+  // A page titled on the awning starts right under it, to leave room for
+  // its content (a group's list).
+  const titled = useAwningTitle() !== null;
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -45,7 +61,10 @@ function AuthedLayout() {
       </AwningHeader>
       <main
         id="main"
-        className="mx-auto w-full max-w-3xl flex-1 px-4 pt-12 pb-16 sm:pt-14"
+        className={cn(
+          "mx-auto w-full max-w-3xl flex-1 px-4 pb-16",
+          titled ? "pt-7" : "pt-12 sm:pt-14",
+        )}
       >
         {/* Private queries start only once Convex has the session token. */}
         {isAuthenticated ? <Outlet /> : <RoutePending />}
