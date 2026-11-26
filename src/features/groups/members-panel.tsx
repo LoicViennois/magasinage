@@ -12,20 +12,45 @@ import {
   UserMinus,
 } from "lucide-react";
 import { api } from "#convex/_generated/api";
+import type { Id } from "#convex/_generated/dataModel";
 import type { FunctionReturnType } from "convex/server";
 import { PersonAvatar } from "#/components/app/person-avatar";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
+import { Skeleton } from "#/components/ui/skeleton";
 import { locale, m } from "#/i18n";
 import { notifyError, notifySuccess } from "#/lib/notify";
 import { ConfirmButton } from "./confirm-button";
 import { canShare, shareIconStyle } from "./share";
 
 type Group = FunctionReturnType<typeof api.groups.get>;
+type InviteLinks =
+  FunctionReturnType<typeof api.invitations.listForGroup> | undefined;
 
-export function MembersPanel({ group }: { group: Group }) {
+/**
+ * The group's invite links still running. The group page subscribes as soon
+ * as it opens, so the members tab shows them without waiting.
+ */
+export function useInviteLinks(groupId: Id<"groups">): InviteLinks {
+  const me = useQuery(api.users.me);
+  // Queries never read the clock: links expiring while the page is open
+  // stay listed until the next visit, and are refused when opened.
+  const [now] = useState(() => Date.now());
+  return useQuery(
+    api.invitations.listForGroup,
+    me?.kind === "guest" ? "skip" : { groupId, now },
+  );
+}
+
+export function MembersPanel({
+  group,
+  links,
+}: {
+  group: Group;
+  links: InviteLinks;
+}) {
   const me = useQuery(api.users.me);
   const removeMember = useMutation(api.groups.removeMember);
   const setRole = useMutation(api.groups.setRole);
@@ -100,7 +125,8 @@ export function MembersPanel({ group }: { group: Group }) {
         </ul>
       </section>
 
-      {me && !isGuest && <InviteSection group={group} />}
+      {/* Shown while the user loads too, so the section never pops in. */}
+      {me !== null && !isGuest && <InviteSection group={group} links={links} />}
 
       <section className="flex flex-wrap gap-2 border-t pt-6">
         <LeaveOrDelete group={group} />
@@ -122,15 +148,8 @@ const formatDate = (timestamp: number) =>
  * The group's invite links still running, to copy, share or revoke, and a
  * way to create one when there is none: one link serves everyone invited.
  */
-function InviteSection({ group }: { group: Group }) {
+function InviteSection({ group, links }: { group: Group; links: InviteLinks }) {
   const createInvitation = useMutation(api.invitations.create);
-  // Queries never read the clock: links expiring while the page is open
-  // stay listed until the next visit, and are refused when opened.
-  const [now] = useState(() => Date.now());
-  const links = useQuery(api.invitations.listForGroup, {
-    groupId: group._id,
-    now,
-  });
 
   const onCreate = async () => {
     try {
@@ -151,7 +170,10 @@ function InviteSection({ group }: { group: Group }) {
       <p className="text-sm text-pretty text-muted-foreground">
         {m.groups.inviteHint}
       </p>
-      {links === undefined ? null : links.length > 0 ? (
+      {links === undefined ? (
+        // Holds the create button's place while the links load.
+        <Skeleton aria-hidden="true" className="h-10 w-56 rounded-full" />
+      ) : links.length > 0 ? (
         <ul className="space-y-5">
           {links.map((link) => (
             <InviteLinkRow key={link._id} group={group} link={link} />

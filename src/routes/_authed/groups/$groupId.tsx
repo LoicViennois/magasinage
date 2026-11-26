@@ -13,7 +13,7 @@ import type { Id } from "#convex/_generated/dataModel";
 import { useSetAwningTitle } from "#/components/app/awning-title";
 import { RoutePending } from "#/components/app/route-status";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
-import { MembersPanel } from "#/features/groups/members-panel";
+import { MembersPanel, useInviteLinks } from "#/features/groups/members-panel";
 import { ItemList } from "#/features/items/item-list";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
@@ -35,6 +35,7 @@ function GroupPage() {
   const pages = useSwipePages(tab, setTab);
   // Swiping between the pages is for phones; computers keep plain tabs.
   const isPhone = useIsMobile();
+  const inviteLinks = useInviteLinks(groupId);
 
   if (group === undefined) {
     return <RoutePending />;
@@ -91,7 +92,7 @@ function GroupPage() {
               {value === "list" ? (
                 <ItemList groupId={group._id} active={tab === "list"} />
               ) : (
-                <MembersPanel group={group} />
+                <MembersPanel group={group} links={inviteLinks} />
               )}
             </TabsContent>
           ))}
@@ -102,7 +103,7 @@ function GroupPage() {
             {value === "list" ? (
               <ItemList groupId={group._id} />
             ) : (
-              <MembersPanel group={group} />
+              <MembersPanel group={group} links={inviteLinks} />
             )}
           </TabsContent>
         ))
