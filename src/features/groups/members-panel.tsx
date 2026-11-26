@@ -18,7 +18,7 @@ import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
-import { m } from "#/i18n";
+import { locale, m } from "#/i18n";
 import { notifyError, notifySuccess } from "#/lib/notify";
 import { ConfirmButton } from "./confirm-button";
 import { canShare, shareIconStyle } from "./share";
@@ -117,27 +117,80 @@ export function MembersPanel({ group }: { group: Group }) {
   );
 }
 
+const inviteUrl = (token: string) =>
+  `${window.location.origin}/invite/${token}`;
+
+const formatDate = (timestamp: number) =>
+  new Date(timestamp).toLocaleDateString(locale, {
+    day: "numeric",
+    month: "long",
+  });
+
+/**
+ * The group's invite links still running, to copy, share or revoke, and a
+ * way to create one when there is none: one link serves everyone invited.
+ */
 function InviteSection({ group }: { group: Group }) {
   const createInvitation = useMutation(api.invitations.create);
-  const [link, setLink] = useState<string | null>(null);
-  // The members panel only renders in the browser, after sign-in.
-  const [shareable] = useState(canShare);
+  // Queries never read the clock: links expiring while the page is open
+  // stay listed until the next visit, and are refused when opened.
+  const [now] = useState(() => Date.now());
+  const links = useQuery(api.invitations.listForGroup, {
+    groupId: group._id,
+    now,
+  });
 
   const onCreate = async () => {
     try {
-      const { token } = await createInvitation({ groupId: group._id });
-      setLink(`${window.location.origin}/invite/${token}`);
+      await createInvitation({ groupId: group._id });
     } catch (error) {
       notifyError(error);
     }
   };
 
+  return (
+    <section
+      aria-labelledby="invite-heading"
+      className="space-y-3 rounded-3xl border-2 border-dashed border-input p-5"
+    >
+      <h3 id="invite-heading" className="lettering text-xl">
+        {m.groups.inviteHeading}
+      </h3>
+      <p className="text-sm text-pretty text-muted-foreground">
+        {m.groups.inviteHint}
+      </p>
+      {links === undefined ? null : links.length > 0 ? (
+        <ul className="space-y-5">
+          {links.map((link) => (
+            <InviteLinkRow key={link._id} group={group} link={link} />
+          ))}
+        </ul>
+      ) : (
+        <Button variant="outline" onClick={() => void onCreate()}>
+          <Link2 aria-hidden="true" />
+          {m.groups.invite}
+        </Button>
+      )}
+    </section>
+  );
+}
+
+function InviteLinkRow({
+  group,
+  link,
+}: {
+  group: Group;
+  link: FunctionReturnType<typeof api.invitations.listForGroup>[number];
+}) {
+  const revoke = useMutation(api.invitations.revoke);
+  // The members panel only renders in the browser, after sign-in.
+  const [shareable] = useState(canShare);
+  const url = inviteUrl(link.token);
+  const inputId = `invite-link-${link._id}`;
+
   const onCopy = async () => {
-    if (!link) {
-      return;
-    }
     try {
-      await navigator.clipboard.writeText(link);
+      await navigator.clipboard.writeText(url);
       notifySuccess(m.groups.copied);
     } catch (error) {
       notifyError(error);
@@ -145,14 +198,11 @@ function InviteSection({ group }: { group: Group }) {
   };
 
   const onShare = async () => {
-    if (!link) {
-      return;
-    }
     try {
       await navigator.share({
         title: group.name,
         text: m.groups.shareText(group.name),
-        url: link,
+        url,
       });
     } catch (error) {
       // Closing the share sheet is not an error.
@@ -163,51 +213,45 @@ function InviteSection({ group }: { group: Group }) {
   };
 
   return (
-    <section
-      aria-labelledby="invite-heading"
-      className="space-y-3 rounded-3xl border-2 border-dashed border-input p-5"
-    >
-      <h3 id="invite-heading" className="lettering text-xl">
-        {m.groups.invite}
-      </h3>
-      <p className="text-sm text-pretty text-muted-foreground">
-        {m.groups.inviteHint}
-      </p>
-      {link ? (
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Label htmlFor="invite-link" className="sr-only">
-            {m.groups.inviteLinkLabel}
-          </Label>
-          <Input
-            id="invite-link"
-            readOnly
-            value={link}
-            onFocus={(event) => event.target.select()}
-          />
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              className="flex-1"
-              onClick={() => void onCopy()}
-            >
-              <Copy aria-hidden="true" />
-              {m.groups.copy}
-            </Button>
-            {shareable && (
-              <Button className="flex-1" onClick={() => void onShare()}>
-                <ShareIcon />
-                {m.groups.share}
-              </Button>
-            )}
-          </div>
-        </div>
-      ) : (
-        <Button variant="outline" onClick={() => void onCreate()}>
-          <Link2 aria-hidden="true" />
-          {m.groups.invite}
+    <li className="space-y-2">
+      <Label htmlFor={inputId} className="sr-only">
+        {m.groups.inviteLinkLabel}
+      </Label>
+      <Input
+        id={inputId}
+        readOnly
+        value={url}
+        onFocus={(event) => event.target.select()}
+      />
+      <div className="flex items-center gap-2">
+        <Button
+          variant="outline"
+          className="flex-1"
+          onClick={() => void onCopy()}
+        >
+          <Copy aria-hidden="true" />
+          {m.groups.copy}
         </Button>
-      )}
-    </section>
+        {shareable && (
+          <Button className="flex-1" onClick={() => void onShare()}>
+            <ShareIcon />
+            {m.groups.share}
+          </Button>
+        )}
+        <ConfirmButton
+          compact
+          label={m.groups.revokeLink}
+          description={m.groups.revokeLinkConfirm}
+          icon={<Trash2 aria-hidden="true" />}
+          onConfirm={() =>
+            void revoke({ invitationId: link._id }).catch(notifyError)
+          }
+        />
+      </div>
+      <p className="pl-1 text-xs text-muted-foreground">
+        {m.groups.linkExpires(formatDate(link.expiresAt))}
+      </p>
+    </li>
   );
 }
 

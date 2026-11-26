@@ -192,6 +192,43 @@ describe("invitations", () => {
     expect(group.members).toHaveLength(3);
   });
 
+  test("a group has one running invite link, shared by its members @INV-007", async () => {
+    const t = setup();
+    const ana = await createUser(t, "Ana");
+    const bob = await createUser(t, "Bob");
+    const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
+    const first = await ana.as.mutation(api.invitations.create, { groupId });
+    await bob.as.mutation(api.invitations.accept, { token: first.token });
+
+    vi.advanceTimersByTime(60 * 60 * 1000);
+    const again = await bob.as.mutation(api.invitations.create, { groupId });
+    expect(again).toEqual(first);
+    expect(
+      await ana.as.query(api.invitations.listForGroup, {
+        groupId,
+        now: Date.now(),
+      }),
+    ).toHaveLength(1);
+
+    const [running] = await ana.as.query(api.invitations.listForGroup, {
+      groupId,
+      now: Date.now(),
+    });
+    await ana.as.mutation(api.invitations.revoke, {
+      invitationId: running._id,
+    });
+    const afterRevoke = await bob.as.mutation(api.invitations.create, {
+      groupId,
+    });
+    expect(afterRevoke.token).not.toBe(first.token);
+
+    vi.advanceTimersByTime(8 * 24 * 60 * 60 * 1000);
+    const afterExpiry = await ana.as.mutation(api.invitations.create, {
+      groupId,
+    });
+    expect(afterExpiry.token).not.toBe(afterRevoke.token);
+  });
+
   // One test per row of the table in specs/04-invitations.md (INV-002).
   const expiryCases = inject("specTables")["INV-002"].map((row) => ({
     link: row["Lien"],

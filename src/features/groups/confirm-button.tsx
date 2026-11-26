@@ -15,23 +15,39 @@ import { m } from "#/i18n";
 
 /**
  * A destructive button that asks for confirmation in an accessible dialog.
+ * `compact`: an icon-only button, named by `label`.
  */
 export function ConfirmButton({
   label,
   description,
   onConfirm,
   icon,
+  compact = false,
 }: {
   label: string;
   description: string;
   onConfirm: () => void;
   icon?: ReactNode;
+  compact?: boolean;
 }) {
   return (
     <AlertDialog>
-      <AlertDialogTrigger render={<Button variant="destructive" />}>
+      <AlertDialogTrigger
+        render={
+          compact ? (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={label}
+              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            />
+          ) : (
+            <Button variant="destructive" />
+          )
+        }
+      >
         {icon}
-        {label}
+        {!compact && label}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>

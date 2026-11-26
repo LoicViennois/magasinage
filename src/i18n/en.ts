@@ -148,14 +148,19 @@ export const en = {
     membersCount: (count: number) =>
       count === 1 ? "1 member" : `${count} members`,
     invite: "Create an invite link",
+    inviteHeading: "Invite people",
     inviteHint:
-      "Anyone with this link can join the group for 7 days, if their email is allowed to sign up.",
+      "Anyone with this link can join the group for 7 days, even without an account. The same link works for everyone.",
     inviteLinkLabel: "Invite link",
     copy: "Copy link",
     share: "Share",
     shareText: (group: string) => `Join “${group}” on ${appConfig.name}`,
     copied: "Link copied",
     revoke: "Revoke",
+    revokeLink: "Revoke link",
+    revokeLinkConfirm:
+      "Nobody will be able to join the group with this link. Members who already joined stay.",
+    linkExpires: (date: string) => `Expires on ${date}`,
     removeMember: (name: string) => `Remove ${name} from the group`,
     makeOwner: (name: string) => `Make ${name} an owner`,
     you: "(you)",

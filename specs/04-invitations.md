@@ -73,3 +73,36 @@ Scénario: L'👑 admin envoie le ✉️ lien d'invitation par messagerie
   Alors le partage du téléphone s'ouvre avec le ✉️ lien d'invitation
   Et le bouton porte l'icône de partage d'Android
 ```
+
+## INV-007 — Un 👥 _groupe_ a un seul ✉️ _lien d'invitation_ en cours
+
+Tant qu'un ✉️ _lien d'invitation_ du 👥 _groupe_ n'a ni expiré ni été
+révoqué, en demander un nouveau redonne ce même lien, avec sa date
+d'expiration : un seul lien sert à toutes les personnes invitées, par exemple
+dans une conversation de groupe. Une fois ce lien révoqué (INV-004) ou expiré,
+la demande suivante crée un nouveau ✉️ _lien d'invitation_.
+
+Dans l'onglet « Membres », qui peut inviter (INV-005) retrouve le
+✉️ _lien d'invitation_ en cours, même après avoir rechargé la page, avec sa
+date d'expiration, pour le copier, le partager (INV-006) ou le révoquer. Le
+bouton « Créer un lien d'invitation » n'apparaît que s'il n'y en a aucun.
+
+```gherkin
+Scénario: Ana et Bob invitent avec le même ✉️ lien d'invitation
+  Étant donné que Ana a créé un ✉️ lien d'invitation pour "Famille"
+  Quand Bob, 🧑‍🤝‍🧑 membre de "Famille", demande un ✉️ lien d'invitation
+  Alors il obtient le même lien, avec la même date d'expiration
+  Quand Ana révoque ce ✉️ lien d'invitation
+  Et que Bob demande un ✉️ lien d'invitation
+  Alors il obtient un nouveau lien
+
+Scénario: L'👑 admin retrouve puis révoque le ✉️ lien d'invitation
+  Étant donné que l'👑 admin a créé un ✉️ lien d'invitation pour "Famille"
+  Quand il recharge la page et ouvre l'onglet « Membres »
+  Alors il voit le même ✉️ lien d'invitation et sa date d'expiration
+  Et le bouton « Créer un lien d'invitation » n'est pas proposé
+  Quand il révoque le ✉️ lien d'invitation et confirme
+  Alors le lien n'est plus affiché
+  Et le bouton « Créer un lien d'invitation » est de nouveau proposé
+  Et ouvrir l'ancien lien affiche « Ce lien d'invitation est invalide ou a expiré »
+```

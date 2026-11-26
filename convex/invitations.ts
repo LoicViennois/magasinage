@@ -16,7 +16,9 @@ const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_INVITATIONS_PER_GROUP = 20;
 
 /**
- * Creates a shareable invite link for a group. Any member can invite.
+ * Gives the group's invite link to share. Any member with an account can
+ * invite. A group has one running link: while it has neither expired nor
+ * been revoked, it is returned instead of a new one (INV-007).
  */
 export const create = authedMutation({
   args: { groupId: v.id("groups") },
@@ -29,12 +31,19 @@ export const create = authedMutation({
       .query("invitations")
       .withIndex("by_groupId", (q) => q.eq("groupId", args.groupId))
       .take(MAX_INVITATIONS_PER_GROUP);
+    const now = Date.now();
+    const running = existing.filter((invitation) => invitation.expiresAt > now);
+    if (running.length > 0) {
+      // Oldest first: the newest running link, if older data left several.
+      const { token, expiresAt } = running[running.length - 1];
+      return { token, expiresAt };
+    }
     if (existing.length >= MAX_INVITATIONS_PER_GROUP) {
       // Drop the oldest link rather than failing.
       await ctx.db.delete("invitations", existing[0]._id);
     }
     const token = generateToken();
-    const expiresAt = Date.now() + INVITATION_TTL_MS;
+    const expiresAt = now + INVITATION_TTL_MS;
     await ctx.db.insert("invitations", {
       groupId: args.groupId,
       token,

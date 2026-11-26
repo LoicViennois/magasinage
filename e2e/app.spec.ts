@@ -917,3 +917,47 @@ test("checking the last item leaves the done section in place", async ({
   if (!before || !after) return;
   expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
 });
+
+test("the current invite link stays visible until it is revoked @INV-007 @INV-004 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await admin.getByLabel("Nom du nouveau groupe").fill("Liens");
+  await admin.getByRole("button", { name: "Créer le groupe" }).click();
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Liens" }),
+  ).toBeVisible();
+  await admin.getByRole("tab", { name: "Membres" }).click();
+  const create = admin.getByRole("button", {
+    name: "Créer un lien d’invitation",
+  });
+  await create.click();
+  const linkField = admin.getByRole("textbox", { name: "Lien d’invitation" });
+  await expect(linkField).toHaveValue(/\/invite\//);
+  const link = await linkField.inputValue();
+
+  // Still there after a reload, with its expiry date, and no second link.
+  await admin.reload();
+  await admin.getByRole("tab", { name: "Membres" }).click();
+  await expect(linkField).toHaveValue(link);
+  await expect(admin.getByText(/^Expire le \d+ \S+$/)).toBeVisible();
+  await expect(create).toHaveCount(0);
+  await expectNoA11yViolations(admin);
+
+  // Revoked after confirming: gone, and the link no longer works.
+  await admin.getByRole("button", { name: "Révoquer le lien" }).click();
+  await expectNoA11yViolations(admin);
+  await admin
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Révoquer le lien" })
+    .click();
+  await expect(linkField).toHaveCount(0);
+  await expect(create).toBeVisible();
+
+  const guest = await newUserPage(browser);
+  await open(guest, link);
+  await expect(
+    guest.getByText("Ce lien d’invitation est invalide ou a expiré."),
+  ).toBeVisible();
+});

@@ -152,8 +152,9 @@ export const fr: Messages = {
     membersCount: (count: number) =>
       count === 1 ? "1 membre" : `${count} membres`,
     invite: "Créer un lien d’invitation",
+    inviteHeading: "Inviter dans le groupe",
     inviteHint:
-      "Toute personne ayant ce lien peut rejoindre le groupe pendant 7 jours, si son e-mail est autorisé à s’inscrire.",
+      "Toute personne ayant ce lien peut rejoindre le groupe pendant 7 jours, même sans compte. Le même lien sert à tout le monde.",
     inviteLinkLabel: "Lien d’invitation",
     copy: "Copier le lien",
     share: "Partager",
@@ -161,6 +162,10 @@ export const fr: Messages = {
       `Rejoignez « ${group} » sur ${appConfig.name}`,
     copied: "Lien copié",
     revoke: "Révoquer",
+    revokeLink: "Révoquer le lien",
+    revokeLinkConfirm:
+      "Plus personne ne pourra rejoindre le groupe avec ce lien. Les membres déjà entrés restent.",
+    linkExpires: (date: string) => `Expire le ${date}`,
     removeMember: (name: string) => `Retirer ${name} du groupe`,
     makeOwner: (name: string) => `Nommer ${name} propriétaire`,
     you: "(vous)",
