@@ -24,7 +24,13 @@ const ci = !!process.env.CI;
 // (anonymous mode, no Convex account needed). Mobile only while prototyping.
 export default defineConfig({
   testDir: "./e2e",
-  fullyParallel: false,
+  // Each test signs up its own users (unique emails, its own client IP), so
+  // tests can be spread one by one, across CI shards (see app.yml) as well.
+  fullyParallel: true,
+  // On a CI runner, the backend, the dev server and the production server
+  // already share the CPUs: a second browser slows them down enough to make
+  // tests time out. CI gains its speed from shards on separate runners.
+  workers: ci ? 1 : undefined,
   // Tests follow several people through a whole journey, emails included:
   // the default 30 s per test is too short on slow CI runners.
   timeout: 90_000,
@@ -33,7 +39,12 @@ export default defineConfig({
   reporter: fullReport
     ? [["list"], ["html", { open: "always" }]]
     : ci
-      ? [["github"], ["json", { outputFile: "reports/playwright.json" }]]
+      ? [
+          ["github"],
+          ["json", { outputFile: "reports/playwright.json" }],
+          // Merged across shards into reports/playwright.json (see app.yml).
+          ["blob"],
+        ]
       : "list",
   use: {
     baseURL: `http://localhost:${port}`,

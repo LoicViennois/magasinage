@@ -67,10 +67,16 @@ jobs:
       - name: Build application
         run: pnpm run build
 
-  e2e:
-    name: End-to-end and accessibility
+  # The end-to-end tests are spread over separate runners: on one runner,
+  # parallel browsers starve the backend and the dev servers of CPU.
+  e2e-shard:
+    name: End-to-end and accessibility (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -84,18 +90,65 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Run end-to-end tests against a local Convex backend
-        run: pnpm run test:e2e
+        run: pnpm run test:e2e --shard=${{ matrix.shard }}/3
 
-      # Results for the spec report, traces of failures.
-      - name: Upload Playwright results
+      # Traces and screenshots of failures.
+      - name: Upload test results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-results
-          path: |
-            reports/playwright.json
-            test-results/
+          name: e2e-test-results-${{ matrix.shard }}
+          path: test-results/
+          if-no-files-found: ignore
           retention-days: 7
+
+      - name: Upload blob report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-blob-${{ matrix.shard }}
+          path: blob-report/
+          retention-days: 1
+
+  # Keeps one check with the former name, and one JSON report for the spec
+  # report, whatever the number of shards.
+  e2e:
+    name: End-to-end and accessibility
+    needs: e2e-shard
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm and Node.js
+        uses: pnpm/setup@v3
+        with:
+          cache: true
+
+      - name: Download blob reports
+        uses: actions/download-artifact@v8
+        with:
+          pattern: e2e-blob-*
+          path: all-blob-reports
+          merge-multiple: true
+
+      - name: Merge the shards' results
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: reports/playwright.json
+        run: pnpm exec playwright merge-reports --reporter json all-blob-reports
+
+      - name: Upload Playwright results
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          path: reports/playwright.json
+          retention-days: 7
+
+      - name: Every shard passed
+        env:
+          RESULT: ${{ needs.e2e-shard.result }}
+        run: test "$RESULT" = success
 
   spec-report:
     name: Spec report
@@ -131,6 +184,7 @@ jobs:
         continue-on-error: true
         with:
           name: e2e-results
+          path: reports
 
       # The Specs workflow enforces these two; here they only feed the report.
       - name: Trace requirements and judge modified tests
