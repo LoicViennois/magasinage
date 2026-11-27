@@ -1128,6 +1128,94 @@ test.describe("on a phone", () => {
     await expect(admin.getByRole("checkbox", { name: "Lait" })).toBeVisible();
   });
 
+  test("the round button stays on screen above the sliding pages", async ({
+    browser,
+  }) => {
+    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+    await open(admin, "/");
+    await createGroup(admin, "Bouton");
+    await addItems(admin, "Oeufs", "Skyr", "Müesli");
+
+    const viewport = admin.viewportSize();
+    if (!viewport) throw new Error("no viewport");
+    const add = admin.getByRole("button", { name: "Ajouter un élément" });
+    await expect(add).toBeInViewport({ ratio: 1 });
+    const button = await add.boundingBox();
+    if (!button) throw new Error("no button");
+    expect(button.x + button.width).toBeLessThanOrEqual(viewport.width);
+    expect(button.y + button.height).toBeLessThanOrEqual(viewport.height);
+
+    // The page is as wide as the screen: nothing to scroll sideways.
+    const widths = await admin.evaluate(() => ({
+      page: document.documentElement.scrollWidth,
+      screen: document.documentElement.clientWidth,
+    }));
+    expect(widths.page).toBeLessThanOrEqual(widths.screen);
+
+    // A fixed button inside a sideways scroller is clipped to it by Safari
+    // on iPhone, so the button must not sit inside the sliding pages.
+    expect(
+      await add.evaluate((el) => !!el.closest("[data-slot=tabs-content]")),
+    ).toBe(false);
+
+    // It leaves with the list and comes back with it.
+    await admin.getByRole("tab", { name: "Membres" }).click();
+    await expect(add).toHaveCount(0);
+    await admin.getByRole("tab", { name: "Liste" }).click();
+    await expect(add).toBeInViewport({ ratio: 1 });
+  });
+
+  test("a group's page scrolls only down, and only when its list overflows", async ({
+    browser,
+  }) => {
+    // A shorter phone, where the members page is taller than the list.
+    const admin = await newUserPage(browser, {
+      storageState: ADMIN_STATE,
+      viewport: { width: 412, height: 640 },
+    });
+    await open(admin, "/");
+    await createGroup(admin, "Courte");
+    await addItems(admin, "Lait", "Pain");
+    // Whether the page's content is taller than the screen. (Fixed layers,
+    // such as the notifications, take no part in it.)
+    const scrollable = () =>
+      admin.evaluate(
+        () =>
+          document.body.getBoundingClientRect().height >
+          document.documentElement.clientHeight,
+      );
+
+    // A running invite link makes the members page taller still.
+    await admin.getByRole("tab", { name: "Membres" }).click();
+    await admin
+      .getByRole("button", { name: "Créer un lien d’invitation" })
+      .click();
+    await expect(
+      admin.getByRole("textbox", { name: "Lien d’invitation" }),
+    ).toHaveValue(/invite/);
+    await admin.getByRole("tab", { name: "Liste" }).click();
+    await expect(admin.getByRole("checkbox", { name: "Pain" })).toBeVisible();
+    await expect.poll(scrollable).toBe(false);
+    // Nothing of the members page, off to the side, widens the screen.
+    expect(
+      await admin.evaluate(
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
+    await expect(
+      admin.getByRole("button", { name: "Ajouter un élément" }),
+    ).toBeInViewport({ ratio: 1 });
+
+    // A list longer than the screen scrolls.
+    await addItems(
+      admin,
+      ...Array.from({ length: 10 }, (_, i) => `Article ${i + 1}`),
+    );
+    await expect.poll(scrollable).toBe(true);
+  });
+
   test("the list starts in the top quarter of a group's page @UI-002", async ({
     browser,
   }) => {

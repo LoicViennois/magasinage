@@ -65,12 +65,14 @@ function GroupPage() {
       {/* On a phone, both pages side by side: a horizontal scroller that
           snaps to one, so a swipe follows the finger and can go back before
           letting go. Edge to edge, so the pages slide in from the side of
-          the screen. A computer shows one page at a time. */}
+          the screen. A computer shows one page at a time. `relative` holds
+          the pages' absolutely placed bits (screen-reader labels) inside the
+          scroller, or the page off to the side would widen the screen. */}
       {isPhone ? (
         <div
           ref={pages.scrollerRef}
           onScroll={pages.onScroll}
-          className="-mx-4 flex snap-x snap-mandatory items-start overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="relative -mx-4 flex snap-x snap-mandatory items-start overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {tabs.map((value) => (
             <TabsContent
@@ -84,9 +86,11 @@ function GroupPage() {
               inert={value !== tab}
               className={cn(
                 "min-h-[60svh] w-full flex-none snap-start snap-always px-4 pt-5",
-                // Out of view, a page is no taller than the screen, so a long
-                // list leaves no blank space under the members.
-                value !== tab && "max-h-svh overflow-hidden",
+                // Out of view, a page takes no height: the page shown sets
+                // the height, so the screen scrolls only when it overflows.
+                // While swiping, the other page shows its top, cut to that
+                // height by the scroller.
+                value !== tab && "h-0 min-h-0",
               )}
             >
               {value === "list" ? (
