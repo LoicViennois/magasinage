@@ -187,6 +187,15 @@ export const en = {
     clearCompleted: "Clear done items",
     markDone: (text: string) => `Mark “${text}” as done`,
     remove: (text: string) => `Remove “${text}”`,
+    move: (text: string) => `Move “${text}”`,
+    moveInstructions:
+      "To move an item, press Space or Enter, then the up and down arrows. Press Space or Enter again to drop it, or Escape to cancel.",
+    movePickedUp: (text: string) => `“${text}” picked up.`,
+    moveOver: (text: string, position: number, total: number) =>
+      `“${text}” at position ${position} of ${total}.`,
+    moveDropped: (text: string, position: number, total: number) =>
+      `“${text}” dropped at position ${position} of ${total}.`,
+    moveCancelled: (text: string) => `“${text}” back in its place.`,
   },
   invite: {
     title: "Join a group",

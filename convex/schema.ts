@@ -71,5 +71,12 @@ export default defineSchema({
     text: v.string(),
     completed: v.boolean(),
     createdBy: v.id("users"),
-  }).index("by_groupId_and_completed", ["groupId", "completed"]),
+    // Place in the list, shared by the group. Items created before the
+    // order existed have none: they sort first, by creation time.
+    order: v.optional(v.number()),
+  }).index("by_groupId_and_completed_and_order", [
+    "groupId",
+    "completed",
+    "order",
+  ]),
 });

@@ -1,7 +1,31 @@
 import { useRef, useState } from "react";
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import type { DragEndEvent, Modifier, UniqueIdentifier } from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { cn } from "cn";
 import { useMutation, useQuery } from "convex/react";
-import { ChevronRight, Plus, ShoppingBasket, Trash2 } from "lucide-react";
+import type { OptimisticLocalStore } from "convex/browser";
+import {
+  ChevronRight,
+  GripVertical,
+  Plus,
+  ShoppingBasket,
+  Trash2,
+} from "lucide-react";
 import { api } from "#convex/_generated/api";
 import type { Doc, Id } from "#convex/_generated/dataModel";
 import { RoutePending } from "#/components/app/route-status";
@@ -53,11 +77,7 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
           {m.items.empty}
         </p>
       ) : (
-        <ul className="divide-y divide-dashed overflow-hidden rounded-3xl border bg-card">
-          {items.active.map((item) => (
-            <ItemRow key={item._id} item={item} />
-          ))}
-        </ul>
+        <ActiveItems groupId={groupId} items={items.active} />
       )}
 
       {items.completed.length > 0 && (
@@ -202,7 +222,183 @@ export function AddItemForm({
   );
 }
 
-function ItemRow({ item }: { item: Doc<"items"> }) {
+type ListArgs = { groupId: Id<"groups"> };
+
+/** List order: items without a saved place first, then by place. */
+function byListOrder(a: Doc<"items">, b: Doc<"items">) {
+  const placeA = a.order ?? Number.NEGATIVE_INFINITY;
+  const placeB = b.order ?? Number.NEGATIVE_INFINITY;
+  if (placeA !== placeB) {
+    return placeA < placeB ? -1 : 1;
+  }
+  return a._creationTime - b._creationTime;
+}
+
+/** Drags follow the finger up and down only. */
+const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
+
+/**
+ * The items to do, in the group's shared order. Only the handle starts a
+ * drag: it takes the touch for itself (`touch-none`), so the rest of the
+ * row still scrolls the page and swipes between tabs.
+ */
+function ActiveItems({
+  groupId,
+  items,
+}: {
+  groupId: Id<"groups">;
+  items: Array<Doc<"items">>;
+}) {
+  const args = { groupId };
+  const move = useMutation(api.items.move).withOptimisticUpdate(
+    (store, { itemId, beforeItemId }) => {
+      const current = store.getQuery(api.items.list, args);
+      if (!current) {
+        return;
+      }
+      const moved = current.active.find((i) => i._id === itemId);
+      if (!moved) {
+        return;
+      }
+      const others = current.active.filter((i) => i._id !== itemId);
+      const index =
+        beforeItemId === null
+          ? others.length
+          : others.findIndex((i) => i._id === beforeItemId);
+      if (index === -1) {
+        return;
+      }
+      others.splice(index, 0, moved);
+      store.setQuery(api.items.list, args, { ...current, active: others });
+    },
+  );
+  const sensors = useSensors(
+    // A few pixels of travel, so a tap on the handle is not a drag.
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+  const ids = items.map((i) => i._id);
+  const textOf = (id: UniqueIdentifier) =>
+    items.find((i) => i._id === id)?.text ?? "";
+  const positionOf = (id: UniqueIdentifier | undefined) =>
+    id === undefined ? 0 : ids.indexOf(id as Id<"items">) + 1;
+
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) {
+      return;
+    }
+    const reordered = arrayMove(
+      ids,
+      ids.indexOf(active.id as Id<"items">),
+      ids.indexOf(over.id as Id<"items">),
+    );
+    const itemId = active.id as Id<"items">;
+    const beforeItemId = reordered[reordered.indexOf(itemId) + 1] ?? null;
+    void move({ itemId, beforeItemId }).catch(notifyError);
+  };
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      modifiers={[verticalOnly]}
+      onDragEnd={onDragEnd}
+      accessibility={{
+        screenReaderInstructions: { draggable: m.items.moveInstructions },
+        announcements: {
+          onDragStart: ({ active }) => m.items.movePickedUp(textOf(active.id)),
+          onDragOver: ({ active, over }) =>
+            over
+              ? m.items.moveOver(
+                  textOf(active.id),
+                  positionOf(over.id),
+                  ids.length,
+                )
+              : undefined,
+          onDragEnd: ({ active, over }) =>
+            over
+              ? m.items.moveDropped(
+                  textOf(active.id),
+                  positionOf(over.id),
+                  ids.length,
+                )
+              : m.items.moveCancelled(textOf(active.id)),
+          onDragCancel: ({ active }) =>
+            m.items.moveCancelled(textOf(active.id)),
+        },
+      }}
+    >
+      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+        <ul className="divide-y divide-dashed overflow-hidden rounded-3xl border bg-card">
+          {items.map((item) => (
+            <SortableItemRow key={item._id} item={item} />
+          ))}
+        </ul>
+      </SortableContext>
+    </DndContext>
+  );
+}
+
+function SortableItemRow({ item }: { item: Doc<"items"> }) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: item._id });
+  return (
+    <ItemRow
+      item={item}
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={cn(isDragging && "relative z-10 bg-card shadow-lg")}
+      handle={
+        <Button
+          ref={setActivatorNodeRef}
+          variant="ghost"
+          size="icon-sm"
+          {...attributes}
+          {...listeners}
+          aria-label={m.items.move(item.text)}
+          className="cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
+        >
+          <GripVertical aria-hidden="true" />
+        </Button>
+      }
+    />
+  );
+}
+
+/** Puts the items to do back in list order, once an item comes back. */
+function setItems(
+  store: OptimisticLocalStore,
+  args: ListArgs,
+  all: Array<Doc<"items">>,
+) {
+  store.setQuery(api.items.list, args, {
+    active: all.filter((i) => !i.completed).sort(byListOrder),
+    completed: all.filter((i) => i.completed),
+  });
+}
+
+function ItemRow({
+  item,
+  ref,
+  style,
+  className,
+  handle,
+}: {
+  item: Doc<"items">;
+  ref?: React.Ref<HTMLLIElement>;
+  style?: React.CSSProperties;
+  className?: string;
+  handle?: React.ReactNode;
+}) {
   const args = { groupId: item.groupId };
   const setCompleted = useMutation(api.items.setCompleted).withOptimisticUpdate(
     (store, { itemId, completed }) => {
@@ -211,13 +407,11 @@ function ItemRow({ item }: { item: Doc<"items"> }) {
         return;
       }
       const all = [...current.active, ...current.completed];
-      const updated = all.map((i) =>
-        i._id === itemId ? { ...i, completed } : i,
+      setItems(
+        store,
+        args,
+        all.map((i) => (i._id === itemId ? { ...i, completed } : i)),
       );
-      store.setQuery(api.items.list, args, {
-        active: updated.filter((i) => !i.completed),
-        completed: updated.filter((i) => i.completed),
-      });
     },
   );
   const remove = useMutation(api.items.remove).withOptimisticUpdate(
@@ -234,7 +428,15 @@ function ItemRow({ item }: { item: Doc<"items"> }) {
   );
 
   return (
-    <li className="flex items-center gap-2 pr-2 pl-5">
+    <li
+      ref={ref}
+      style={style}
+      className={cn(
+        "flex items-center pr-2 pl-5",
+        handle ? "gap-1" : "gap-2",
+        className,
+      )}
+    >
       <label className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-4 py-2">
         <Checkbox
           className="size-6 rounded-[7px] border-2"
@@ -255,6 +457,7 @@ function ItemRow({ item }: { item: Doc<"items"> }) {
           {item.text}
         </span>
       </label>
+      {handle}
       <Button
         variant="ghost"
         size="icon-sm"

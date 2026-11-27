@@ -263,7 +263,7 @@ export const deleteGroupData = internalMutation({
     }
     const items = await ctx.db
       .query("items")
-      .withIndex("by_groupId_and_completed", (q) =>
+      .withIndex("by_groupId_and_completed_and_order", (q) =>
         q.eq("groupId", args.groupId),
       )
       .take(CLEANUP_BATCH_SIZE);

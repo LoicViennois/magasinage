@@ -313,6 +313,108 @@ describe("items", () => {
     );
   });
 
+  test("members share one order of the items to do @ITM-004", async () => {
+    const t = setup();
+    const ana = await createUser(t, "Ana");
+    const bob = await createUser(t, "Bob");
+    const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
+    const { token } = await ana.as.mutation(api.invitations.create, {
+      groupId,
+    });
+    await bob.as.mutation(api.invitations.accept, { token });
+    const add = (text: string) =>
+      ana.as.mutation(api.items.add, { groupId, text });
+    const lait = await add("Lait");
+    const pain = await add("Pain");
+    const oeufs = await add("Oeufs");
+    const texts = async () =>
+      (await ana.as.query(api.items.list, { groupId })).active.map(
+        (i) => i.text,
+      );
+    expect(await texts()).toEqual(["Lait", "Pain", "Oeufs"]);
+
+    // Bob moves "Oeufs" before "Lait", then "Lait" to the end.
+    await bob.as.mutation(api.items.move, {
+      itemId: oeufs,
+      beforeItemId: lait,
+    });
+    expect(await texts()).toEqual(["Oeufs", "Lait", "Pain"]);
+    await bob.as.mutation(api.items.move, { itemId: lait, beforeItemId: null });
+    expect(await texts()).toEqual(["Oeufs", "Pain", "Lait"]);
+
+    // A new item goes to the end; an unchecked item takes its place back.
+    await bob.as.mutation(api.items.setCompleted, {
+      itemId: pain,
+      completed: true,
+    });
+    await add("Café");
+    expect(await texts()).toEqual(["Oeufs", "Lait", "Café"]);
+    await bob.as.mutation(api.items.setCompleted, {
+      itemId: pain,
+      completed: false,
+    });
+    expect(await texts()).toEqual(["Oeufs", "Pain", "Lait", "Café"]);
+
+    // A done item does not move, nor does anything else move before it.
+    await bob.as.mutation(api.items.setCompleted, {
+      itemId: pain,
+      completed: true,
+    });
+    await expect(
+      bob.as.mutation(api.items.move, { itemId: pain, beforeItemId: null }),
+    ).rejects.toEqual(errorCode("CONFLICT"));
+    await expect(
+      bob.as.mutation(api.items.move, { itemId: lait, beforeItemId: pain }),
+    ).rejects.toEqual(errorCode("CONFLICT"));
+    expect(await texts()).toEqual(["Oeufs", "Lait", "Café"]);
+  });
+
+  test("items without a saved place keep their order when one moves @ITM-004", async () => {
+    const t = setup();
+    const ana = await createUser(t, "Ana");
+    const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
+    // Items created before the order existed have no place saved.
+    const [a, , c] = await t.run(async (ctx) => {
+      const ids = [];
+      for (const text of ["A", "B", "C"]) {
+        ids.push(
+          await ctx.db.insert("items", {
+            groupId,
+            text,
+            completed: false,
+            createdBy: ana.userId,
+          }),
+        );
+      }
+      return ids;
+    });
+    await ana.as.mutation(api.items.add, { groupId, text: "D" });
+    await ana.as.mutation(api.items.move, { itemId: c, beforeItemId: a });
+    const list = await ana.as.query(api.items.list, { groupId });
+    expect(list.active.map((i) => i.text)).toEqual(["C", "A", "B", "D"]);
+  });
+
+  test("only members can move an item @ITM-004", async () => {
+    const t = setup();
+    const ana = await createUser(t, "Ana");
+    const eve = await createUser(t, "Eve");
+    const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
+    const lait = await ana.as.mutation(api.items.add, { groupId, text: "L" });
+    const otherGroup = await eve.as.mutation(api.groups.create, { name: "E" });
+    const spam = await eve.as.mutation(api.items.add, {
+      groupId: otherGroup,
+      text: "S",
+    });
+
+    await expect(
+      eve.as.mutation(api.items.move, { itemId: lait, beforeItemId: null }),
+    ).rejects.toEqual(errorCode("NOT_FOUND"));
+    // An item of another group cannot serve as a landmark either.
+    await expect(
+      eve.as.mutation(api.items.move, { itemId: spam, beforeItemId: lait }),
+    ).rejects.toEqual(errorCode("NOT_FOUND"));
+  });
+
   test("a removed member loses access immediately @GRP-007", async () => {
     const t = setup();
     const ana = await createUser(t, "Ana");

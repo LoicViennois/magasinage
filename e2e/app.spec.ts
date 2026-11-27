@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { devices } from "@playwright/test";
 import {
   expect,
@@ -1482,4 +1482,111 @@ test("a computer keeps the add forms in the page", async ({ browser }) => {
   await expect(admin.getByRole("heading", { name: "1 membre" })).toBeVisible();
   await expect(admin.getByRole("checkbox", { name: "Stylos" })).toBeHidden();
   await expectNoA11yViolations(admin);
+});
+
+/** The items to do of an open list, top to bottom. */
+function itemsToDo(page: Page) {
+  return page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("checkbox", { checked: false }) });
+}
+
+/**
+ * Drags with one finger from the center of `from` to the center of `to`,
+ * through Chromium's touch events, as a phone would.
+ */
+async function touchDrag(page: Page, from: Locator, to: Locator) {
+  const start = await from.boundingBox();
+  const end = await to.boundingBox();
+  expect(start && end).toBeTruthy();
+  if (!start || !end) return;
+  const x = start.x + start.width / 2;
+  const fromY = start.y + start.height / 2;
+  const toY = end.y + end.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  const touch = async (
+    type: "touchStart" | "touchMove" | "touchEnd",
+    y: number,
+  ) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: type === "touchEnd" ? [] : [{ x, y }],
+    });
+  await touch("touchStart", fromY);
+  for (let step = 1; step <= 10; step++) {
+    await touch("touchMove", fromY + ((toY - fromY) * step) / 10);
+    await page.waitForTimeout(16);
+  }
+  await page.waitForTimeout(100);
+  await touch("touchEnd", toY);
+}
+
+test("members reorder the list by its handles, and everyone sees the new order @ITM-004 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Ordre");
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Ordre" }),
+  ).toBeVisible();
+  await addItems(admin, "Lait", "Pain", "Oeufs");
+  await expect(itemsToDo(admin)).toHaveText(["Lait", "Pain", "Oeufs"]);
+  await expectNoA11yViolations(admin);
+
+  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await admin
+    .getByRole("textbox", { name: "Lien d’invitation" })
+    .inputValue();
+  await admin.getByRole("tab", { name: "Liste" }).click();
+
+  const guest = await newUserPage(browser);
+  await open(guest, inviteLink);
+  await guest.getByLabel("Votre prénom").fill("Gus");
+  await guest.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await expect(itemsToDo(guest)).toHaveText(["Lait", "Pain", "Oeufs"]);
+
+  // Gus drags "Pain" above "Lait" with his finger: the list does not swipe
+  // to the members tab, and the admin sees the new order.
+  await touchDrag(
+    guest,
+    guest.getByRole("button", { name: "Déplacer « Pain »" }),
+    guest.getByRole("button", { name: "Déplacer « Lait »" }),
+  );
+  await expect(itemsToDo(guest)).toHaveText(["Pain", "Lait", "Oeufs"]);
+  await expect(guest.getByRole("tab", { name: "Liste" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(itemsToDo(admin)).toHaveText(["Pain", "Lait", "Oeufs"]);
+
+  // The keyboard moves an item too: "Oeufs" up one place.
+  const handle = admin.getByRole("button", { name: "Déplacer « Oeufs »" });
+  await handle.focus();
+  // Each key waits for its announcement, as a screen reader user would.
+  await admin.keyboard.press("Space");
+  await expect(
+    admin.getByText("« Oeufs » en position 3 sur 3."),
+  ).toBeAttached();
+  await admin.keyboard.press("ArrowUp");
+  await expect(
+    admin.getByText("« Oeufs » en position 2 sur 3."),
+  ).toBeAttached();
+  await admin.keyboard.press("Space");
+  await expect(
+    admin.getByText("« Oeufs » déposé en position 2 sur 3."),
+  ).toBeAttached();
+  await expect(itemsToDo(admin)).toHaveText(["Pain", "Oeufs", "Lait"]);
+  await expect(itemsToDo(guest)).toHaveText(["Pain", "Oeufs", "Lait"]);
+
+  // A checked item takes its place back once unchecked.
+  await guest.getByRole("checkbox", { name: "Pain" }).click();
+  await expect(itemsToDo(admin)).toHaveText(["Oeufs", "Lait"]);
+  await guest.getByRole("button", { name: "Fait (1)" }).click();
+  await guest.getByRole("checkbox", { name: "Pain" }).click();
+  await expect(itemsToDo(admin)).toHaveText(["Pain", "Oeufs", "Lait"]);
+  await expectNoA11yViolations(guest);
 });

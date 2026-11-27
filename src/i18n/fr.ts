@@ -193,6 +193,15 @@ export const fr: Messages = {
     clearCompleted: "Effacer les éléments faits",
     markDone: (text: string) => `Marquer « ${text} » comme fait`,
     remove: (text: string) => `Retirer « ${text} »`,
+    move: (text: string) => `Déplacer « ${text} »`,
+    moveInstructions:
+      "Pour déplacer un élément, appuyez sur Espace ou Entrée, puis sur les flèches haut et bas. Appuyez de nouveau sur Espace ou Entrée pour le déposer, ou sur Échap pour annuler.",
+    movePickedUp: (text: string) => `« ${text} » saisi.`,
+    moveOver: (text: string, position: number, total: number) =>
+      `« ${text} » en position ${position} sur ${total}.`,
+    moveDropped: (text: string, position: number, total: number) =>
+      `« ${text} » déposé en position ${position} sur ${total}.`,
+    moveCancelled: (text: string) => `« ${text} » remis à sa place.`,
   },
   invite: {
     title: "Rejoindre un groupe",

@@ -76,12 +76,13 @@ export const createDemoGroup = internalMutation({
         role: "member",
       });
     }
-    for (const text of DEMO_ITEMS) {
+    for (const [order, text] of DEMO_ITEMS.entries()) {
       await ctx.db.insert("items", {
         groupId,
         text,
         completed: false,
         createdBy: owner._id,
+        order,
       });
     }
     return null;
