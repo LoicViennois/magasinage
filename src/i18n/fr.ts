@@ -81,6 +81,11 @@ export const fr: Messages = {
     createdOn: (date: string) => `Créé le ${date}`,
     kinds: { admin: "Administrateur", user: "Utilisateur", guest: "Invité" },
     loadMore: "Afficher plus",
+    delete: (name: string) => `Supprimer le compte de ${name}`,
+    deleteConfirm: (name: string) =>
+      `${name} ne pourra plus se connecter et quittera tous ses groupes. Cette action est définitive.`,
+    deleteAction: "Supprimer",
+    deleted: (name: string) => `Compte de ${name} supprimé`,
   },
   signupInvite: {
     sectionTitle: "Inviter quelqu’un à créer un compte",
@@ -172,6 +177,9 @@ export const fr: Messages = {
       "Plus personne ne pourra rejoindre le groupe avec ce lien. Les membres déjà entrés restent.",
     linkExpires: (date: string) => `Expire le ${date}`,
     removeMember: (name: string) => `Retirer ${name} du groupe`,
+    removeMemberConfirm: (name: string) =>
+      `${name} n’aura plus accès au groupe ni à sa liste. Une nouvelle invitation sera nécessaire pour revenir.`,
+    removeMemberAction: "Retirer",
     makeOwner: (name: string) => `Nommer ${name} propriétaire`,
     you: "(vous)",
     leave: "Quitter le groupe",

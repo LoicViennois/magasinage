@@ -109,19 +109,19 @@ export function MembersPanel({
                     </Button>
                   )}
                 {isOwner && !isMe && (
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={m.groups.removeMember(member.name)}
-                    onClick={() =>
+                  <ConfirmButton
+                    compact
+                    label={m.groups.removeMember(member.name)}
+                    confirmLabel={m.groups.removeMemberAction}
+                    description={m.groups.removeMemberConfirm(member.name)}
+                    icon={<UserMinus aria-hidden="true" />}
+                    onConfirm={() =>
                       void removeMember({
                         groupId: group._id,
                         userId: member.userId,
                       }).catch(notifyError)
                     }
-                  >
-                    <UserMinus aria-hidden="true" />
-                  </Button>
+                  />
                 )}
               </li>
             );

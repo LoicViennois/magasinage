@@ -226,6 +226,47 @@ test("the admin shares a group with a guest, who later creates an account @GRP-0
   ).toBeVisible();
 });
 
+test("an owner confirms before removing a member", async ({ browser }) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Colocation");
+  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await admin
+    .getByRole("textbox", { name: "Lien d’invitation" })
+    .inputValue();
+
+  const guest = await newUserPage(browser);
+  await open(guest, inviteLink);
+  await guest.getByLabel("Votre prénom").fill("Rémi");
+  await guest.getByRole("button", { name: "Rejoindre en invité" }).click();
+
+  const members = admin.getByRole("region", { name: /membres/i });
+  const remove = admin.getByRole("button", {
+    name: "Retirer Rémi du groupe",
+  });
+  await expect(remove).toBeVisible();
+
+  // Cancelling keeps Rémi in the group.
+  await remove.click();
+  const dialog = admin.getByRole("alertdialog", {
+    name: "Retirer Rémi du groupe",
+  });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Rémi");
+  await expectNoA11yViolations(admin);
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(members.getByText("Rémi")).toBeVisible();
+
+  // Confirming removes him.
+  await remove.click();
+  await dialog.getByRole("button", { name: "Retirer", exact: true }).click();
+  await expect(members.getByText("Rémi")).toHaveCount(0);
+});
+
 test("the admin invites a friend to create an account without a group @ACC-004 @ACC-005 @ACC-009 @UI-002", async ({
   browser,
 }) => {
@@ -766,6 +807,57 @@ test("the admin sees the accounts with redacted emails @ACC-014 @ACC-015 @UI-002
   await expect(zelie).toContainText("Utilisateur");
   await expect(admin.getByText(email)).toHaveCount(0);
   await expectNoA11yViolations(admin);
+});
+
+test("the admin deletes an account after confirming @ACC-016 @UI-002", async ({
+  browser,
+}) => {
+  const name = `Zélie ${Date.now()}`;
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/account");
+  const signupLink = await createSignupLink(admin, name);
+
+  const friend = await newUserPage(browser);
+  await open(friend, signupLink);
+  const email = uniqueEmail("zelie");
+  const password = "password1234";
+  await fillSignUp(friend, { name, email, password }, "Créer le compte");
+  await open(friend, await linkFromEmail(email, /Confirm/));
+  await expect(
+    friend.getByRole("heading", { level: 1, name: "Vos groupes" }),
+  ).toBeVisible();
+
+  await open(admin, "/account");
+  const accounts = admin.getByRole("region", { name: "Comptes" });
+  const row = accounts.getByRole("listitem").filter({ hasText: name });
+  // The admin cannot delete their own account.
+  await expect(
+    accounts
+      .getByRole("listitem")
+      .filter({ hasText: "Administrateur" })
+      .getByRole("button"),
+  ).toHaveCount(0);
+
+  await row
+    .getByRole("button", { name: `Supprimer le compte de ${name}` })
+    .click();
+  const dialog = admin.getByRole("alertdialog", {
+    name: `Supprimer le compte de ${name}`,
+  });
+  await expect(dialog).toBeVisible();
+  await expectNoA11yViolations(admin);
+  await dialog.getByRole("button", { name: "Supprimer", exact: true }).click();
+  await expect(row).toHaveCount(0);
+
+  // Zélie is signed out and cannot sign in again.
+  await open(friend, "/");
+  await expect(friend).toHaveURL(/\/login/);
+  await friend.getByLabel("E-mail", { exact: true }).first().fill(email);
+  await friend.getByLabel("Mot de passe").fill(password);
+  await friend.getByRole("button", { name: "Se connecter" }).click();
+  await expect(
+    friend.getByText("E-mail ou mot de passe incorrect."),
+  ).toBeVisible();
 });
 
 test.describe("sharing an invite link", () => {

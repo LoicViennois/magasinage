@@ -78,6 +78,11 @@ export const en = {
     createdOn: (date: string) => `Created on ${date}`,
     kinds: { admin: "Administrator", user: "User", guest: "Guest" },
     loadMore: "Show more",
+    delete: (name: string) => `Delete ${name}’s account`,
+    deleteConfirm: (name: string) =>
+      `${name} will no longer be able to sign in and will leave all their groups. This cannot be undone.`,
+    deleteAction: "Delete",
+    deleted: (name: string) => `${name}’s account deleted`,
   },
   signupInvite: {
     sectionTitle: "Invite someone to create an account",
@@ -167,6 +172,9 @@ export const en = {
       "Nobody will be able to join the group with this link. Members who already joined stay.",
     linkExpires: (date: string) => `Expires on ${date}`,
     removeMember: (name: string) => `Remove ${name} from the group`,
+    removeMemberConfirm: (name: string) =>
+      `${name} will lose access to the group and its list. A new invite is needed to come back.`,
+    removeMemberAction: "Remove",
     makeOwner: (name: string) => `Make ${name} an owner`,
     you: "(you)",
     leave: "Leave group",

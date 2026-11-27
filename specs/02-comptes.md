@@ -234,3 +234,30 @@ seulement une adresse de remplissage, qui n'est jamais affichée. La page indiqu
 | utilisateur | e.durand@mail.orange.fr  | e•••@m•••.fr    |
 | utilisateur | al@x.io                  | a•••@x•••.io    |
 | invité      | temp@abc123.com          | —               |
+
+## ACC-016 — L'👑 _administrateur_ supprime un 👤 _compte_
+
+Sur la page `/account`, l'👑 _administrateur_, et lui seul, peut supprimer un
+👤 _compte_ parmi ceux qu'il voit (ACC-014), 🙂 _utilisateur_ ou 🎟️ _invité_,
+après confirmation. Dès la suppression, la personne ne peut plus rien lire ni
+modifier (`UNAUTHENTICATED`), ne peut plus se connecter et n'est plus
+🧑‍🤝‍🧑 _membre_ d'aucun 👥 _groupe_. Ses 👥 _groupes_ continuent sans elle :
+
+| Ce qui reste dans le 👥 _groupe_                      | Ce que devient le 👥 _groupe_                                                   |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------- |
+| au moins un 🔑 _propriétaire_                         | rien ne change                                                                  |
+| aucun 🔑 _propriétaire_, au moins un 🙂 _utilisateur_ | le premier 🙂 _utilisateur_ entré dans le 👥 _groupe_ devient 🔑 _propriétaire_ |
+| seulement des 🎟️ _invités_                            | le 👥 _groupe_ est supprimé (GRP-006)                                           |
+| personne                                              | le 👥 _groupe_ est supprimé (GRP-006)                                           |
+
+Un 🙂 _utilisateur_ ou un 🎟️ _invité_ qui tente de supprimer un 👤 _compte_
+reçoit `FORBIDDEN`. L'👑 _administrateur_ ne peut pas supprimer son propre
+👤 _compte_ (`INVALID_ARGUMENT`).
+
+```gherkin
+Scénario: L'👑 administrateur supprime le 👤 compte de Zélie
+  Étant donné que Zélie a un 👤 compte
+  Quand l'👑 administrateur supprime le 👤 compte de Zélie sur /account et confirme
+  Alors le 👤 compte de Zélie n'apparaît plus parmi les 👤 comptes
+  Et Zélie ne peut plus se connecter
+```

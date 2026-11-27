@@ -8,6 +8,7 @@ import {
   vi,
 } from "vitest";
 import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { createProfile } from "./lib/profiles";
 import { createUser, setup } from "./test.setup";
 
@@ -429,6 +430,136 @@ describe("account list", () => {
       });
       // Nothing in the response gives the address away.
       expect(JSON.stringify(page[0])).not.toContain(email);
+    },
+  );
+});
+
+describe("account deletion", () => {
+  type Person = Awaited<ReturnType<typeof createUser>>;
+
+  async function join(
+    owner: Person,
+    groupId: Id<"groups">,
+    ...people: Array<Person>
+  ) {
+    const { token } = await owner.as.mutation(api.invitations.create, {
+      groupId,
+    });
+    for (const person of people) {
+      await person.as.mutation(api.invitations.accept, { token });
+    }
+  }
+
+  test("only the admin may delete an account, never their own @ACC-016", async () => {
+    const t = setup();
+    const admin = await createUser(t, "Admin", "admin");
+    const bob = await createUser(t, "Bob", "user");
+    const gus = await createUser(t, "Gus", "guest");
+    for (const caller of [bob, gus]) {
+      await expect(
+        caller.as.mutation(api.users.deleteAccount, { userId: admin.userId }),
+      ).rejects.toEqual(errorCode("FORBIDDEN"));
+    }
+    await expect(
+      bob.as.mutation(api.users.deleteAccount, { userId: gus.userId }),
+    ).rejects.toEqual(errorCode("FORBIDDEN"));
+    await expect(
+      admin.as.mutation(api.users.deleteAccount, { userId: admin.userId }),
+    ).rejects.toEqual(errorCode("INVALID_ARGUMENT"));
+    expect(await gus.as.query(api.users.me)).not.toBeNull();
+  });
+
+  test("a deleted account loses access at once and leaves the list @ACC-016", async () => {
+    const t = setup();
+    const admin = await createUser(t, "Admin", "admin");
+    const zoe = await createUser(t, "Zoe", "user");
+    const ana = await createUser(t, "Ana", "user");
+    const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
+    await join(ana, groupId, zoe);
+
+    await admin.as.mutation(api.users.deleteAccount, { userId: zoe.userId });
+
+    expect(await zoe.as.query(api.users.me)).toBeNull();
+    await expect(zoe.as.query(api.groups.list, {})).rejects.toEqual(
+      errorCode("UNAUTHENTICATED"),
+    );
+    const group = await ana.as.query(api.groups.get, { groupId });
+    expect(group.members.map((m) => m.name)).toEqual(["Ana"]);
+    const { page } = await admin.as.query(api.users.listAccounts, {
+      paginationOpts: { numItems: 20, cursor: null },
+    });
+    expect(page.map((a) => a.name)).not.toContain("Zoe");
+  });
+
+  const groupCases = inject("specTables")["ACC-016"].map((row) => ({
+    left: row["Ce qui reste dans le 👥 _groupe_"],
+    outcome: row["Ce que devient le 👥 _groupe_"],
+  }));
+  test.for(groupCases)(
+    "a group left with $left: $outcome @ACC-016",
+    async ({ left, outcome }) => {
+      const t = setup();
+      const admin = await createUser(t, "Admin", "admin");
+      const zoe = await createUser(t, "Zoe", "user");
+      const gus = await createUser(t, "Gus", "guest");
+      const ana = await createUser(t, "Ana", "user");
+      const bob = await createUser(t, "Bob", "user");
+      const names = new Map([
+        [gus, "Gus"],
+        [ana, "Ana"],
+        [bob, "Bob"],
+      ]);
+      const groupId = await zoe.as.mutation(api.groups.create, { name: "G" });
+      // Who stays, in the order they joined, and who should end up owner.
+      let stays: Array<Person>;
+      let owners: Array<string>;
+      if (left.startsWith("au moins un 🔑")) {
+        stays = [gus, ana, bob];
+        await join(zoe, groupId, ...stays);
+        await zoe.as.mutation(api.groups.setRole, {
+          groupId,
+          userId: bob.userId,
+          role: "owner",
+        });
+        owners = ["Bob"];
+      } else if (left.startsWith("aucun 🔑")) {
+        stays = [gus, ana, bob];
+        await join(zoe, groupId, ...stays);
+        owners = ["Ana"];
+      } else if (left.startsWith("seulement des 🎟️")) {
+        stays = [gus];
+        await join(zoe, groupId, ...stays);
+        owners = [];
+      } else if (left === "personne") {
+        stays = [];
+        owners = [];
+      } else {
+        throw new Error(`Unknown case in specs: ${left}`);
+      }
+
+      await admin.as.mutation(api.users.deleteAccount, { userId: zoe.userId });
+
+      if (outcome.includes("supprimé")) {
+        for (const person of stays) {
+          await expect(
+            person.as.query(api.groups.get, { groupId }),
+          ).rejects.toEqual(errorCode("NOT_FOUND"));
+        }
+        expect(await t.run((ctx) => ctx.db.get("groups", groupId))).toBeNull();
+      } else if (
+        outcome === "rien ne change" ||
+        outcome.includes("devient 🔑")
+      ) {
+        const group = await ana.as.query(api.groups.get, { groupId });
+        expect(group.members.map((m) => m.name).sort()).toEqual(
+          stays.map((person) => names.get(person)).sort(),
+        );
+        expect(
+          group.members.filter((m) => m.role === "owner").map((m) => m.name),
+        ).toEqual(owners);
+      } else {
+        throw new Error(`Unknown outcome in specs: ${outcome}`);
+      }
     },
   );
 });

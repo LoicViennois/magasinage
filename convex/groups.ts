@@ -1,5 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import type { MutationCtx } from "./_generated/server";
 import { internalMutation } from "./_generated/server";
 import {
   MAX_GROUPS_PER_USER,
@@ -238,6 +240,49 @@ export const remove = authedMutation({
     return null;
   },
 });
+
+/**
+ * Takes a deleted account out of all its groups (ACC-016). A group left
+ * without an owner gets its earliest member with an account as owner, or is
+ * deleted when only guests, or nobody, remain.
+ */
+export async function leaveAllGroups(ctx: MutationCtx, userId: Id<"users">) {
+  const memberships = await ctx.db
+    .query("memberships")
+    .withIndex("by_userId", (q) => q.eq("userId", userId))
+    .take(MAX_GROUPS_PER_USER);
+  for (const membership of memberships) {
+    await ctx.db.delete("memberships", membership._id);
+    const remaining = await ctx.db
+      .query("memberships")
+      .withIndex("by_groupId_and_userId", (q) =>
+        q.eq("groupId", membership.groupId),
+      )
+      .take(MAX_MEMBERS_PER_GROUP);
+    if (remaining.some((m) => m.role === "owner")) {
+      continue;
+    }
+    const byArrival = remaining.sort(
+      (a, b) => a._creationTime - b._creationTime,
+    );
+    let successor: (typeof remaining)[number] | undefined;
+    for (const candidate of byArrival) {
+      const user = await ctx.db.get("users", candidate.userId);
+      if (user && user.kind !== "guest") {
+        successor = candidate;
+        break;
+      }
+    }
+    if (successor) {
+      await ctx.db.patch("memberships", successor._id, { role: "owner" });
+    } else {
+      await ctx.db.delete("groups", membership.groupId);
+      await ctx.scheduler.runAfter(0, internal.groups.deleteGroupData, {
+        groupId: membership.groupId,
+      });
+    }
+  }
+}
 
 /**
  * Removes everything that belongs to a deleted group, one batch per run.

@@ -11,6 +11,7 @@ import { components, internal } from "../_generated/api";
 import { env } from "../_generated/server";
 import type { DataModel } from "../_generated/dataModel";
 import authConfig from "../auth.config";
+import { leaveAllGroups } from "../groups";
 import { getResendConfig, sendEmail } from "../lib/email";
 import { LINK_LIFETIME_SECONDS, authEmails } from "../lib/emailTemplates";
 import { createProfile } from "../lib/profiles";
@@ -62,13 +63,7 @@ export const authComponent = createClient<DataModel, typeof schema>(
           if (!user) {
             return;
           }
-          const memberships = await ctx.db
-            .query("memberships")
-            .withIndex("by_userId", (q) => q.eq("userId", user._id))
-            .take(100);
-          for (const membership of memberships) {
-            await ctx.db.delete("memberships", membership._id);
-          }
+          await leaveAllGroups(ctx, user._id);
           await ctx.db.delete("users", user._id);
         },
       },

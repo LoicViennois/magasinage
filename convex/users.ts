@@ -3,13 +3,16 @@ import {
   paginationResultValidator,
 } from "convex/server";
 import { v } from "convex/values";
+import { components, internal } from "./_generated/api";
 import {
   env,
   internalMutation,
   internalQuery,
   query,
 } from "./_generated/server";
+import { leaveAllGroups } from "./groups";
 import { isDemoEmail } from "./lib/demo";
+import { appError } from "./lib/errors";
 import {
   authedMutation,
   authedQuery,
@@ -93,6 +96,63 @@ export const listAccounts = authedQuery({
         email: user.kind === "guest" ? null : redactEmail(user.email),
       })),
     };
+  },
+});
+
+/**
+ * Deletes an account, admin only (ACC-016). Access ends at once: the profile
+ * goes in this transaction, the Better Auth user and its sessions right after.
+ */
+export const deleteAccount = authedMutation({
+  args: { userId: v.id("users") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    requireAdmin(ctx.user);
+    if (args.userId === ctx.user._id) {
+      throw appError("INVALID_ARGUMENT", "You cannot delete your own account.");
+    }
+    const user = await ctx.db.get("users", args.userId);
+    if (!user) {
+      throw appError("NOT_FOUND", "Account not found.");
+    }
+    await leaveAllGroups(ctx, user._id);
+    await ctx.db.delete("users", user._id);
+    await ctx.scheduler.runAfter(0, internal.users.deleteAuthUser, {
+      authId: user.authId,
+    });
+    return null;
+  },
+});
+
+/**
+ * Deletes a Better Auth user with its sessions and sign-in methods. Called
+ * directly on the component, so the user trigger does not run: the profile
+ * is already gone.
+ */
+export const deleteAuthUser = internalMutation({
+  args: { authId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    for (const model of ["session", "account"] as const) {
+      let cursor: string | null = null;
+      let isDone = false;
+      while (!isDone) {
+        const result: { isDone: boolean; continueCursor: string } =
+          await ctx.runMutation(components.betterAuth.adapter.deleteMany, {
+            input: {
+              model,
+              where: [{ field: "userId", value: args.authId }],
+            },
+            paginationOpts: { numItems: 100, cursor },
+          });
+        isDone = result.isDone;
+        cursor = result.continueCursor;
+      }
+    }
+    await ctx.runMutation(components.betterAuth.adapter.deleteOne, {
+      input: { model: "user", where: [{ field: "_id", value: args.authId }] },
+    });
+    return null;
   },
 });
 

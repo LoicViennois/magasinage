@@ -1,14 +1,17 @@
-import { usePaginatedQuery } from "convex/react";
+import { useMutation, usePaginatedQuery } from "convex/react";
+import { UserX } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
+import { ConfirmButton } from "#/features/groups/confirm-button";
 import { locale, m } from "#/i18n";
+import { notifyError, notifySuccess } from "#/lib/notify";
 
 const PAGE_SIZE = 20;
 
 /**
  * Admin only: every account of the app, newest first. The backend redacts
- * emails.
+ * emails. The admin can delete any account but their own.
  */
 export function AccountListSection() {
   const { results, status, loadMore } = usePaginatedQuery(
@@ -16,6 +19,16 @@ export function AccountListSection() {
     {},
     { initialNumItems: PAGE_SIZE },
   );
+  const deleteAccount = useMutation(api.users.deleteAccount);
+
+  const onDelete = async (account: (typeof results)[number]) => {
+    try {
+      await deleteAccount({ userId: account._id });
+      notifySuccess(m.accountList.deleted(account.name));
+    } catch (error) {
+      notifyError(error);
+    }
+  };
 
   const formatDate = (timestamp: number) =>
     new Date(timestamp).toLocaleDateString(locale, {
@@ -45,9 +58,21 @@ export function AccountListSection() {
                   {m.accountList.createdOn(formatDate(account._creationTime))}
                 </p>
               </div>
-              <Badge variant="secondary">
-                {m.accountList.kinds[account.kind]}
-              </Badge>
+              <div className="flex shrink-0 items-center gap-1">
+                <Badge variant="secondary">
+                  {m.accountList.kinds[account.kind]}
+                </Badge>
+                {account.kind !== "admin" && (
+                  <ConfirmButton
+                    compact
+                    label={m.accountList.delete(account.name)}
+                    confirmLabel={m.accountList.deleteAction}
+                    description={m.accountList.deleteConfirm(account.name)}
+                    icon={<UserX aria-hidden="true" />}
+                    onConfirm={() => void onDelete(account)}
+                  />
+                )}
+              </div>
             </li>
           ))}
         </ul>
