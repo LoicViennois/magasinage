@@ -40,6 +40,8 @@ The button sets up Vercel with the Convex integration. Each build deploys Convex
 
 Preview deployments are seeded with two accounts sharing a group: `alice@loicviennois.dev` (admin) and `bob@loicviennois.dev` (user), password `demo-password`.
 
+The Convex free plan caps how many deployments exist at once, previews included. The `Convex previews` workflow deletes a branch's preview when its pull request closes, and every night deletes the previews of branches with no open pull request (run it by hand with "dry run" to see what it would delete). It needs a Convex team access token (Team Settings, Access Tokens) in the `CONVEX_MANAGEMENT_TOKEN` repository secret, and the `CONVEX_PROJECT` repository variable set to `<team-slug>/<project-slug>` as in the dashboard's URL. Without the secret, the workflow skips.
+
 ## Accounts
 
 - **First launch**: `/setup` creates the **admin** account. Do it right after deploying.

@@ -1,0 +1,67 @@
+name: Convex previews
+
+# Each pull request gets a Convex preview deployment from its Vercel build, and
+# the free plan allows a limited number of deployments at once. This deletes a
+# branch's preview when its pull request is closed (merged or not), and every
+# night deletes the previews left behind by branches with no open pull request.
+on:
+  pull_request:
+    types: [closed]
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only list the previews that would be deleted"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: convex-previews
+  cancel-in-progress: false
+
+jobs:
+  delete-closed:
+    name: Delete the closed pull request's preview
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CONVEX_MANAGEMENT_TOKEN: ${{ secrets.CONVEX_MANAGEMENT_TOKEN }}
+      CONVEX_PROJECT: ${{ vars.CONVEX_PROJECT }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Delete the preview deployment
+        # Pull requests from forks get no secrets.
+        if: env.CONVEX_MANAGEMENT_TOKEN != ''
+        run: node scripts/delete-convex-previews.mjs branch "$BRANCH"
+        env:
+          BRANCH: ${{ github.head_ref }}
+
+  delete-orphans:
+    name: Delete previews without an open pull request
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CONVEX_MANAGEMENT_TOKEN: ${{ secrets.CONVEX_MANAGEMENT_TOKEN }}
+      CONVEX_PROJECT: ${{ vars.CONVEX_PROJECT }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Delete orphaned preview deployments
+        if: env.CONVEX_MANAGEMENT_TOKEN != ''
+        run: |
+          KEEP_BRANCHES="$(gh pr list --state open --limit 500 --json headRefName --jq '.[].headRefName')"
+          export KEEP_BRANCHES
+          node scripts/delete-convex-previews.mjs orphans
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
