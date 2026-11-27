@@ -13,6 +13,8 @@ import type { Id } from "#convex/_generated/dataModel";
 import { useSetAwningTitle } from "#/components/app/awning-title";
 import { RoutePending } from "#/components/app/route-status";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
+import { GroupRoundButton } from "#/features/groups/group-round-button";
+import type { OnSlide } from "#/features/groups/group-round-button";
 import { MembersPanel, useInviteLinks } from "#/features/groups/members-panel";
 import { ItemList } from "#/features/items/item-list";
 import { useIsMobile } from "#/hooks/use-mobile";
@@ -68,6 +70,15 @@ function GroupPage() {
           the screen. A computer shows one page at a time. `relative` holds
           the pages' absolutely placed bits (screen-reader labels) inside the
           scroller, or the page off to the side would widen the screen. */}
+      {/* One button for both pages, so it stays put while they slide. */}
+      {isPhone && (
+        <GroupRoundButton
+          group={group}
+          tab={tab}
+          links={inviteLinks}
+          onSlide={pages.onSlide}
+        />
+      )}
       {isPhone ? (
         <div
           ref={pages.scrollerRef}
@@ -88,13 +99,14 @@ function GroupPage() {
                 "min-h-[60svh] w-full flex-none snap-start snap-always px-4 pt-5",
                 // Out of view, a page takes no height: the page shown sets
                 // the height, so the screen scrolls only when it overflows.
-                // While swiping, the other page shows its top, cut to that
-                // height by the scroller.
-                value !== tab && "h-0 min-h-0",
+                // While the pages slide, both take their own height, so the
+                // one coming in shows whole.
+                value !== tab &&
+                  "h-0 min-h-0 in-data-sliding:h-auto in-data-sliding:min-h-[60svh]",
               )}
             >
               {value === "list" ? (
-                <ItemList groupId={group._id} active={tab === "list"} />
+                <ItemList groupId={group._id} />
               ) : (
                 <MembersPanel group={group} links={inviteLinks} />
               )}
@@ -135,10 +147,25 @@ function useSwipePages(tab: Tab, setTab: (tab: Tab) => void) {
   const markerRef = useRef<HTMLSpanElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const listeners = useRef(new Set<(position: number) => void>());
+
+  /** Follows the pages as they slide (see `place`). */
+  const onSlide: OnSlide = useCallback((listener) => {
+    listeners.current.add(listener);
+    return () => listeners.current.delete(listener);
+  }, []);
+
+  // While the pages slide, the scroller is marked, so both take their own
+  // height (see the pages' classes).
+  const sliding = (on: boolean) => {
+    scrollerRef.current?.toggleAttribute("data-sliding", on);
+  };
 
   // Places the marker at `position`: 0 under the first tab, 1 under the
-  // second, and in between while a swipe is under way.
+  // second, and in between while a swipe is under way. Whatever follows the
+  // pages moves along.
   const place = useCallback((position: number) => {
+    for (const listener of listeners.current) listener(position);
     const marker = markerRef.current;
     const triggers = listRef.current?.querySelectorAll<HTMLElement>(
       "[data-slot=tabs-trigger]",
@@ -188,8 +215,10 @@ function useSwipePages(tab: Tab, setTab: (tab: Tab) => void) {
   const onScroll = () => {
     const at = position();
     place(at);
+    sliding(true);
     clearTimeout(settle.current);
     settle.current = setTimeout(() => {
+      sliding(false);
       const next = tabs[Math.round(position())] as Tab | undefined;
       if (next && next !== tab) {
         setTab(next);
@@ -199,6 +228,9 @@ function useSwipePages(tab: Tab, setTab: (tab: Tab) => void) {
   };
 
   const select = (value: Tab) => {
+    // Marked before the tab changes, so the page leaving keeps its height
+    // while it slides out.
+    if (value !== tab) sliding(true);
     setTab(value);
     scrollerRef.current?.scrollTo({
       left: tabs.indexOf(value) * scrollerRef.current.clientWidth,
@@ -206,5 +238,5 @@ function useSwipePages(tab: Tab, setTab: (tab: Tab) => void) {
     });
   };
 
-  return { listRef, markerRef, scrollerRef, onScroll, select };
+  return { listRef, markerRef, scrollerRef, onScroll, onSlide, select };
 }

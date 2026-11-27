@@ -162,6 +162,10 @@ export const fr: Messages = {
     shareText: (group: string) =>
       `Rejoignez « ${group} » sur ${appConfig.name}`,
     copied: "Lien copié",
+    // The round button of the members tab, on a phone.
+    newInviteLink: "Nouveau lien d’invitation",
+    sendInviteLink: "Envoyer le lien d’invitation",
+    copyInviteLink: "Copier l’adresse d’invitation",
     revoke: "Révoquer",
     revokeLink: "Révoquer le lien",
     revokeLinkConfirm:

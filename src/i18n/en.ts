@@ -157,6 +157,10 @@ export const en = {
     share: "Share",
     shareText: (group: string) => `Join “${group}” on ${appConfig.name}`,
     copied: "Link copied",
+    // The round button of the members tab, on a phone.
+    newInviteLink: "New invite link",
+    sendInviteLink: "Send the invite link",
+    copyInviteLink: "Copy the invite address",
     revoke: "Revoke",
     revokeLink: "Revoke link",
     revokeLinkConfirm:

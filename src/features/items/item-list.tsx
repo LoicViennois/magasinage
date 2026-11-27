@@ -4,7 +4,6 @@ import { useMutation, useQuery } from "convex/react";
 import { ChevronRight, Plus, ShoppingBasket, Trash2 } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import type { Doc, Id } from "#convex/_generated/dataModel";
-import { PhoneAddButton } from "#/components/app/phone-add-button";
 import { RoutePending } from "#/components/app/route-status";
 import { Button } from "#/components/ui/button";
 import { Checkbox } from "#/components/ui/checkbox";
@@ -18,14 +17,7 @@ import { notifyError } from "#/lib/notify";
  * The group's shared checklist. Every member sees changes in real time;
  * toggles and deletions are applied optimistically.
  */
-export function ItemList({
-  groupId,
-  active = true,
-}: {
-  groupId: Id<"groups">;
-  /** False while another tab is shown: the round add button goes away. */
-  active?: boolean;
-}) {
+export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
   const items = useQuery(api.items.list, { groupId });
   const clearCompleted = useMutation(api.items.clearCompleted);
   const [showCompleted, setShowCompleted] = useShowCompleted();
@@ -51,15 +43,8 @@ export function ItemList({
     <div
       className={isPhone ? "flex flex-col gap-6 pb-20" : "flex flex-col gap-6"}
     >
-      {isPhone ? (
-        active && (
-          <PhoneAddButton label={m.items.addTitle}>
-            <AddItemForm groupId={groupId} autoFocus />
-          </PhoneAddButton>
-        )
-      ) : (
-        <AddItemForm groupId={groupId} />
-      )}
+      {/* A phone adds from the group page's round button. */}
+      {!isPhone && <AddItemForm groupId={groupId} />}
 
       {items.active.length === 0 ? (
         // One item tall, so checking the last item moves nothing below.
@@ -156,7 +141,7 @@ function useShowCompleted() {
  * Adds items one after the other: after each one the field empties and
  * keeps the focus (and the phone keyboard) for the next.
  */
-function AddItemForm({
+export function AddItemForm({
   groupId,
   autoFocus = false,
 }: {

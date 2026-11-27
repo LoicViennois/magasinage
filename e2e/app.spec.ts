@@ -1245,6 +1245,212 @@ test.describe("on a phone", () => {
     ).toBeVisible();
     await expect(banner.getByText("Magasinage")).toBeVisible();
   });
+
+  test("the round button stays put and turns into an invite button on the members tab", async ({
+    browser,
+  }) => {
+    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+    await admin.addInitScript(() => {
+      const shared: Array<ShareData> = [];
+      Object.assign(window, { shared });
+      Object.defineProperty(navigator, "share", {
+        configurable: true,
+        value: (data: ShareData) => {
+          shared.push(data);
+          return Promise.resolve();
+        },
+      });
+    });
+    await open(admin, "/");
+    await createGroup(admin, "Rond");
+    const round = admin.locator("[data-slot=round-button]");
+    await expect(round).toHaveAccessibleName("Ajouter un élément");
+    // Marks the button, to tell it is the same one after the tab changes.
+    await round.evaluate((el) => el.setAttribute("data-test-mark", "kept"));
+
+    await admin.getByRole("tab", { name: "Membres" }).click();
+    const create = admin.getByRole("button", {
+      name: "Nouveau lien d’invitation",
+    });
+    await expect(create).toBeInViewport({ ratio: 1 });
+    await expect(round).toHaveCount(1);
+    await expect(round).toHaveAttribute("data-test-mark", "kept");
+    await expectNoA11yViolations(admin);
+
+    // No link yet: the button creates one, then sends it.
+    await create.click();
+    const link = await admin
+      .getByRole("textbox", { name: "Lien d’invitation" })
+      .inputValue();
+    const send = admin.getByRole("button", {
+      name: "Envoyer le lien d’invitation",
+    });
+    await expect(send).toBeInViewport({ ratio: 1 });
+    await expect(round).toHaveAttribute("data-test-mark", "kept");
+    // The link's row keeps the page as wide as the screen, so the phone
+    // does not zoom out and the button stays in its corner.
+    const widths = await admin.evaluate(() => ({
+      page: document.documentElement.scrollWidth,
+      screen: document.documentElement.clientWidth,
+    }));
+    expect(widths.page).toBeLessThanOrEqual(widths.screen);
+    await send.click();
+    const shared = await admin.evaluate(
+      () => (window as unknown as { shared: Array<ShareData> }).shared,
+    );
+    expect(shared).toHaveLength(1);
+    expect(shared[0].url).toBe(link);
+    expect(shared[0].text).toContain("Rond");
+    await expectNoA11yViolations(admin);
+
+    // Back on the list, it adds items again.
+    await admin.getByRole("tab", { name: "Liste" }).click();
+    await expect(round).toHaveAccessibleName("Ajouter un élément");
+    await expect(round).toHaveAttribute("data-test-mark", "kept");
+    await round.click();
+    await expect(
+      admin.getByRole("dialog", { name: "Ajouter un élément" }),
+    ).toBeVisible();
+  });
+
+  test("the round button's icon turns with the finger, both ways", async ({
+    browser,
+  }) => {
+    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+    await open(admin, "/");
+    await createGroup(admin, "Tourne");
+    await addItems(admin, "Lait");
+    const list = admin.getByRole("tab", { name: "Liste" });
+    const pages = admin.locator("[data-slot=tabs-content]");
+    const round = admin.locator("[data-slot=round-button]");
+    // The opacity of the list's icon (+) and the members' icon.
+    const icons = () =>
+      round.evaluate((el) =>
+        [...el.querySelectorAll(":scope > span > span")].map((icon) =>
+          Number(getComputedStyle(icon).opacity),
+        ),
+      );
+    expect(await icons()).toEqual([1, 0]);
+
+    const viewport = admin.viewportSize();
+    if (!viewport) throw new Error("no viewport");
+    const y = viewport.height / 3;
+    const x0 = viewport.width - 40;
+    const middle = viewport.width / 2;
+    const cdp = await admin.context().newCDPSession(admin);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x?: number) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: x === undefined ? [] : [{ x, y }],
+      });
+    await touch("touchStart", x0);
+    for (let i = 1; i <= 8; i++) {
+      await touch("touchMove", x0 + ((middle - x0) * i) / 8);
+    }
+    // Halfway: both icons show partly, before letting go.
+    await expect
+      .poll(async () => {
+        const [plus, members] = await icons();
+        return plus > 0.1 && plus < 0.9 && members > 0.1 && members < 0.9;
+      })
+      .toBe(true);
+    // The members page coming in shows whole, not cut to the list's height.
+    const heights = await pages.evaluateAll((els) =>
+      els.map((el) => el.getBoundingClientRect().height),
+    );
+    expect(heights[1]).toBeGreaterThan(heights[0]);
+    await expect(
+      admin.getByRole("button", { name: "Quitter le groupe" }),
+    ).toBeInViewport();
+
+    // Past halfway, the button already does what its icon shows, before
+    // the tab settles: a tap right after a swipe creates a link.
+    const past = viewport.width / 4;
+    await touch("touchMove", past);
+    const state = await admin.evaluate(() => ({
+      listSelected: document
+        .querySelector("[role=tab]")
+        ?.getAttribute("aria-selected"),
+      label: document
+        .querySelector("[data-slot=round-button]")
+        ?.getAttribute("aria-label"),
+    }));
+    expect(state).toEqual({
+      listSelected: "true",
+      label: "Nouveau lien d’invitation",
+    });
+
+    // Back where it started, then let go: the + is whole again.
+    for (let i = 1; i <= 8; i++) {
+      await touch("touchMove", past + ((x0 - past) * i) / 8);
+    }
+    await touch("touchEnd");
+    await expect(list).toHaveAttribute("aria-selected", "true");
+    await expect.poll(icons).toEqual([1, 0]);
+    await expect(round).toHaveAccessibleName("Ajouter un élément");
+  });
+
+  test("the round button copies the invite link when the device cannot share", async ({
+    browser,
+  }) => {
+    const admin = await newUserPage(browser, {
+      storageState: ADMIN_STATE,
+      permissions: ["clipboard-read", "clipboard-write"],
+    });
+    await admin.addInitScript(() => {
+      // @ts-expect-error -- removes the Web Share API from this page.
+      delete Navigator.prototype.share;
+    });
+    await open(admin, "/");
+    await createGroup(admin, "Rond sans partage");
+    await admin.getByRole("tab", { name: "Membres" }).click();
+    await admin
+      .getByRole("button", { name: "Nouveau lien d’invitation" })
+      .click();
+    const link = await admin
+      .getByRole("textbox", { name: "Lien d’invitation" })
+      .inputValue();
+
+    await admin
+      .getByRole("button", { name: "Copier l’adresse d’invitation" })
+      .click();
+    await expect(admin.getByText("Lien copié")).toBeVisible();
+    expect(await admin.evaluate(() => navigator.clipboard.readText())).toBe(
+      link,
+    );
+  });
+
+  test("a guest's round button goes away on the members tab", async ({
+    browser,
+  }) => {
+    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+    await open(admin, "/");
+    await createGroup(admin, "Rond invité");
+    await admin.getByRole("tab", { name: "Membres" }).click();
+    await admin
+      .getByRole("button", { name: "Nouveau lien d’invitation" })
+      .click();
+    const link = await admin
+      .getByRole("textbox", { name: "Lien d’invitation" })
+      .inputValue();
+
+    const guest = await newUserPage(browser);
+    await open(guest, link);
+    await guest.getByLabel("Votre prénom").fill("Gus");
+    await guest.getByRole("button", { name: "Rejoindre en invité" }).click();
+    const add = guest.getByRole("button", { name: "Ajouter un élément" });
+    await expect(add).toBeVisible();
+
+    await guest.getByRole("tab", { name: "Membres" }).click();
+    await expect(
+      guest.getByRole("heading", { name: "2 membres" }),
+    ).toBeVisible();
+    await expect(guest.locator("[data-slot=round-button]")).toBeHidden();
+    await expectNoA11yViolations(guest);
+
+    await guest.getByRole("tab", { name: "Liste" }).click();
+    await expect(add).toBeVisible();
+  });
 });
 
 test("a computer keeps the add forms in the page", async ({ browser }) => {

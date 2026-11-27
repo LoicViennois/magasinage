@@ -11,6 +11,7 @@ import {
   Trash2,
   UserMinus,
 } from "lucide-react";
+import { cn } from "cn";
 import { api } from "#convex/_generated/api";
 import type { Id } from "#convex/_generated/dataModel";
 import type { FunctionReturnType } from "convex/server";
@@ -20,13 +21,14 @@ import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { Skeleton } from "#/components/ui/skeleton";
+import { useIsMobile } from "#/hooks/use-mobile";
 import { locale, m } from "#/i18n";
 import { notifyError, notifySuccess } from "#/lib/notify";
 import { ConfirmButton } from "./confirm-button";
 import { canShare, shareIconStyle } from "./share";
 
-type Group = FunctionReturnType<typeof api.groups.get>;
-type InviteLinks =
+export type Group = FunctionReturnType<typeof api.groups.get>;
+export type InviteLinks =
   FunctionReturnType<typeof api.invitations.listForGroup> | undefined;
 
 /**
@@ -56,9 +58,11 @@ export function MembersPanel({
   const setRole = useMutation(api.groups.setRole);
   const isOwner = group.myRole === "owner";
   const isGuest = me?.kind === "guest";
+  const isPhone = useIsMobile();
 
   return (
-    <div className="flex flex-col gap-8">
+    // On a phone, room at the bottom so the round button hides nothing.
+    <div className={cn("flex flex-col gap-8", isPhone && "pb-20")}>
       <section aria-labelledby="members-heading" className="space-y-3">
         <h3 id="members-heading" className="pl-1 lettering text-2xl">
           {m.groups.membersCount(group.members.length)}
@@ -135,8 +139,34 @@ export function MembersPanel({
   );
 }
 
-const inviteUrl = (token: string) =>
+export const inviteUrl = (token: string) =>
   `${window.location.origin}/invite/${token}`;
+
+/** Copies an invite link, and says so. */
+export async function copyInvite(url: string) {
+  try {
+    await navigator.clipboard.writeText(url);
+    notifySuccess(m.groups.copied);
+  } catch (error) {
+    notifyError(error);
+  }
+}
+
+/** Opens the device's share sheet with an invite link to `group`. */
+export async function shareInvite(group: Group, url: string) {
+  try {
+    await navigator.share({
+      title: group.name,
+      text: m.groups.shareText(group.name),
+      url,
+    });
+  } catch (error) {
+    // Closing the share sheet is not an error.
+    if (!(error instanceof DOMException && error.name === "AbortError")) {
+      notifyError(error);
+    }
+  }
+}
 
 const formatDate = (timestamp: number) =>
   new Date(timestamp).toLocaleDateString(locale, {
@@ -202,30 +232,6 @@ function InviteLinkRow({
   const url = inviteUrl(link.token);
   const inputId = `invite-link-${link._id}`;
 
-  const onCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      notifySuccess(m.groups.copied);
-    } catch (error) {
-      notifyError(error);
-    }
-  };
-
-  const onShare = async () => {
-    try {
-      await navigator.share({
-        title: group.name,
-        text: m.groups.shareText(group.name),
-        url,
-      });
-    } catch (error) {
-      // Closing the share sheet is not an error.
-      if (!(error instanceof DOMException && error.name === "AbortError")) {
-        notifyError(error);
-      }
-    }
-  };
-
   return (
     <li className="space-y-2">
       <Label htmlFor={inputId} className="sr-only">
@@ -241,13 +247,16 @@ function InviteLinkRow({
         <Button
           variant="outline"
           className="flex-1"
-          onClick={() => void onCopy()}
+          onClick={() => void copyInvite(url)}
         >
           <Copy aria-hidden="true" />
           {m.groups.copy}
         </Button>
         {shareable && (
-          <Button className="flex-1" onClick={() => void onShare()}>
+          <Button
+            className="flex-1"
+            onClick={() => void shareInvite(group, url)}
+          >
             <ShareIcon />
             {m.groups.share}
           </Button>
@@ -270,7 +279,7 @@ function InviteLinkRow({
 }
 
 /** The share icon of the device's own share buttons. */
-function ShareIcon() {
+export function ShareIcon() {
   const style = shareIconStyle(navigator.userAgent);
   const Icon = style === "apple" ? Share : Share2;
   return <Icon aria-hidden="true" data-share-icon={style} />;
