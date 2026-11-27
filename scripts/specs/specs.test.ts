@@ -111,6 +111,22 @@ describe("tests", () => {
       ["untagged", [], 0],
     ]);
   });
+
+  test("a test ends at its own call, past regular expressions", () => {
+    const source = [
+      'test("checks a link @INV-007", () => {',
+      "  expect(link).toMatch(/\\/invite\\//);",
+      "  expect(text).toMatch(/[)(]/ );",
+      "  const half = total / 2 / count;",
+      "});",
+      'test("next", () => {});',
+      "",
+    ].join("\n");
+    const [first, second] = parseTests(source, "a.test.ts");
+    expect(first.body).not.toContain("next");
+    expect(first.assertions).toBe(2);
+    expect(second.title).toBe("next");
+  });
 });
 
 describe("protected tests", () => {

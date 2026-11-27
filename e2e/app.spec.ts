@@ -1015,6 +1015,32 @@ test.describe("on a phone", () => {
     expect(lastItem.y + lastItem.height).toBeLessThanOrEqual(button.y);
   });
 
+  test("tapping Ajouter keeps the field focused for the next item", async ({
+    browser,
+  }) => {
+    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+    await open(admin, "/");
+    await createGroup(admin, "Maison");
+    await admin.getByRole("button", { name: "Ajouter un élément" }).click();
+    const sheet = admin.getByRole("dialog", { name: "Ajouter un élément" });
+    const field = sheet.getByLabel("Élément", { exact: true });
+    await expect(field).toBeFocused();
+
+    // Any blur, even a brief one, hides then shows the phone keyboard.
+    await field.evaluate((element) => {
+      element.addEventListener("blur", () => {
+        element.dataset.blurs = String(Number(element.dataset.blurs ?? 0) + 1);
+      });
+    });
+    for (const text of ["Lait", "Œufs"]) {
+      await field.fill(text);
+      await sheet.getByRole("button", { name: "Ajouter", exact: true }).tap();
+      await expect(field).toHaveValue("");
+      await expect(field).toBeFocused();
+    }
+    await expect(field).not.toHaveAttribute("data-blurs");
+  });
+
   test("a swipe moves between the list and the members", async ({
     browser,
   }) => {

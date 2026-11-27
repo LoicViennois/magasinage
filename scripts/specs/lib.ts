@@ -205,12 +205,35 @@ function callEnd(source: string, open: number): number {
       if (i === -1) return source.length;
     } else if (char === "/" && source[i + 1] === "*") {
       i = source.indexOf("*/", i) + 1;
+    } else if (char === "/" && startsRegex(source, i)) {
+      i = skipRegex(source, i);
     } else if (char === "(") {
       depth++;
     } else if (char === ")") {
       depth--;
       if (depth === 0) return i + 1;
     }
+  }
+  return source.length;
+}
+
+/** A `/` starts a regular expression where a value is expected, not a division. */
+function startsRegex(source: string, slash: number): boolean {
+  let i = slash - 1;
+  while (i >= 0 && /\s/.test(source[i])) i--;
+  return i < 0 || /[(,=:[!&|?{};+\-*%<>~^]/.test(source[i]);
+}
+
+/** Skips `/…/`, with its escapes and its `[…]` classes, to the closing `/`. */
+function skipRegex(source: string, start: number): number {
+  let inClass = false;
+  for (let i = start + 1; i < source.length; i++) {
+    const char = source[i];
+    if (char === "\\") i++;
+    else if (char === "\n") return i;
+    else if (char === "[") inClass = true;
+    else if (char === "]") inClass = false;
+    else if (char === "/" && !inClass) return i;
   }
   return source.length;
 }

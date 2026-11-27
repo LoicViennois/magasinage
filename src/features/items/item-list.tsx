@@ -204,6 +204,10 @@ function AddItemForm({
         type="submit"
         size="lg"
         disabled={pending || !text.trim()}
+        // A press would move the focus to the button, and the phone keyboard
+        // would close then open again: the field keeps the focus instead.
+        onPointerDown={(event) => event.preventDefault()}
+        onMouseDown={(event) => event.preventDefault()}
         className="text-sm"
       >
         <Plus aria-hidden="true" />
