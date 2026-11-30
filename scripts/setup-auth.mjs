@@ -115,17 +115,32 @@ for (const name of ["AUTH_RESEND_KEY", "AUTH_RESEND_FROM"]) {
 }
 
 // Preview deployments start empty: mark them as demo deployments and seed
-// two accounts sharing a group (see convex/seed.ts).
+// two accounts sharing a group (see convex/seed.ts). Their password comes from
+// DEMO_PASSWORD in Vercel's Preview environment, so the public repository
+// holds none; without it, the preview builds without demo data.
 if (previewKey) {
-  if (!names.has("SEED_DEMO_DATA")) {
-    await convexEnv(["set", "SEED_DEMO_DATA"], "true");
+  const demoPassword = process.env.DEMO_PASSWORD?.trim();
+  if (!demoPassword) {
+    process.stdout.write(
+      "DEMO_PASSWORD is not set: skipped the demo accounts. Set it in Vercel's Preview environment.\n",
+    );
+  } else {
+    if (
+      !names.has("DEMO_PASSWORD") ||
+      demoPassword !== (await convexEnv(["get", "DEMO_PASSWORD"]))
+    ) {
+      await convexEnv(["set", "DEMO_PASSWORD"], demoPassword);
+    }
+    if (!names.has("SEED_DEMO_DATA")) {
+      await convexEnv(["set", "SEED_DEMO_DATA"], "true");
+    }
+    execFileSync(
+      "pnpm",
+      ["exec", "convex", "run", "seed:preview", ...deploymentArgs],
+      { stdio: "inherit" },
+    );
+    process.stdout.write(
+      "Seeded demo accounts alice@loicviennois.dev and bob@loicviennois.dev (password: DEMO_PASSWORD).\n",
+    );
   }
-  execFileSync(
-    "pnpm",
-    ["exec", "convex", "run", "seed:preview", ...deploymentArgs],
-    { stdio: "inherit" },
-  );
-  process.stdout.write(
-    "Seeded demo accounts alice@loicviennois.dev and bob@loicviennois.dev (password: demo-password).\n",
-  );
 }

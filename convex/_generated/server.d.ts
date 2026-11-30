@@ -34,6 +34,7 @@ type Env = {
   readonly AUTH_RESEND_KEY: string | undefined;
   readonly AUTH_RESEND_URL: string | undefined;
   readonly BETTER_AUTH_SECRET: string | undefined;
+  readonly DEMO_PASSWORD: string | undefined;
   readonly RATE_LIMIT_SCALE: string | undefined;
   readonly SEED_DEMO_DATA: string | undefined;
   readonly SITE_URL: string | undefined;

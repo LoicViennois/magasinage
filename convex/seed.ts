@@ -5,13 +5,14 @@ import { createAuth } from "./betterAuth/auth";
 import { DEMO_USERS } from "./lib/demo";
 
 // Demo data for preview deployments, so every Vercel preview is usable
-// right away. Accounts share a public password: never seed production.
-export const DEMO_PASSWORD = "demo-password";
+// right away. The accounts share the DEMO_PASSWORD environment variable,
+// kept out of the repository: never seed production.
 const DEMO_ITEMS = ["Lait", "Pain", "Café", "Piles AA"];
 
 /**
  * Creates two verified demo accounts sharing a group and a list. Runs only
- * when SEED_DEMO_DATA=true, which auth:setup sets on preview deployments.
+ * when SEED_DEMO_DATA=true and DEMO_PASSWORD is set, which auth:setup does on
+ * preview deployments.
  * Safe to run again: it stops if the demo accounts already exist.
  */
 export const preview = internalAction({
@@ -21,12 +22,16 @@ export const preview = internalAction({
     if (env.SEED_DEMO_DATA !== "true") {
       throw new Error("Refusing to seed: SEED_DEMO_DATA is not 'true'.");
     }
+    const demoPassword = env.DEMO_PASSWORD?.trim();
+    if (!demoPassword) {
+      throw new Error("Refusing to seed: DEMO_PASSWORD is not set.");
+    }
     const authContext = await createAuth(ctx).$context;
     const adapter = authContext.internalAdapter;
     if (await adapter.findUserByEmail(DEMO_USERS[0].email)) {
       return null;
     }
-    const password = await authContext.password.hash(DEMO_PASSWORD);
+    const password = await authContext.password.hash(demoPassword);
     for (const demo of DEMO_USERS) {
       // Goes through Better Auth, so the users trigger and allowlist apply.
       const user = await adapter.createUser({ ...demo, emailVerified: true });

@@ -29,7 +29,7 @@ What the app must do is written in [specs/](specs/README.md). Each pull request 
 
 Email works in the e2e tests as in production, but nothing leaves the machine: `scripts/fake-resend.mjs` stands in for the Resend API on port 3221, and `scripts/e2e-email.mjs` points the local backend at it (`AUTH_RESEND_URL`). Tests read the emails with `linkFromEmail` from `e2e/helpers.ts`. No Resend key or GitHub secret is needed.
 
-- Demo data: `pnpm exec convex env set SEED_DEMO_DATA true`, then `pnpm exec convex run seed:preview`.
+- Demo data: `pnpm exec convex env set SEED_DEMO_DATA true` and `pnpm exec convex env set DEMO_PASSWORD <password>`, then `pnpm exec convex run seed:preview`.
 - Reset: `pnpm db:clear` empties every table of a dev or local deployment, after confirmation.
 
 ## Deploy
@@ -38,7 +38,7 @@ Email works in the e2e tests as in production, but nothing leaves the machine: `
 
 The button sets up Vercel with the Convex integration. Each build deploys Convex, then configures `BETTER_AUTH_SECRET` and `SITE_URL`. Set `APP_URL` in Vercel when using a custom domain.
 
-Preview deployments are seeded with two accounts sharing a group: `alice@loicviennois.dev` (admin) and `bob@loicviennois.dev` (user), password `demo-password`.
+Preview deployments are seeded with two accounts sharing a group: `alice@loicviennois.dev` (admin) and `bob@loicviennois.dev` (user). Their password is the `DEMO_PASSWORD` environment variable, set in Vercel for the Preview environment only and never committed. Without it, previews build without demo accounts.
 
 The Convex free plan caps how many deployments exist at once, previews included. The `Convex previews` workflow deletes a branch's preview when its pull request closes, and every night deletes the previews of branches with no open pull request (run it by hand with "dry run" to see what it would delete). It needs a Convex team access token (Team Settings, Access Tokens) in the `CONVEX_MANAGEMENT_TOKEN` repository secret, and the `CONVEX_PROJECT` repository variable set to `<team-slug>/<project-slug>` as in the dashboard's URL. Without the secret, the workflow skips.
 
