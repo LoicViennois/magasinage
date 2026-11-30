@@ -19,7 +19,7 @@ concurrency:
 jobs:
   guard:
     name: Traceability and protected tests
-    runs-on: ubuntu-latest
+    runs-on: namespace-profile-linux-2cpu
     outputs:
       bugfix: ${{ steps.guard.outputs.bugfix }}
     env:
@@ -54,7 +54,7 @@ jobs:
     name: Bug fix tests fail on main
     needs: guard
     if: ${{ !cancelled() && needs.guard.outputs.bugfix != '' && needs.guard.outputs.bugfix != '[]' }}
-    runs-on: ubuntu-latest
+    runs-on: namespace-profile-linux-4cpu
     timeout-minutes: 20
     env:
       BASE: ${{ github.event.pull_request.base.sha }}

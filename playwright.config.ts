@@ -1,9 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const port = 3100;
+const port = Number(process.env.E2E_PORT ?? 3100);
 // A production build, for what only exists there (the service worker).
-const productionPort = 3101;
-const fakeResendPort = 3221;
+const productionPort = Number(process.env.E2E_PROD_PORT ?? 3101);
+const fakeResendPort = Number(process.env.FAKE_RESEND_PORT ?? 3221);
+const externalServers = !!process.env.E2E_EXTERNAL_SERVERS;
+const blobOutputFile = process.env.PLAYWRIGHT_BLOB_OUTPUT_FILE;
 
 const localConvex = {
   siteUrl: "http://127.0.0.1:3211",
@@ -25,11 +27,9 @@ const ci = !!process.env.CI;
 export default defineConfig({
   testDir: "./e2e",
   // Each test signs up its own users (unique emails, its own client IP), so
-  // tests can be spread one by one, across CI shards (see app.yml) as well.
+  // tests can run in parallel locally. In CI, running 1 worker against the
+  // single local Convex backend avoids Better Auth / shared-session timeouts.
   fullyParallel: true,
-  // On a CI runner, the backend, the dev server and the production server
-  // already share the CPUs: a second browser slows them down enough to make
-  // tests time out. CI gains its speed from shards on separate runners.
   workers: ci ? 1 : undefined,
   // Tests follow several people through a whole journey, emails included:
   // the default 30 s per test is too short on slow CI runners.
@@ -38,14 +38,11 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: fullReport
     ? [["list"], ["html", { open: "always" }]]
-    : ci
-      ? [
-          ["github"],
-          ["json", { outputFile: "reports/playwright.json" }],
-          // Merged across shards into reports/playwright.json (see app.yml).
-          ["blob"],
-        ]
-      : "list",
+    : blobOutputFile
+      ? [[ci ? "github" : "list"], ["blob", { outputFile: blobOutputFile }]]
+      : ci
+        ? [["github"], ["json", { outputFile: "reports/playwright.json" }]]
+        : "list",
   use: {
     baseURL: `http://localhost:${port}`,
     trace: fullReport ? "on" : "retain-on-failure",
@@ -71,40 +68,43 @@ export default defineConfig({
   ],
   // Two processes, so Playwright can stop both: `convex dev --start` would
   // leave Vite running in its own process group and hang the teardown.
-  webServer: [
-    {
-      // Receives the emails the app sends (password resets, verification).
-      command: "node scripts/fake-resend.mjs",
-      url: `http://127.0.0.1:${fakeResendPort}/health`,
-      reuseExistingServer: !process.env.CI,
-      env: { FAKE_RESEND_PORT: String(fakeResendPort) },
-    },
-    {
-      command: "node scripts/e2e-convex.mjs",
-      // Better Auth's health route answers once the functions are deployed.
-      url: `${localConvex.siteUrl}/api/auth/ok`,
-      reuseExistingServer: !process.env.CI,
-      timeout: 180_000,
-      env: localConvex.env,
-    },
-    {
-      // Waits for the backend, since Playwright may start both at once.
-      command: `node scripts/wait-for.mjs ${localConvex.siteUrl}/api/auth/ok && pnpm run auth:setup && node scripts/e2e-email.mjs && pnpm exec vite dev --port ${port} --strictPort`,
-      url: `http://localhost:${port}/login`,
-      reuseExistingServer: !process.env.CI,
-      timeout: 120_000,
-      env: {
-        ...localConvex.env,
-        APP_URL: `http://localhost:${port}`,
-        FAKE_RESEND_PORT: String(fakeResendPort),
-      },
-    },
-    {
-      command: `pnpm run build && node scripts/wait-for.mjs ${localConvex.siteUrl}/api/auth/ok && node .output/server/index.mjs`,
-      url: `http://localhost:${productionPort}/login`,
-      reuseExistingServer: !process.env.CI,
-      timeout: 180_000,
-      env: { ...localConvex.env, PORT: String(productionPort) },
-    },
-  ],
+  // Skipped when scripts/e2e-parallel.mjs manages isolated stacks externally.
+  webServer: externalServers
+    ? []
+    : [
+        {
+          // Receives the emails the app sends (password resets, verification).
+          command: "node scripts/fake-resend.mjs",
+          url: `http://127.0.0.1:${fakeResendPort}/health`,
+          reuseExistingServer: !process.env.CI,
+          env: { FAKE_RESEND_PORT: String(fakeResendPort) },
+        },
+        {
+          command: "node scripts/e2e-convex.mjs",
+          // Better Auth's health route answers once the functions are deployed.
+          url: `${localConvex.siteUrl}/api/auth/ok`,
+          reuseExistingServer: !process.env.CI,
+          timeout: 180_000,
+          env: localConvex.env,
+        },
+        {
+          // Waits for the backend, since Playwright may start both at once.
+          command: `node scripts/wait-for.mjs ${localConvex.siteUrl}/api/auth/ok && pnpm run auth:setup && node scripts/e2e-email.mjs && pnpm exec vite dev --port ${port} --strictPort`,
+          url: `http://localhost:${port}/login`,
+          reuseExistingServer: !process.env.CI,
+          timeout: 120_000,
+          env: {
+            ...localConvex.env,
+            APP_URL: `http://localhost:${port}`,
+            FAKE_RESEND_PORT: String(fakeResendPort),
+          },
+        },
+        {
+          command: `pnpm run build && node scripts/wait-for.mjs ${localConvex.siteUrl}/api/auth/ok && node .output/server/index.mjs`,
+          url: `http://localhost:${productionPort}/login`,
+          reuseExistingServer: !process.env.CI,
+          timeout: 180_000,
+          env: { ...localConvex.env, PORT: String(productionPort) },
+        },
+      ],
 });

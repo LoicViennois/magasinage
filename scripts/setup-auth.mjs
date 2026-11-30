@@ -6,7 +6,12 @@ const previewName = process.env.VERCEL_GIT_COMMIT_REF;
 if (previewKey && !previewName) {
   throw new Error("A Convex preview key requires VERCEL_GIT_COMMIT_REF.");
 }
-const deploymentArgs = previewKey ? ["--preview-name", previewName] : [];
+const deploymentArgs = [
+  ...(process.env.CONVEX_ENV_FILE
+    ? ["--env-file", process.env.CONVEX_ENV_FILE]
+    : []),
+  ...(previewKey ? ["--preview-name", previewName] : []),
+];
 
 async function convexEnv(
   args,

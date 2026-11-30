@@ -55,7 +55,8 @@ export const ADMIN = {
   email: "admin-e2e@example.com",
   password: "password1234",
 };
-export const ADMIN_STATE = "e2e/.auth/admin.json";
+export const ADMIN_STATE =
+  process.env.E2E_ADMIN_STATE ?? "e2e/.auth/admin.json";
 
 /**
  * Fails the test on any WCAG 2.x A/AA violation reported by axe.
@@ -123,7 +124,7 @@ export async function fillSignUp(
   await page.getByRole("button", { name: submit }).click();
 }
 
-const FAKE_RESEND_URL = "http://127.0.0.1:3221";
+const FAKE_RESEND_URL = `http://127.0.0.1:${process.env.FAKE_RESEND_PORT ?? "3221"}`;
 
 /**
  * Waits for the latest email to `to` whose subject matches, as received by

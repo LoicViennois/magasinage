@@ -80,6 +80,9 @@ function pwa(): Array<Plugin> {
 }
 
 const config = defineConfig({
+  ...(process.env.VITE_CACHE_DIR
+    ? { cacheDir: process.env.VITE_CACHE_DIR }
+    : {}),
   // Shown in the account menu (src/lib/build-info.ts).
   define: { __COMMIT_SHA__: JSON.stringify(commitSha()) },
   resolve: { tsconfigPaths: true },

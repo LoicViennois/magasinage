@@ -5,14 +5,24 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-const deployment = /^CONVEX_DEPLOYMENT=(.*)$/m
-  .exec(readFileSync(".env.local", "utf8"))?.[1]
+const envFile = process.env.CONVEX_ENV_FILE ?? ".env.local";
+const envContent = readFileSync(envFile, "utf8");
+const deployment = /^CONVEX_DEPLOYMENT=(.*)$/m.exec(envContent)?.[1]?.trim();
+const selfHosted = /^CONVEX_SELF_HOSTED_URL=(.*)$/m
+  .exec(envContent)?.[1]
   ?.trim();
-if (!deployment?.startsWith("anonymous:")) {
+const isLocalE2e =
+  deployment?.startsWith("anonymous:") ||
+  selfHosted?.startsWith("http://127.0.0.1:");
+if (!isLocalE2e) {
   throw new Error(
-    "e2e-email only configures the anonymous local backend of the e2e tests.",
+    "e2e-email only configures a local backend of the e2e tests.",
   );
 }
+
+const envArgs = process.env.CONVEX_ENV_FILE
+  ? ["--env-file", process.env.CONVEX_ENV_FILE]
+  : [];
 
 const port = process.env.FAKE_RESEND_PORT ?? "3221";
 const values = {
@@ -23,8 +33,12 @@ const values = {
   RATE_LIMIT_SCALE: "100",
 };
 for (const [name, value] of Object.entries(values)) {
-  execFileSync("pnpm", ["exec", "convex", "env", "set", name, value], {
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  execFileSync(
+    "pnpm",
+    ["exec", "convex", "env", ...envArgs, "set", name, value],
+    {
+      stdio: ["ignore", "ignore", "inherit"],
+    },
+  );
 }
 process.stdout.write("Email is on, sent to the fake Resend server.\n");
