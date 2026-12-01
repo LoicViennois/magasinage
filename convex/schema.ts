@@ -79,4 +79,14 @@ export default defineSchema({
     "completed",
     "order",
   ]),
+
+  // Remembered buying order per group, updated when members manually move
+  // items so re-added items return to their store order.
+  itemOrders: defineTable({
+    groupId: v.id("groups"),
+    normalizedText: v.string(),
+    rank: v.number(),
+  })
+    .index("by_groupId_and_normalizedText", ["groupId", "normalizedText"])
+    .index("by_groupId_and_rank", ["groupId", "rank"]),
 });

@@ -5,11 +5,13 @@ import { requireMember } from "./lib/access";
 import { appError } from "./lib/errors";
 import { authedMutation, authedQuery } from "./lib/functions";
 import { enforceRateLimit } from "./lib/rateLimit";
+import { normalizeItemName } from "./lib/itemText";
 import { cleanText } from "./lib/validation";
 
 // Bounds per group, so every read stays small.
 const MAX_ACTIVE_ITEMS = 500;
 const MAX_COMPLETED_SHOWN = 100;
+const MAX_REMEMBERED_ORDERS = 1000;
 
 const itemValidator = v.object({
   _id: v.id("items"),
@@ -47,6 +49,246 @@ async function nextOrder(ctx: QueryCtx, groupId: Id<"groups">) {
     }
   }
   return Math.floor(max) + 1;
+}
+
+/**
+ * Computes the list `order` for inserting a new item at `insertIndex` among
+ * `active`, renumbering `active` if there is no floating-point room left.
+ */
+async function orderAtIndex(
+  ctx: MutationCtx,
+  groupId: Id<"groups">,
+  active: Array<Doc<"items">>,
+  insertIndex: number,
+) {
+  if (insertIndex >= active.length) {
+    return await nextOrder(ctx, groupId);
+  }
+  const previous = active[insertIndex - 1] as Doc<"items"> | undefined;
+  const next = active[insertIndex] as Doc<"items"> | undefined;
+  const low = previous ? previous.order : -1;
+  const high = next ? next.order : (low ?? 0) + 2;
+  if (low !== undefined && high !== undefined) {
+    const mid = (low + high) / 2;
+    if (mid > low && mid < high) {
+      return mid;
+    }
+  }
+  // Renumber active items leaving a slot at `insertIndex`.
+  for (const [i, item] of active.entries()) {
+    const order = i < insertIndex ? i : i + 1;
+    if (item.order !== order) {
+      await ctx.db.patch("items", item._id, { order });
+    }
+  }
+  return insertIndex;
+}
+
+/**
+ * Finds where a newly added item should be placed among `active` according to
+ * the group's remembered manual order, or `active.length` when no remembered
+ * order applies.
+ */
+async function rememberedInsertIndex(
+  ctx: QueryCtx,
+  groupId: Id<"groups">,
+  normalizedText: string,
+  active: Array<Doc<"items">>,
+) {
+  if (active.length === 0) {
+    return 0;
+  }
+  const own = await ctx.db
+    .query("itemOrders")
+    .withIndex("by_groupId_and_normalizedText", (q) =>
+      q.eq("groupId", groupId).eq("normalizedText", normalizedText),
+    )
+    .unique();
+  if (!own) {
+    return active.length;
+  }
+
+  const saved = await ctx.db
+    .query("itemOrders")
+    .withIndex("by_groupId_and_rank", (q) => q.eq("groupId", groupId))
+    .take(MAX_REMEMBERED_ORDERS);
+  const rankByName = new Map(
+    saved.map((row) => [row.normalizedText, row.rank]),
+  );
+
+  let lastBefore = -1;
+  for (const [i, item] of active.entries()) {
+    const rank = rankByName.get(normalizeItemName(item.text));
+    if (rank === undefined) {
+      continue;
+    }
+    if (rank > own.rank) {
+      return i;
+    }
+    lastBefore = i;
+  }
+  return lastBefore >= 0 ? lastBefore + 1 : active.length;
+}
+
+type OrderEntry = {
+  _id?: Id<"itemOrders">;
+  normalizedText: string;
+  rank: number;
+};
+
+/**
+ * Updates the group's remembered item buying order after a manual move.
+ * Places `moved` between its new immediate neighbors in `ordered` so future
+ * additions restore this relative order until moved differently.
+ */
+async function recordManualOrder(
+  ctx: MutationCtx,
+  groupId: Id<"groups">,
+  ordered: Array<Doc<"items">>,
+  movedIndex: number,
+) {
+  const movedKey = normalizeItemName(ordered[movedIndex].text);
+  let prevKey: string | undefined;
+  for (let i = movedIndex - 1; i >= 0; i--) {
+    const key = normalizeItemName(ordered[i].text);
+    if (key !== movedKey) {
+      prevKey = key;
+      break;
+    }
+  }
+  let nextKey: string | undefined;
+  for (let i = movedIndex + 1; i < ordered.length; i++) {
+    const key = normalizeItemName(ordered[i].text);
+    if (key !== movedKey) {
+      nextKey = key;
+      break;
+    }
+  }
+  if (!prevKey && !nextKey) {
+    return;
+  }
+
+  const saved = await ctx.db
+    .query("itemOrders")
+    .withIndex("by_groupId_and_rank", (q) => q.eq("groupId", groupId))
+    .take(MAX_REMEMBERED_ORDERS);
+
+  const entries: Array<OrderEntry> = saved.map((row) => ({
+    _id: row._id,
+    normalizedText: row.normalizedText,
+    rank: row.rank,
+  }));
+  const findIdx = (key: string) =>
+    entries.findIndex((e) => e.normalizedText === key);
+
+  // Remove the moved entry first so neighbor placement is unaffected by its old spot.
+  const existingMovedIdx = findIdx(movedKey);
+  const existingMoved =
+    existingMovedIdx >= 0 ? entries.splice(existingMovedIdx, 1)[0] : undefined;
+
+  const insertAt = (idx: number, entry: OrderEntry) => {
+    entries.splice(idx, 0, entry);
+  };
+
+  // Ensure the immediate neighbors are present in the remembered sequence.
+  if (prevKey && findIdx(prevKey) === -1) {
+    const nextIdx = nextKey ? findIdx(nextKey) : -1;
+    insertAt(nextIdx >= 0 ? nextIdx : entries.length, {
+      normalizedText: prevKey,
+      rank: 0,
+    });
+  }
+  if (nextKey && findIdx(nextKey) === -1) {
+    const prevIdx = prevKey ? findIdx(prevKey) : -1;
+    insertAt(prevIdx >= 0 ? prevIdx + 1 : entries.length, {
+      normalizedText: nextKey,
+      rank: 0,
+    });
+  }
+
+  // If both neighbors exist but are inverted relative to the new list order,
+  // place nextKey right after prevKey so prevKey < movedKey < nextKey holds.
+  if (prevKey && nextKey) {
+    const prevIdx = findIdx(prevKey);
+    const nextIdx = findIdx(nextKey);
+    if (prevIdx >= 0 && nextIdx >= 0 && prevIdx > nextIdx) {
+      const [nextEntry] = entries.splice(nextIdx, 1);
+      insertAt(findIdx(prevKey) + 1, nextEntry);
+    }
+  }
+
+  // Place movedKey directly after prevKey, or directly before nextKey.
+  const movedEntry: OrderEntry = existingMoved ?? {
+    normalizedText: movedKey,
+    rank: 0,
+  };
+  if (prevKey) {
+    insertAt(findIdx(prevKey) + 1, movedEntry);
+  } else if (nextKey) {
+    insertAt(findIdx(nextKey), movedEntry);
+  }
+
+  // Enforce the per-group cap on new entries.
+  const existingCount = saved.length;
+  const newEntriesCount = entries.filter((e) => !e._id).length;
+  if (existingCount + newEntriesCount > MAX_REMEMBERED_ORDERS) {
+    return;
+  }
+
+  // Assign ranks cleanly: renumber if any entry is newly inserted or out of order,
+  // otherwise patch only the moved entry with the midpoint between its neighbors.
+  const isStrictlyIncreasing = entries.every(
+    (entry, idx) =>
+      entry._id !== undefined &&
+      (idx === 0 || entries[idx - 1].rank < entry.rank),
+  );
+  if (!isStrictlyIncreasing) {
+    const movedPos = findIdx(movedKey);
+    const allExistingExceptMoved = entries.every(
+      (e, idx) => idx === movedPos || e._id !== undefined,
+    );
+    const othersIncreasing = entries
+      .filter((_, idx) => idx !== movedPos)
+      .every((e, idx, arr) => idx === 0 || arr[idx - 1].rank < e.rank);
+
+    if (allExistingExceptMoved && othersIncreasing) {
+      const low =
+        movedPos > 0
+          ? entries[movedPos - 1].rank
+          : entries[movedPos + 1].rank - 2;
+      const high =
+        movedPos < entries.length - 1
+          ? entries[movedPos + 1].rank
+          : entries[movedPos - 1].rank + 2;
+      const mid = (low + high) / 2;
+      if (mid > low && mid < high) {
+        if (movedEntry._id) {
+          await ctx.db.patch("itemOrders", movedEntry._id, { rank: mid });
+        } else {
+          await ctx.db.insert("itemOrders", {
+            groupId,
+            normalizedText: movedEntry.normalizedText,
+            rank: mid,
+          });
+        }
+        return;
+      }
+    }
+
+    for (const [rank, entry] of entries.entries()) {
+      if (entry._id) {
+        if (entry.rank !== rank) {
+          await ctx.db.patch("itemOrders", entry._id, { rank });
+        }
+      } else {
+        await ctx.db.insert("itemOrders", {
+          groupId,
+          normalizedText: entry.normalizedText,
+          rank,
+        });
+      }
+    }
+  }
 }
 
 /**
@@ -97,12 +339,19 @@ export const add = authedMutation({
     if (active.length >= MAX_ACTIVE_ITEMS) {
       throw appError("CONFLICT", "This list is full.");
     }
+    const insertIndex = await rememberedInsertIndex(
+      ctx,
+      args.groupId,
+      normalizeItemName(text),
+      active,
+    );
+    const order = await orderAtIndex(ctx, args.groupId, active, insertIndex);
     return await ctx.db.insert("items", {
       groupId: args.groupId,
       text,
       completed: false,
       createdBy: ctx.user._id,
-      order: await nextOrder(ctx, args.groupId),
+      order,
     });
   },
 });
@@ -156,25 +405,30 @@ export const move = authedMutation({
         : others.findIndex((i) => i._id === args.beforeItemId);
     const previous = others[index - 1] as Doc<"items"> | undefined;
     const next = others[index] as Doc<"items"> | undefined;
+    const ordered = [...others.slice(0, index), item, ...others.slice(index)];
 
     // Usually one write: the item takes a place between its new neighbors.
     const low = previous ? previous.order : -1;
     const high = next ? next.order : (low ?? 0) + 2;
+    let moved = false;
     if (low !== undefined && high !== undefined) {
       const order = (low + high) / 2;
       if (order > low && order < high) {
         await ctx.db.patch("items", item._id, { order });
-        return null;
+        moved = true;
       }
     }
 
     // No room left between them, or items without a place: number them all.
-    const ordered = [...others.slice(0, index), item, ...others.slice(index)];
-    for (const [order, i] of ordered.entries()) {
-      if (i.order !== order) {
-        await ctx.db.patch("items", i._id, { order });
+    if (!moved) {
+      for (const [order, i] of ordered.entries()) {
+        if (i.order !== order) {
+          await ctx.db.patch("items", i._id, { order });
+        }
       }
     }
+
+    await recordManualOrder(ctx, item.groupId, ordered, index);
     return null;
   },
 });

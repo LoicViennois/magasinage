@@ -315,10 +315,20 @@ export const deleteGroupData = internalMutation({
     for (const doc of items) {
       await ctx.db.delete("items", doc._id);
     }
+    const itemOrders = await ctx.db
+      .query("itemOrders")
+      .withIndex("by_groupId_and_normalizedText", (q) =>
+        q.eq("groupId", args.groupId),
+      )
+      .take(CLEANUP_BATCH_SIZE);
+    for (const doc of itemOrders) {
+      await ctx.db.delete("itemOrders", doc._id);
+    }
     if (
       memberships.length === CLEANUP_BATCH_SIZE ||
       invitations.length === CLEANUP_BATCH_SIZE ||
-      items.length === CLEANUP_BATCH_SIZE
+      items.length === CLEANUP_BATCH_SIZE ||
+      itemOrders.length === CLEANUP_BATCH_SIZE
     ) {
       await ctx.scheduler.runAfter(0, internal.groups.deleteGroupData, args);
     }

@@ -42,3 +42,26 @@ Scénario: Gus remonte le pain, l'👑 admin le voit
   Quand Gus déplace "Pain" avant "Lait"
   Alors l'👑 admin voit "Pain" puis "Lait" sans recharger la page
 ```
+
+## ORD-001 — Retenir l'ordre des 🛒 _éléments_
+
+Quand un 🧑‍🤝‍🧑 _membre_ déplace manuellement un 🛒 _élément_ par rapport aux
+autres, le 👥 _groupe_ retient cet ordre relatif. La prochaine fois que ces
+🛒 _éléments_ sont ajoutés à la 📝 _liste_, quel que soit l'ordre d'ajout (et
+sans tenir compte des majuscules ni des accents), ils se placent automatiquement
+dans l'ordre retenu, jusqu'à ce qu'un 🧑‍🤝‍🧑 _membre_ les réordonne autrement.
+
+- Un 🛒 _élément_ qui n'a jamais été réordonné se place à la fin de la
+  📝 _liste_.
+- Un nouveau déplacement manuel met à jour l'ordre retenu pour tout le
+  👥 _groupe_.
+
+```gherkin
+Scénario: Les œufs se placent après le yaourt soja au prochain ajout
+  Étant donné que l'👑 admin est dans le 👥 groupe "Famille"
+  Et que la 📝 liste contient "Œufs" puis "Yaourt soja"
+  Quand l'👑 admin déplace "Œufs" après "Yaourt soja"
+  Et retire les deux 🛒 éléments
+  Et ajoute "Œufs" puis "Yaourt soja"
+  Alors la 📝 liste affiche "Yaourt soja" puis "Œufs"
+```

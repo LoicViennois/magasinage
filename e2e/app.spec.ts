@@ -1723,3 +1723,34 @@ test("reordering by touch keeps the list tab open even with horizontal drift @IT
   await expect(listTab).toHaveAttribute("aria-selected", "true");
   await expect(itemsToDo(admin)).toHaveText(["Müesli", "Bananes"]);
 });
+
+test("re-added items return to their manually sorted order @ORD-001", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Rayon");
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Rayon" }),
+  ).toBeVisible();
+
+  await addItems(admin, "Œufs", "Yaourt soja");
+  await expect(itemsToDo(admin)).toHaveText(["Œufs", "Yaourt soja"]);
+
+  // Move "Œufs" after "Yaourt soja".
+  await touchDrag(
+    admin,
+    admin.getByRole("button", { name: "Déplacer « Œufs »" }),
+    admin.getByRole("button", { name: "Déplacer « Yaourt soja »" }),
+  );
+  await expect(itemsToDo(admin)).toHaveText(["Yaourt soja", "Œufs"]);
+
+  // Remove both items, then add them back in the opposite order.
+  await admin.getByRole("button", { name: "Retirer « Œufs »" }).click();
+  await expect(itemsToDo(admin)).toHaveText(["Yaourt soja"]);
+  await admin.getByRole("button", { name: "Retirer « Yaourt soja »" }).click();
+  await expect(admin.getByText("La liste est vide.")).toBeVisible();
+
+  await addItems(admin, "Œufs", "Yaourt soja");
+  await expect(itemsToDo(admin)).toHaveText(["Yaourt soja", "Œufs"]);
+});
