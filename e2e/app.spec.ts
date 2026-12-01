@@ -1737,6 +1737,12 @@ test("re-added items return to their manually sorted order @ORD-001", async ({
   await addItems(admin, "Œufs", "Yaourt soja");
   await expect(itemsToDo(admin)).toHaveText(["Œufs", "Yaourt soja"]);
 
+  // Open a second tab on the same group so we wait for the server-committed
+  // reorder (not just the local optimistic update) before removing the items.
+  const viewer = await admin.context().newPage();
+  await open(viewer, admin.url());
+  await expect(itemsToDo(viewer)).toHaveText(["Œufs", "Yaourt soja"]);
+
   // Move "Œufs" after "Yaourt soja".
   await touchDrag(
     admin,
@@ -1744,15 +1750,18 @@ test("re-added items return to their manually sorted order @ORD-001", async ({
     admin.getByRole("button", { name: "Déplacer « Yaourt soja »" }),
   );
   await expect(itemsToDo(admin)).toHaveText(["Yaourt soja", "Œufs"]);
+  await expect(itemsToDo(viewer)).toHaveText(["Yaourt soja", "Œufs"]);
 
-  // Remove both items, then add them back in the opposite order.
-  await admin.getByRole("button", { name: "Retirer « Œufs »" }).click();
+  // Remove both items from the idle tab (avoiding post-touchDrag pointer
+  // teardown races) and wait for the deletions to sync back before re-adding.
+  await viewer.getByRole("button", { name: "Retirer « Œufs »" }).click();
   await expect(itemsToDo(admin)).toHaveText(["Yaourt soja"]);
-  await admin.getByRole("button", { name: "Retirer « Yaourt soja »" }).click();
+  await viewer.getByRole("button", { name: "Retirer « Yaourt soja »" }).click();
   await expect(admin.getByText("La liste est vide.")).toBeVisible();
 
   await addItems(admin, "Œufs", "Yaourt soja");
   await expect(itemsToDo(admin)).toHaveText(["Yaourt soja", "Œufs"]);
+  await expect(itemsToDo(viewer)).toHaveText(["Yaourt soja", "Œufs"]);
 });
 
 test("items get automatic emojis and only the admin manages the emoji catalog @EMJ-001 @EMJ-002 @UI-002", async ({
