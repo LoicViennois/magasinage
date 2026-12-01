@@ -324,11 +324,31 @@ export const deleteGroupData = internalMutation({
     for (const doc of itemOrders) {
       await ctx.db.delete("itemOrders", doc._id);
     }
+    const itemStats = await ctx.db
+      .query("itemStats")
+      .withIndex("by_groupId_and_normalizedText", (q) =>
+        q.eq("groupId", args.groupId),
+      )
+      .take(CLEANUP_BATCH_SIZE);
+    for (const doc of itemStats) {
+      await ctx.db.delete("itemStats", doc._id);
+    }
+    const itemCooccurrences = await ctx.db
+      .query("itemCooccurrences")
+      .withIndex("by_groupId_and_itemA_and_itemB", (q) =>
+        q.eq("groupId", args.groupId),
+      )
+      .take(CLEANUP_BATCH_SIZE);
+    for (const doc of itemCooccurrences) {
+      await ctx.db.delete("itemCooccurrences", doc._id);
+    }
     if (
       memberships.length === CLEANUP_BATCH_SIZE ||
       invitations.length === CLEANUP_BATCH_SIZE ||
       items.length === CLEANUP_BATCH_SIZE ||
-      itemOrders.length === CLEANUP_BATCH_SIZE
+      itemOrders.length === CLEANUP_BATCH_SIZE ||
+      itemStats.length === CLEANUP_BATCH_SIZE ||
+      itemCooccurrences.length === CLEANUP_BATCH_SIZE
     ) {
       await ctx.scheduler.runAfter(0, internal.groups.deleteGroupData, args);
     }

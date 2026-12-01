@@ -111,4 +111,26 @@ export default defineSchema({
   })
     .index("by_normalizedText", ["normalizedText"])
     .index("by_lastSeenAt", ["lastSeenAt"]),
+
+  // Per-group frequency of added items, powering common-item suggestions.
+  itemStats: defineTable({
+    groupId: v.id("groups"),
+    normalizedText: v.string(),
+    text: v.string(),
+    count: v.number(),
+    lastAddedAt: v.number(),
+  })
+    .index("by_groupId_and_normalizedText", ["groupId", "normalizedText"])
+    .index("by_groupId_and_count", ["groupId", "count"]),
+
+  // Symmetric co-occurrence counts (itemA < itemB) for items added on the
+  // same list, so items often bought together are suggested first.
+  itemCooccurrences: defineTable({
+    groupId: v.id("groups"),
+    itemA: v.string(),
+    itemB: v.string(),
+    count: v.number(),
+  })
+    .index("by_groupId_and_itemA_and_itemB", ["groupId", "itemA", "itemB"])
+    .index("by_groupId_and_itemB", ["groupId", "itemB"]),
 });

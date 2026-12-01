@@ -112,6 +112,8 @@ function RootComponent() {
         config={{
           // Clear of the round add button, bottom right on phones.
           position: "bottom-left",
+          // Keep the dev-only overlay from obscuring bottom-sheet buttons in Playwright.
+          hideInAutomation: true,
         }}
         plugins={[
           {

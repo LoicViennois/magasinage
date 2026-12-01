@@ -67,11 +67,15 @@ export async function expectNoA11yViolations(page: Page) {
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
+  const violations = results.violations.map((v) => ({
+    id: v.id,
+    nodes: v.nodes.map((n) => `${n.target.join(" ")}: ${n.failureSummary}`),
+  }));
   expect(
-    results.violations.map((v) => ({
-      id: v.id,
-      nodes: v.nodes.map((n) => `${n.target.join(" ")}: ${n.failureSummary}`),
-    })),
+    violations,
+    violations
+      .map((v) => `${v.id}: ${v.nodes.join("; ").replace(/\s+/g, " ")}`)
+      .join("\n"),
   ).toEqual([]);
 }
 

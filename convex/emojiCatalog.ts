@@ -34,15 +34,19 @@ const pendingValidator = v.object({
   lastSeenAt: v.number(),
 });
 
+/** Loads all global custom emoji override rows (bounded). */
+export async function loadOverrides(ctx: QueryCtx) {
+  return await ctx.db
+    .query("emojiOverrides")
+    .withIndex("by_normalizedText")
+    .take(MAX_EMOJI_OVERRIDES);
+}
+
 /** Loads all global custom emoji overrides into a fast lookup map. */
 export async function loadOverridesMap(
   ctx: QueryCtx,
 ): Promise<Map<string, string>> {
-  const overrides = await ctx.db
-    .query("emojiOverrides")
-    .withIndex("by_normalizedText")
-    .take(MAX_EMOJI_OVERRIDES);
-  return buildOverrideMap(overrides);
+  return buildOverrideMap(await loadOverrides(ctx));
 }
 
 /** Resolves the live display emoji for an item label given the override map. */

@@ -24,10 +24,12 @@ import {
   GripVertical,
   Plus,
   ShoppingBasket,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import type { Doc, Id } from "#convex/_generated/dataModel";
+import { normalizeItemName } from "#convex/lib/itemText";
 import { RoutePending } from "#/components/app/route-status";
 import { Button } from "#/components/ui/button";
 import { Checkbox } from "#/components/ui/checkbox";
@@ -159,7 +161,9 @@ function useShowCompleted() {
 
 /**
  * Adds items one after the other: after each one the field empties and
- * keeps the focus (and the phone keyboard) for the next.
+ * keeps the focus (and the phone keyboard) for the next. Below the field,
+ * suggests common items and items often bought together with those already
+ * on the list.
  */
 export function AddItemForm({
   groupId,
@@ -173,15 +177,28 @@ export function AddItemForm({
   const [text, setText] = useState("");
   const [pending, setPending] = useState(false);
 
-  const onSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!text.trim()) {
+  const trimmedQuery = text.trim();
+  const query = normalizeItemName(text);
+  const suggestions = useQuery(api.items.suggestions, {
+    groupId,
+    limit: 10,
+    query: trimmedQuery || undefined,
+  });
+  const lastSuggestions = useRef<NonNullable<typeof suggestions>>([]);
+  if (suggestions !== undefined) {
+    lastSuggestions.current = suggestions;
+  }
+
+  const submitValue = async (value: string, clearInput: boolean) => {
+    if (!value.trim()) {
       return;
     }
     setPending(true);
     try {
-      await addItem({ groupId, text });
-      setText("");
+      await addItem({ groupId, text: value });
+      if (clearInput) {
+        setText("");
+      }
       input.current?.focus();
     } catch (error) {
       notifyError(error);
@@ -190,35 +207,107 @@ export function AddItemForm({
     }
   };
 
+  const onSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    await submitValue(text, true);
+  };
+
+  const visibleSuggestions =
+    suggestions ??
+    lastSuggestions.current
+      .filter((s) => !query || normalizeItemName(s.text).includes(query))
+      .slice(0, 10);
+  const hasPaired = visibleSuggestions.some((s) => s.reason === "paired");
+
   return (
-    <form onSubmit={(event) => void onSubmit(event)} className="flex gap-2">
-      <Label htmlFor="new-item" className="sr-only">
-        {m.items.addLabel}
-      </Label>
-      <Input
-        ref={input}
-        id="new-item"
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        maxLength={200}
-        autoComplete="off"
-        autoFocus={autoFocus}
-        className="h-12"
-      />
-      <Button
-        type="submit"
-        size="lg"
-        disabled={pending || !text.trim()}
-        // A press would move the focus to the button, and the phone keyboard
-        // would close then open again: the field keeps the focus instead.
-        onPointerDown={(event) => event.preventDefault()}
-        onMouseDown={(event) => event.preventDefault()}
-        className="text-sm"
-      >
-        <Plus aria-hidden="true" />
-        {m.items.add}
-      </Button>
-    </form>
+    <div className="flex flex-col gap-3">
+      <form onSubmit={(event) => void onSubmit(event)} className="flex gap-2">
+        <Label htmlFor="new-item" className="sr-only">
+          {m.items.addLabel}
+        </Label>
+        <Input
+          ref={input}
+          id="new-item"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          maxLength={200}
+          autoComplete="off"
+          autoFocus={autoFocus}
+          className="h-12"
+        />
+        <Button
+          type="submit"
+          size="lg"
+          disabled={pending || !text.trim()}
+          // A press would move the focus to the button, and the phone keyboard
+          // would close then open again: the field keeps the focus instead.
+          onPointerDown={(event) => event.preventDefault()}
+          onMouseDown={(event) => event.preventDefault()}
+          className="text-sm"
+        >
+          <Plus aria-hidden="true" />
+          {m.items.add}
+        </Button>
+      </form>
+
+      {visibleSuggestions.length > 0 && (
+        <section
+          aria-label={m.items.suggestions.heading}
+          className="flex flex-col gap-2"
+        >
+          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span className="font-medium">{m.items.suggestions.heading}</span>
+            {hasPaired && (
+              <span className="inline-flex items-center gap-1">
+                <Sparkles
+                  aria-hidden="true"
+                  className="size-3.5 text-primary"
+                />
+                {m.items.suggestions.pairedHint}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {visibleSuggestions.map((suggestion) => {
+              const paired = suggestion.reason === "paired";
+              return (
+                <button
+                  key={suggestion.text}
+                  type="button"
+                  disabled={pending}
+                  aria-label={m.items.suggestions.add(suggestion.text)}
+                  onPointerDown={(event) => event.preventDefault()}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() =>
+                    void submitValue(suggestion.text, query.length > 0)
+                  }
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
+                    paired
+                      ? "border-primary/40 bg-secondary font-medium text-secondary-foreground hover:bg-secondary/80"
+                      : "border-border bg-card text-foreground hover:bg-accent",
+                  )}
+                >
+                  {paired && (
+                    <Sparkles
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0 text-primary"
+                    />
+                  )}
+                  <span
+                    aria-hidden="true"
+                    className="shrink-0 text-base leading-none"
+                  >
+                    {suggestion.emoji}
+                  </span>
+                  <span>{suggestion.text}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+    </div>
   );
 }
 

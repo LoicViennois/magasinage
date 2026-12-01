@@ -113,3 +113,34 @@ Scénario: L'👑 admin personnalise un emoji par défaut et un élément en att
   Alors "Lait" et "Truc inconnu" apparaissent dans « Emojis personnalisés »
   Et leurs nouveaux emojis s'affichent dans la 📝 liste
 ```
+
+## SUG-001 — Proposer les 🛒 _éléments_ courants lors de l'ajout
+
+À l'ouverture du panneau d'ajout (bouton `+` sur téléphone ou formulaire sur
+ordinateur), l'app propose des 🛒 _éléments_ courants pour le 👥 _groupe_
+(les 🛒 _éléments_ les plus souvent ajoutés par le 👥 _groupe_, complétés par
+des produits du quotidien).
+
+- Dès qu'un 🧑‍🤝‍🧑 _membre_ commence à saisir un nom, les suggestions se filtrent
+  et s'enrichissent à partir de l'historique du 👥 _groupe_ et du catalogue
+  d'emojis (éléments par défaut et emojis personnalisés).
+- Un 🛒 _élément_ déjà présent dans la 📝 _liste_ (à faire) n'est jamais
+  proposé, sans tenir compte des majuscules, des accents ni du singulier ou du
+  pluriel.
+- Toucher une proposition ajoute aussitôt l'🛒 _élément_ à la 📝 _liste_ et le
+  retire des propositions.
+
+## SUG-002 — Proposer d'abord les 🛒 _éléments_ souvent achetés ensemble
+
+Le 👥 _groupe_ retient les 🛒 _éléments_ achetés ensemble sur une même
+📝 _liste_. Quand un 🛒 _élément_ est présent dans la 📝 _liste_, les
+🛒 _éléments_ souvent achetés avec lui sont proposés en premier.
+
+```gherkin
+Scénario: Après avoir acheté yaourt soja et œufs ensemble, ajouter yaourt soja propose les œufs en premier
+  Étant donné que l'👑 admin est dans le 👥 groupe "Famille"
+  Et qu'il a déjà ajouté "Yaourt soja" et "Œufs" sur la même 📝 liste puis les a retirés
+  Quand l'👑 admin ajoute "Yaourt soja"
+  Alors "Œufs" est proposé en premier dans les suggestions
+  Et "Yaourt soja" n'apparaît pas dans les suggestions
+```

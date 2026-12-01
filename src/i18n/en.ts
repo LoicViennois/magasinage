@@ -221,6 +221,11 @@ export const en = {
       drinks: "Drinks",
       household: "Household & care",
     },
+    suggestions: {
+      heading: "Suggestions",
+      pairedHint: "Often bought together",
+      add: (text: string) => `Add “${text}”`,
+    },
   },
   emojiCatalog: {
     sectionTitle: "Catalog",

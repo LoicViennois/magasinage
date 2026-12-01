@@ -1899,3 +1899,79 @@ test("items get automatic emojis and only the admin manages the emoji catalog @E
     })
     .click();
 });
+
+test("hitting + suggests common items, excludes active ones, and prioritizes items bought together @SUG-001 @SUG-002 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Suggestions");
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Suggestions" }),
+  ).toBeVisible();
+
+  // Open the + sheet: common items are suggested and tapping one adds it immediately.
+  await admin.getByRole("button", { name: "Ajouter un élément" }).click();
+  const sheet = admin.getByRole("dialog", { name: "Ajouter un élément" });
+  const suggestionsRegion = sheet.getByRole("region", { name: "Suggestions" });
+  await expect(suggestionsRegion).toBeVisible();
+  await expect(
+    suggestionsRegion.getByRole("button", { name: "Ajouter « Lait »" }),
+  ).toBeVisible();
+  await expectNoA11yViolations(admin);
+
+  await suggestionsRegion
+    .getByRole("button", { name: "Ajouter « Lait »" })
+    .click();
+  // Once on the list, "Lait" is no longer suggested.
+  await expect(
+    suggestionsRegion.getByRole("button", { name: "Ajouter « Lait »" }),
+  ).toHaveCount(0);
+  // Typing a prefix suggests matching items from common staples and the full catalog.
+  await sheet.getByLabel("Élément", { exact: true }).fill("ban");
+  await expect(
+    suggestionsRegion.getByRole("button", { name: "Ajouter « Bananes »" }),
+  ).toBeVisible();
+  await sheet.getByLabel("Élément", { exact: true }).fill("avoc");
+  await expect(
+    suggestionsRegion.getByRole("button", { name: "Ajouter « Avocat »" }),
+  ).toBeVisible();
+  await suggestionsRegion
+    .getByRole("button", { name: "Ajouter « Avocat »" })
+    .click();
+  await expect(sheet.getByLabel("Élément", { exact: true })).toHaveValue("");
+
+  await sheet.getByRole("button", { name: "Terminé" }).click();
+  await expect(admin.getByRole("checkbox", { name: "Lait" })).toBeVisible();
+  await expect(admin.getByRole("checkbox", { name: "Avocat" })).toBeVisible();
+  await admin.getByRole("button", { name: "Retirer « Lait »" }).click();
+  await expect(admin.getByRole("checkbox", { name: "Lait" })).toHaveCount(0);
+  await admin.getByRole("button", { name: "Retirer « Avocat »" }).click();
+  await expect(admin.getByText("La liste est vide.")).toBeVisible();
+
+  // Buy "Yaourt soja" and "Œufs" together on the same list, then remove both.
+  await addItems(admin, "Yaourt soja", "Œufs");
+  await admin.getByRole("button", { name: "Retirer « Yaourt soja »" }).click();
+  await expect(itemsToDo(admin)).toHaveText(["Œufs"]);
+  await admin.getByRole("button", { name: "Retirer « Œufs »" }).click();
+  await expect(admin.getByText("La liste est vide.")).toBeVisible();
+
+  // Next time, add "Yaourt soja": "Œufs" is proposed first as a paired suggestion,
+  // while "Yaourt soja" is not proposed.
+  await admin.getByRole("button", { name: "Ajouter un élément" }).click();
+  await sheet.getByLabel("Élément", { exact: true }).fill("Yaourt soja");
+  await sheet.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(sheet.getByLabel("Élément", { exact: true })).toHaveValue("");
+
+  const buttons = suggestionsRegion.getByRole("button");
+  await expect(buttons.first()).toHaveAccessibleName("Ajouter « Œufs »");
+  await expect(
+    suggestionsRegion.getByRole("button", { name: "Ajouter « Yaourt soja »" }),
+  ).toHaveCount(0);
+  await expectNoA11yViolations(admin);
+
+  // Tapping the suggested "Œufs" adds it right away.
+  await buttons.first().click();
+  await sheet.getByRole("button", { name: "Terminé" }).click();
+  await expect(admin.getByRole("checkbox", { name: "Œufs" })).toBeVisible();
+});
