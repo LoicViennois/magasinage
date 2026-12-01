@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { api } from "#convex/_generated/api";
 import { RoutePending } from "#/components/app/route-status";
+import { useSetAwningTitle } from "#/components/app/awning-title";
 import { Badge } from "#/components/ui/badge";
 import {
   Card,
@@ -25,6 +26,9 @@ export const Route = createFileRoute("/_authed/account")({
 
 function AccountPage() {
   const me = useQuery(api.users.me);
+  // Registered users get "Account" on the awning, like a group's name.
+  // Guests keep the app name: their page is about creating an account.
+  useSetAwningTitle(me?.kind === "guest" ? undefined : m.auth.account);
   if (!me) {
     return <RoutePending />;
   }
@@ -32,9 +36,6 @@ function AccountPage() {
   if (me.kind !== "guest") {
     return (
       <div className="flex flex-col gap-8">
-        <h1 className="lettering text-4xl leading-none sm:text-5xl">
-          {m.auth.account}
-        </h1>
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">

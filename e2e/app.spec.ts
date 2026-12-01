@@ -84,6 +84,27 @@ test.describe("signed out", () => {
   });
 });
 
+test("the account page puts its title on the awning", async ({ browser }) => {
+  const page = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(page, "/");
+  await page.getByRole("button", { name: "Menu du compte" }).click();
+  await page.getByRole("menuitem", { name: "Compte" }).click();
+
+  const banner = page.getByRole("banner");
+  await expect(
+    banner.getByRole("heading", { level: 1, name: "Compte" }),
+  ).toBeVisible();
+  await expect(banner.getByText("Magasinage")).toBeHidden();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await expectNoA11yViolations(page);
+
+  await banner.getByRole("link", { name: "Retour" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Vos groupes" }),
+  ).toBeVisible();
+  await expect(banner.getByText("Magasinage")).toBeVisible();
+});
+
 test("the account menu shows the running build @UI-009 @UI-002", async ({
   browser,
 }) => {
