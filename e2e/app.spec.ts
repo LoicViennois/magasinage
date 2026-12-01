@@ -1585,9 +1585,10 @@ function itemsToDo(page: Page) {
 
 /**
  * Drags with one finger from the center of `from` to the center of `to`,
- * through Chromium's touch events, as a phone would.
+ * through Chromium's touch events, as a phone would. `driftX` adds horizontal
+ * finger drift across the drag.
  */
-async function touchDrag(page: Page, from: Locator, to: Locator) {
+async function touchDrag(page: Page, from: Locator, to: Locator, driftX = 0) {
   const start = await from.boundingBox();
   const end = await to.boundingBox();
   expect(start && end).toBeTruthy();
@@ -1598,19 +1599,24 @@ async function touchDrag(page: Page, from: Locator, to: Locator) {
   const cdp = await page.context().newCDPSession(page);
   const touch = async (
     type: "touchStart" | "touchMove" | "touchEnd",
+    curX: number,
     y: number,
   ) =>
     cdp.send("Input.dispatchTouchEvent", {
       type,
-      touchPoints: type === "touchEnd" ? [] : [{ x, y }],
+      touchPoints: type === "touchEnd" ? [] : [{ x: curX, y }],
     });
-  await touch("touchStart", fromY);
+  await touch("touchStart", x, fromY);
   for (let step = 1; step <= 10; step++) {
-    await touch("touchMove", fromY + ((toY - fromY) * step) / 10);
+    await touch(
+      "touchMove",
+      x + (driftX * step) / 10,
+      fromY + ((toY - fromY) * step) / 10,
+    );
     await page.waitForTimeout(16);
   }
   await page.waitForTimeout(100);
-  await touch("touchEnd", toY);
+  await touch("touchEnd", x + driftX, toY);
 }
 
 test("members reorder the list by its handles, and everyone sees the new order @ITM-004 @UI-002", async ({
@@ -1681,4 +1687,39 @@ test("members reorder the list by its handles, and everyone sees the new order @
   await guest.getByRole("checkbox", { name: "Pain" }).click();
   await expect(itemsToDo(admin)).toHaveText(["Pain", "Oeufs", "Lait"]);
   await expectNoA11yViolations(guest);
+});
+
+test("reordering by touch keeps the list tab open even with horizontal drift @ITM-004", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "GlisseOrdre");
+  await addItems(admin, "Müesli", "Bananes");
+  await expect(itemsToDo(admin)).toHaveText(["Müesli", "Bananes"]);
+
+  const listTab = admin.getByRole("tab", { name: "Liste" });
+
+  // A slight rightward drift while dragging the handle near the right edge
+  // must not trigger horizontal auto-scroll into the members tab.
+  await touchDrag(
+    admin,
+    admin.getByRole("button", { name: "Déplacer « Bananes »" }),
+    admin.getByRole("button", { name: "Déplacer « Müesli »" }),
+    20,
+  );
+  await admin.waitForTimeout(250);
+  await expect(listTab).toHaveAttribute("aria-selected", "true");
+  await expect(itemsToDo(admin)).toHaveText(["Bananes", "Müesli"]);
+
+  // Leftward drift while dragging keeps the list tab selected too.
+  await touchDrag(
+    admin,
+    admin.getByRole("button", { name: "Déplacer « Müesli »" }),
+    admin.getByRole("button", { name: "Déplacer « Bananes »" }),
+    -20,
+  );
+  await admin.waitForTimeout(250);
+  await expect(listTab).toHaveAttribute("aria-selected", "true");
+  await expect(itemsToDo(admin)).toHaveText(["Müesli", "Bananes"]);
 });

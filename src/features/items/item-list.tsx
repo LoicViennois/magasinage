@@ -238,6 +238,19 @@ function byListOrder(a: Doc<"items">, b: Doc<"items">) {
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
 /**
+ * Only auto-scroll vertically scrollable containers (the page, a sheet),
+ * never a horizontal-only container like the phone's swipeable tabs.
+ */
+const verticalAutoScroll = {
+  canScroll(element: Element) {
+    if (element === element.ownerDocument.scrollingElement) {
+      return true;
+    }
+    return /(auto|scroll|overlay)/.test(getComputedStyle(element).overflowY);
+  },
+};
+
+/**
  * The items to do, in the group's shared order. Only the handle starts a
  * drag: it takes the touch for itself (`touch-none`), so the rest of the
  * row still scrolls the page and swipes between tabs.
@@ -304,6 +317,7 @@ function ActiveItems({
       sensors={sensors}
       collisionDetection={closestCenter}
       modifiers={[verticalOnly]}
+      autoScroll={verticalAutoScroll}
       onDragEnd={onDragEnd}
       accessibility={{
         screenReaderInstructions: { draggable: m.items.moveInstructions },
@@ -361,13 +375,13 @@ function SortableItemRow({ item }: { item: Doc<"items"> }) {
         <Button
           ref={setActivatorNodeRef}
           variant="ghost"
-          size="icon-sm"
+          size="icon"
           {...attributes}
           {...listeners}
           aria-label={m.items.move(item.text)}
           className="cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
         >
-          <GripVertical aria-hidden="true" />
+          <GripVertical aria-hidden="true" className="size-5" />
         </Button>
       }
     />
