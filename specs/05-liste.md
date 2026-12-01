@@ -65,3 +65,51 @@ Scénario: Les œufs se placent après le yaourt soja au prochain ajout
   Et ajoute "Œufs" puis "Yaourt soja"
   Alors la 📝 liste affiche "Yaourt soja" puis "Œufs"
 ```
+
+## EMJ-001 — Chaque 🛒 _élément_ reçoit un emoji adapté
+
+Quand un 🧑‍🤝‍🧑 _membre_ ajoute un 🛒 _élément_ à la 📝 _liste_, l'app lui
+attribue automatiquement l'emoji le plus proche qu'elle connaît (en français ou
+en anglais, sans tenir compte des majuscules ni des accents). Si aucun mot ne
+correspond, un emoji par défaut est attribué.
+
+Les tests lisent ce tableau : ajouter une ligne ajoute un cas de test.
+
+| Nom             | Emoji |
+| --------------- | ----- |
+| Lait            | `🥛`  |
+| Pain            | `🍞`  |
+| Œufs            | `🥚`  |
+| Yaourt soja     | `🥣`  |
+| Pommes          | `🍎`  |
+| Tomates cerises | `🍅`  |
+| Café            | `☕`  |
+| Piles AA        | `🔋`  |
+| Truc inconnu    | `🛒`  |
+
+## EMJ-002 — L'👑 _administrateur_ gère le catalogue d'emojis
+
+Seul l'👑 _administrateur_ peut personnaliser l'emoji d'un 🛒 _élément_, depuis
+la section « Catalogue » de sa page 👤 _compte_. Un simple 🙂 _utilisateur_ ou
+un 🎟️ _invité_ ne peut pas modifier l'emoji d'un 🛒 _élément_.
+
+- La section « Par défaut » liste les 🛒 _éléments_ dotés d'un emoji par défaut
+  et propose un champ de recherche.
+- Attribuer un emoji personnalisé à un 🛒 _élément_ qui en a déjà un par défaut
+  le déplace dans la section « Emojis personnalisés » et remplace son emoji
+  dans toutes les 📝 _listes_.
+- Tout 🛒 _élément_ ajouté sans emoji par défaut apparaît dans la section
+  « En attente » ; l'👑 _administrateur_ peut lui attribuer un emoji
+  personnalisé, ce qui le déplace dans « Emojis personnalisés » et l'applique
+  dans toutes les 📝 _listes_.
+- Retirer un emoji personnalisé rétablit l'emoji par défaut s'il en existe un.
+
+```gherkin
+Scénario: L'👑 admin personnalise un emoji par défaut et un élément en attente
+  Étant donné que l'👑 admin a ajouté "Lait" et "Truc inconnu" à une 📝 liste
+  Quand l'👑 admin ouvre la section « Catalogue » de son 👤 compte
+  Et attribue un emoji personnalisé à "Lait" depuis la section « Par défaut »
+  Et attribue un emoji personnalisé à "Truc inconnu" depuis la section « En attente »
+  Alors "Lait" et "Truc inconnu" apparaissent dans « Emojis personnalisés »
+  Et leurs nouveaux emojis s'affichent dans la 📝 liste
+```

@@ -5,6 +5,11 @@ import { requireMember } from "./lib/access";
 import { appError } from "./lib/errors";
 import { authedMutation, authedQuery } from "./lib/functions";
 import { enforceRateLimit } from "./lib/rateLimit";
+import {
+  loadOverridesMap,
+  resolveDisplayEmoji,
+  resolveItemEmojiForAdd,
+} from "./emojiCatalog";
 import { normalizeItemName } from "./lib/itemText";
 import { cleanText } from "./lib/validation";
 
@@ -21,6 +26,7 @@ const itemValidator = v.object({
   completed: v.boolean(),
   createdBy: v.id("users"),
   order: v.optional(v.number()),
+  emoji: v.optional(v.string()),
 });
 
 /** The group's items to do, in list order. */
@@ -316,15 +322,25 @@ export const list = authedQuery({
   }),
   handler: async (ctx, args) => {
     await requireMember(ctx, args.groupId, ctx.user);
-    const active = await activeItems(ctx, args.groupId);
-    const completed = await ctx.db
-      .query("items")
-      .withIndex("by_groupId_and_completed_and_order", (q) =>
-        q.eq("groupId", args.groupId).eq("completed", true),
-      )
-      .order("desc")
-      .take(MAX_COMPLETED_SHOWN);
-    return { active, completed };
+    const [active, completed, overrides] = await Promise.all([
+      activeItems(ctx, args.groupId),
+      ctx.db
+        .query("items")
+        .withIndex("by_groupId_and_completed_and_order", (q) =>
+          q.eq("groupId", args.groupId).eq("completed", true),
+        )
+        .order("desc")
+        .take(MAX_COMPLETED_SHOWN),
+      loadOverridesMap(ctx),
+    ]);
+    const withEmoji = (item: Doc<"items">) => ({
+      ...item,
+      emoji: resolveDisplayEmoji(item.text, overrides),
+    });
+    return {
+      active: active.map(withEmoji),
+      completed: completed.map(withEmoji),
+    };
   },
 });
 
@@ -339,19 +355,22 @@ export const add = authedMutation({
     if (active.length >= MAX_ACTIVE_ITEMS) {
       throw appError("CONFLICT", "This list is full.");
     }
+    const normalizedText = normalizeItemName(text);
     const insertIndex = await rememberedInsertIndex(
       ctx,
       args.groupId,
-      normalizeItemName(text),
+      normalizedText,
       active,
     );
     const order = await orderAtIndex(ctx, args.groupId, active, insertIndex);
+    const emoji = await resolveItemEmojiForAdd(ctx, text);
     return await ctx.db.insert("items", {
       groupId: args.groupId,
       text,
       completed: false,
       createdBy: ctx.user._id,
       order,
+      emoji,
     });
   },
 });

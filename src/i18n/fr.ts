@@ -210,6 +210,49 @@ export const fr: Messages = {
     moveDropped: (text: string, position: number, total: number) =>
       `« ${text} » déposé en position ${position} sur ${total}.`,
     moveCancelled: (text: string) => `« ${text} » remis à sa place.`,
+    changeEmoji: (text: string, emoji: string) =>
+      `Changer l’emoji de « ${text} » (${emoji})`,
+    emojiPickerTitle: (text: string) => `Emoji pour « ${text} »`,
+    emojiSearchLabel: "Chercher ou saisir un emoji",
+    emojiSearchPlaceholder: "Chercher (pomme, lait…) ou coller un emoji",
+    emojiUseCustom: (emoji: string) => `Utiliser ${emoji}`,
+    emojiEmpty: "Aucun emoji trouvé. Vous pouvez coller n’importe quel emoji.",
+    emojiChoose: (label: string, emoji: string) => `${label} (${emoji})`,
+    emojiCategories: {
+      produce: "Fruits et légumes",
+      dairy: "Crèmerie et œufs",
+      bakery: "Boulangerie et céréales",
+      protein: "Viandes, poissons et protéines",
+      pantry: "Épicerie",
+      drinks: "Boissons",
+      household: "Maison et hygiène",
+    },
+  },
+  emojiCatalog: {
+    sectionTitle: "Catalogue",
+    sectionHint:
+      "Gérez les emojis attribués aux éléments de toutes les listes.",
+    pendingTitle: (count: number) => `En attente (${count})`,
+    pendingEmpty: "Aucun élément sans emoji par défaut en attente.",
+    pendingCount: (count: number) =>
+      count === 1 ? "Ajouté 1 fois" : `Ajouté ${count} fois`,
+    assignEmoji: (label: string) => `Attribuer un emoji à « ${label} »`,
+    dismissPending: (label: string) =>
+      `Ignorer « ${label} » de la liste d’attente`,
+    customTitle: (count: number) => `Emojis personnalisés (${count})`,
+    customEmpty: "Aucun emoji personnalisé pour l’instant.",
+    defaultEmojiHint: (emoji: string) => `Par défaut : ${emoji}`,
+    removeOverride: (label: string) =>
+      `Retirer l’emoji personnalisé de « ${label} »`,
+    defaultsTitle: "Par défaut",
+    searchLabel: "Rechercher un élément par défaut",
+    searchPlaceholder: "Rechercher un élément (lait, pain, pommes…)",
+    searchEmpty: "Aucun élément par défaut ne correspond.",
+    showMore: "Afficher plus d’éléments",
+    overrideSaved: (label: string, emoji: string) =>
+      `Emoji ${emoji} enregistré pour « ${label} »`,
+    overrideRemoved: (label: string) =>
+      `Emoji personnalisé retiré pour « ${label} »`,
   },
   invite: {
     title: "Rejoindre un groupe",

@@ -3,6 +3,7 @@ import { internal } from "./_generated/api";
 import { env, internalAction, internalMutation } from "./_generated/server";
 import { createAuth } from "./betterAuth/auth";
 import { DEMO_USERS } from "./lib/demo";
+import { guessItemEmoji } from "./lib/itemEmoji";
 
 // Demo data for preview deployments, so every Vercel preview is usable
 // right away. The accounts share the DEMO_PASSWORD environment variable,
@@ -88,6 +89,7 @@ export const createDemoGroup = internalMutation({
         completed: false,
         createdBy: owner._id,
         order,
+        emoji: guessItemEmoji(text),
       });
     }
     return null;

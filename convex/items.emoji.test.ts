@@ -1,0 +1,219 @@
+import { describe, expect, inject, test } from "vitest";
+import { api } from "./_generated/api";
+import { createUser, setup } from "./test.setup";
+
+const errorCode = (code: string) =>
+  expect.objectContaining({ data: expect.objectContaining({ code }) });
+
+describe("item emojis", () => {
+  const emojiCases = inject("specTables")["EMJ-001"].map((row) => ({
+    name: row["Nom"],
+    expected: row["Emoji"],
+  }));
+
+  test.for(emojiCases)(
+    "automatically assigns $expected to $name @EMJ-001",
+    async ({ name, expected }) => {
+      const t = setup();
+      const ana = await createUser(t, "Ana", "admin");
+      const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
+      await ana.as.mutation(api.items.add, { groupId, text: name });
+      const list = await ana.as.query(api.items.list, { groupId });
+      expect(list.active[0]).toMatchObject({ text: name, emoji: expected });
+    },
+  );
+
+  test("supports English grocery names as well @EMJ-001", async () => {
+    const t = setup();
+    const ana = await createUser(t, "Ana", "admin");
+    const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
+    await ana.as.mutation(api.items.add, { groupId, text: "Eggs" });
+    await ana.as.mutation(api.items.add, { groupId, text: "Soy yogourt" });
+    await ana.as.mutation(api.items.add, { groupId, text: "Bananas" });
+    const list = await ana.as.query(api.items.list, { groupId });
+    expect(list.active.map((i) => i.emoji)).toEqual(["🥚", "🥣", "🍌"]);
+  });
+
+  test("admin can override a default emoji and remove the override @EMJ-002", async () => {
+    const t = setup();
+    const admin = await createUser(t, "Admin", "admin");
+    const user = await createUser(t, "Bob", "user");
+    const groupId = await user.as.mutation(api.groups.create, { name: "G" });
+
+    await user.as.mutation(api.items.add, { groupId, text: "Lait" });
+    expect(
+      (await user.as.query(api.items.list, { groupId })).active[0]?.emoji,
+    ).toBe("🥛");
+
+    // Admin overrides "Lait" -> 🥥 in the catalog.
+    await admin.as.mutation(api.emojiCatalog.setOverride, {
+      label: "Lait",
+      emoji: "🥥",
+    });
+
+    const catalog = await admin.as.query(api.emojiCatalog.get, {});
+    expect(catalog.overrides).toMatchObject([
+      {
+        normalizedText: "lait",
+        label: "Lait",
+        emoji: "🥥",
+        defaultEmoji: "🥛",
+      },
+    ]);
+
+    // Existing and newly added items immediately reflect the override across groups.
+    expect(
+      (await user.as.query(api.items.list, { groupId })).active[0]?.emoji,
+    ).toBe("🥥");
+    const group2 = await admin.as.mutation(api.groups.create, { name: "G2" });
+    await admin.as.mutation(api.items.add, { groupId: group2, text: "lait" });
+    expect(
+      (await admin.as.query(api.items.list, { groupId: group2 })).active[0]
+        ?.emoji,
+    ).toBe("🥥");
+
+    // Removing the override restores the default emoji.
+    await admin.as.mutation(api.emojiCatalog.removeOverride, {
+      normalizedText: "lait",
+    });
+    expect(
+      (await user.as.query(api.items.list, { groupId })).active[0]?.emoji,
+    ).toBe("🥛");
+    expect((await admin.as.query(api.emojiCatalog.get, {})).overrides).toEqual(
+      [],
+    );
+  });
+
+  test("unknown user items appear in pending and move to custom emojis once assigned @EMJ-002", async () => {
+    const t = setup();
+    const admin = await createUser(t, "Admin", "admin");
+    const user = await createUser(t, "Bob", "user");
+    const groupId = await user.as.mutation(api.groups.create, { name: "G" });
+
+    await user.as.mutation(api.items.add, { groupId, text: "Truc inconnu" });
+    await user.as.mutation(api.items.add, { groupId, text: "truc inconnu" });
+    await user.as.mutation(api.items.add, { groupId, text: "Machin bizarre" });
+    await user.as.mutation(api.items.add, { groupId, text: "Lait" });
+
+    // Only items without a default emoji appear in pending, deduplicated by normalized text.
+    const before = await admin.as.query(api.emojiCatalog.get, {});
+    expect(before.pending).toHaveLength(2);
+    expect(before.pending).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          normalizedText: "truc inconnu",
+          label: "Truc inconnu",
+          count: 2,
+        }),
+        expect.objectContaining({
+          normalizedText: "machin bizarre",
+          label: "Machin bizarre",
+          count: 1,
+        }),
+      ]),
+    );
+    expect(before.overrides).toEqual([]);
+
+    // Admin can dismiss a pending item without assigning an override.
+    await admin.as.mutation(api.emojiCatalog.dismissPending, {
+      normalizedText: "machin bizarre",
+    });
+
+    // Admin assigns a custom emoji: moves from pending to custom overrides.
+    await admin.as.mutation(api.emojiCatalog.setOverride, {
+      label: "Truc inconnu",
+      emoji: "🎁",
+    });
+
+    const after = await admin.as.query(api.emojiCatalog.get, {});
+    expect(after.pending).toEqual([]);
+    expect(after.overrides).toMatchObject([
+      { normalizedText: "truc inconnu", label: "Truc inconnu", emoji: "🎁" },
+    ]);
+
+    // Existing and future items get the assigned custom emoji and don't re-enter pending.
+    const list = await user.as.query(api.items.list, { groupId });
+    expect(list.active.find((i) => i.text === "Truc inconnu")?.emoji).toBe(
+      "🎁",
+    );
+    await user.as.mutation(api.items.add, { groupId, text: "truc inconnu" });
+    expect((await admin.as.query(api.emojiCatalog.get, {})).pending).toEqual(
+      [],
+    );
+  });
+
+  test("singular and plural variants matching a custom override do not enter pending @EMJ-002", async () => {
+    const t = setup();
+    const admin = await createUser(t, "Admin", "admin");
+    const user = await createUser(t, "Bob", "user");
+    const groupId = await user.as.mutation(api.groups.create, { name: "G" });
+
+    // Plural added first, then assigned a custom emoji.
+    await user.as.mutation(api.items.add, { groupId, text: "lunettes" });
+    await admin.as.mutation(api.emojiCatalog.setOverride, {
+      label: "lunettes",
+      emoji: "🕶️",
+    });
+
+    // Adding the singular variant picks up the same override and stays out of pending.
+    await user.as.mutation(api.items.add, { groupId, text: "lunette" });
+    const list = await user.as.query(api.items.list, { groupId });
+    expect(list.active.find((i) => i.text === "lunette")?.emoji).toBe("🕶️");
+    expect((await admin.as.query(api.emojiCatalog.get, {})).pending).toEqual(
+      [],
+    );
+
+    // Reverse: singular assigned first, plural added afterwards stays out of pending too.
+    await user.as.mutation(api.items.add, { groupId, text: "parapluie" });
+    await admin.as.mutation(api.emojiCatalog.setOverride, {
+      label: "parapluie",
+      emoji: "☂️",
+    });
+    await user.as.mutation(api.items.add, { groupId, text: "parapluies" });
+    const list2 = await user.as.query(api.items.list, { groupId });
+    expect(list2.active.find((i) => i.text === "parapluies")?.emoji).toBe("☂️");
+    expect((await admin.as.query(api.emojiCatalog.get, {})).pending).toEqual(
+      [],
+    );
+
+    // Both singular and plural pending before assignment: assigning one clears both.
+    await user.as.mutation(api.items.add, { groupId, text: "chaussette" });
+    await user.as.mutation(api.items.add, { groupId, text: "chaussettes" });
+    await admin.as.mutation(api.emojiCatalog.setOverride, {
+      label: "chaussettes",
+      emoji: "🧦",
+    });
+    expect((await admin.as.query(api.emojiCatalog.get, {})).pending).toEqual(
+      [],
+    );
+  });
+
+  test("only the admin can access or modify the emoji catalog @EMJ-002", async () => {
+    const t = setup();
+    await createUser(t, "Admin", "admin");
+    const user = await createUser(t, "Bob", "user");
+    const guest = await createUser(t, "Gus", "guest");
+
+    for (const caller of [user, guest]) {
+      await expect(caller.as.query(api.emojiCatalog.get, {})).rejects.toEqual(
+        errorCode("FORBIDDEN"),
+      );
+      await expect(
+        caller.as.mutation(api.emojiCatalog.setOverride, {
+          label: "Lait",
+          emoji: "🥥",
+        }),
+      ).rejects.toEqual(errorCode("FORBIDDEN"));
+      await expect(
+        caller.as.mutation(api.emojiCatalog.removeOverride, {
+          normalizedText: "lait",
+        }),
+      ).rejects.toEqual(errorCode("FORBIDDEN"));
+      await expect(
+        caller.as.mutation(api.emojiCatalog.dismissPending, {
+          normalizedText: "truc inconnu",
+        }),
+      ).rejects.toEqual(errorCode("FORBIDDEN"));
+    }
+  });
+});

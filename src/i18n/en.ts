@@ -204,6 +204,46 @@ export const en = {
     moveDropped: (text: string, position: number, total: number) =>
       `“${text}” dropped at position ${position} of ${total}.`,
     moveCancelled: (text: string) => `“${text}” back in its place.`,
+    changeEmoji: (text: string, emoji: string) =>
+      `Change emoji for “${text}” (${emoji})`,
+    emojiPickerTitle: (text: string) => `Emoji for “${text}”`,
+    emojiSearchLabel: "Search or enter an emoji",
+    emojiSearchPlaceholder: "Search (apple, milk…) or paste an emoji",
+    emojiUseCustom: (emoji: string) => `Use ${emoji}`,
+    emojiEmpty: "No matching emoji. You can paste any emoji above.",
+    emojiChoose: (label: string, emoji: string) => `${label} (${emoji})`,
+    emojiCategories: {
+      produce: "Produce",
+      dairy: "Dairy & eggs",
+      bakery: "Bakery & grains",
+      protein: "Meat, fish & protein",
+      pantry: "Pantry",
+      drinks: "Drinks",
+      household: "Household & care",
+    },
+  },
+  emojiCatalog: {
+    sectionTitle: "Catalog",
+    sectionHint: "Manage the emojis assigned to items across all lists.",
+    pendingTitle: (count: number) => `Pending (${count})`,
+    pendingEmpty: "No unknown items waiting for an emoji.",
+    pendingCount: (count: number) =>
+      count === 1 ? "Added once" : `Added ${count} times`,
+    assignEmoji: (label: string) => `Assign an emoji to “${label}”`,
+    dismissPending: (label: string) =>
+      `Dismiss “${label}” from the pending list`,
+    customTitle: (count: number) => `Custom emojis (${count})`,
+    customEmpty: "No custom emojis yet.",
+    defaultEmojiHint: (emoji: string) => `Default: ${emoji}`,
+    removeOverride: (label: string) => `Remove custom emoji for “${label}”`,
+    defaultsTitle: "Default emojis",
+    searchLabel: "Search default items",
+    searchPlaceholder: "Search an item (milk, bread, apples…)",
+    searchEmpty: "No matching default item.",
+    showMore: "Show more items",
+    overrideSaved: (label: string, emoji: string) =>
+      `Saved ${emoji} for “${label}”`,
+    overrideRemoved: (label: string) => `Removed custom emoji for “${label}”`,
   },
   invite: {
     title: "Join a group",

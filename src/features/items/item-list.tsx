@@ -223,9 +223,10 @@ export function AddItemForm({
 }
 
 type ListArgs = { groupId: Id<"groups"> };
+type ListItem = Doc<"items"> & { emoji: string };
 
 /** List order: items without a saved place first, then by place. */
-function byListOrder(a: Doc<"items">, b: Doc<"items">) {
+function byListOrder(a: ListItem, b: ListItem) {
   const placeA = a.order ?? Number.NEGATIVE_INFINITY;
   const placeB = b.order ?? Number.NEGATIVE_INFINITY;
   if (placeA !== placeB) {
@@ -260,7 +261,7 @@ function ActiveItems({
   items,
 }: {
   groupId: Id<"groups">;
-  items: Array<Doc<"items">>;
+  items: Array<ListItem>;
 }) {
   const args = { groupId };
   const move = useMutation(api.items.move).withOptimisticUpdate(
@@ -355,7 +356,7 @@ function ActiveItems({
   );
 }
 
-function SortableItemRow({ item }: { item: Doc<"items"> }) {
+function SortableItemRow({ item }: { item: ListItem }) {
   const {
     attributes,
     listeners,
@@ -392,7 +393,7 @@ function SortableItemRow({ item }: { item: Doc<"items"> }) {
 function setItems(
   store: OptimisticLocalStore,
   args: ListArgs,
-  all: Array<Doc<"items">>,
+  all: Array<ListItem>,
 ) {
   store.setQuery(api.items.list, args, {
     active: all.filter((i) => !i.completed).sort(byListOrder),
@@ -407,13 +408,14 @@ function ItemRow({
   className,
   handle,
 }: {
-  item: Doc<"items">;
+  item: ListItem;
   ref?: React.Ref<HTMLLIElement>;
   style?: React.CSSProperties;
   className?: string;
   handle?: React.ReactNode;
 }) {
   const args = { groupId: item.groupId };
+  const emoji = item.emoji;
   const setCompleted = useMutation(api.items.setCompleted).withOptimisticUpdate(
     (store, { itemId, completed }) => {
       const current = store.getQuery(api.items.list, args);
@@ -451,7 +453,7 @@ function ItemRow({
         className,
       )}
     >
-      <label className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-4 py-2">
+      <label className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2">
         <Checkbox
           className="size-6 rounded-[7px] border-2"
           checked={item.completed}
@@ -460,6 +462,11 @@ function ItemRow({
               notifyError,
             )
           }
+        />
+        <span
+          aria-hidden="true"
+          data-emoji={emoji}
+          className="shrink-0 text-xl leading-none select-none before:content-[attr(data-emoji)]"
         />
         <span
           className={

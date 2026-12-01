@@ -74,6 +74,9 @@ export default defineSchema({
     // Place in the list, shared by the group. Items created before the
     // order existed have none: they sort first, by creation time.
     order: v.optional(v.number()),
+    // Auto-assigned or user-chosen emoji. Items created before emojis existed
+    // have none and fall back to the automatic guess on display.
+    emoji: v.optional(v.string()),
   }).index("by_groupId_and_completed_and_order", [
     "groupId",
     "completed",
@@ -89,4 +92,23 @@ export default defineSchema({
   })
     .index("by_groupId_and_normalizedText", ["groupId", "normalizedText"])
     .index("by_groupId_and_rank", ["groupId", "rank"]),
+
+  // Global custom emoji overrides managed by the administrator in the catalog.
+  emojiOverrides: defineTable({
+    normalizedText: v.string(),
+    label: v.string(),
+    emoji: v.string(),
+    defaultEmoji: v.optional(v.string()),
+  }).index("by_normalizedText", ["normalizedText"]),
+
+  // Items added by users that had no default emoji match, awaiting admin
+  // assignment in the catalog.
+  pendingEmojis: defineTable({
+    normalizedText: v.string(),
+    label: v.string(),
+    count: v.number(),
+    lastSeenAt: v.number(),
+  })
+    .index("by_normalizedText", ["normalizedText"])
+    .index("by_lastSeenAt", ["lastSeenAt"]),
 });
