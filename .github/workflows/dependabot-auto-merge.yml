@@ -7,10 +7,13 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  checks: read
+  statuses: read
 
 jobs:
   auto-merge:
     runs-on: namespace-profile-linux-2cpu
+    timeout-minutes: 60
     if: github.event.pull_request.user.login == 'dependabot[bot]'
 
     steps:
@@ -20,10 +23,22 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      # Major updates may contain breaking changes: leave them for manual review
-      - name: Enable auto-merge for minor and patch updates
+      # Major updates may contain breaking changes: leave them for manual review.
+      # The repository cannot require checks (private, free plan), so
+      # `gh pr merge --auto` would merge at once: wait for the other checks.
+      - name: Merge minor and patch updates once every check passed
         if: steps.metadata.outputs.update-type != 'version-update:semver-major'
-        run: gh pr merge --auto --squash "$PR_URL"
+        run: |
+          sleep 30 # Lets the other workflows register their checks.
+          while true; do
+            states=$(gh pr checks "$PR_URL" --json name,bucket --jq '[.[] | select(.name != "auto-merge") | .bucket] | unique | join(" ")')
+            case "$states" in
+              *fail*) echo "A check failed: not merging."; exit 1 ;;
+              *pending*) sleep 30 ;;
+              *) break ;;
+            esac
+          done
+          gh pr merge --squash "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
