@@ -39,3 +39,43 @@ export function checkPeriodically(
   }, interval);
   return () => clearInterval(id);
 }
+
+// Each check is a request for sw.js: going back and forth between apps
+// should not repeat it.
+export const RETURN_CHECK_MIN_DELAY = 5 * 60 * 1000;
+
+/**
+ * Calls `check` when the app comes back to the foreground or gets the
+ * network back, at most once every 5 minutes. An installed app resumed from
+ * the background does not navigate, and its timers are frozen while hidden,
+ * so without this it would rarely look for a new version. Returns a function
+ * that stops.
+ */
+export function checkOnReturn({
+  doc,
+  win,
+  check,
+  isOnline,
+  minDelay = RETURN_CHECK_MIN_DELAY,
+}: {
+  doc: VisibilitySource;
+  win: Pick<Window, "addEventListener" | "removeEventListener">;
+  check: () => void;
+  isOnline: () => boolean;
+  minDelay?: number;
+}) {
+  let lastCheck = -Infinity;
+  const onReturn = () => {
+    if (doc.visibilityState !== "visible" || !isOnline()) return;
+    const now = Date.now();
+    if (now - lastCheck < minDelay) return;
+    lastCheck = now;
+    check();
+  };
+  doc.addEventListener("visibilitychange", onReturn);
+  win.addEventListener("online", onReturn);
+  return () => {
+    doc.removeEventListener("visibilitychange", onReturn);
+    win.removeEventListener("online", onReturn);
+  };
+}

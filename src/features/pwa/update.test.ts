@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
+  RETURN_CHECK_MIN_DELAY,
   UPDATE_CHECK_INTERVAL,
   applyWhenHidden,
+  checkOnReturn,
   checkPeriodically,
 } from "./update";
 
@@ -78,5 +80,78 @@ describe("checkPeriodically", () => {
     stop();
     vi.advanceTimersByTime(UPDATE_CHECK_INTERVAL);
     expect(check).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("checkOnReturn", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test("an app brought back to the foreground looks for a new version, at most every 5 minutes @UI-008", () => {
+    const doc = new FakeDocument();
+    const win = new EventTarget();
+    const check = vi.fn();
+
+    const stop = checkOnReturn({ doc, win, check, isOnline: () => true });
+    expect(RETURN_CHECK_MIN_DELAY).toBe(5 * 60 * 1000);
+    expect(check).not.toHaveBeenCalled();
+
+    // Hiding the app is not a return.
+    doc.hide();
+    expect(check).not.toHaveBeenCalled();
+
+    doc.show();
+    expect(check).toHaveBeenCalledOnce();
+
+    // Coming back again shortly after does not check again.
+    doc.hide();
+    vi.advanceTimersByTime(RETURN_CHECK_MIN_DELAY - 1);
+    doc.show();
+    expect(check).toHaveBeenCalledOnce();
+
+    doc.hide();
+    vi.advanceTimersByTime(1);
+    doc.show();
+    expect(check).toHaveBeenCalledTimes(2);
+
+    stop();
+    doc.hide();
+    vi.advanceTimersByTime(RETURN_CHECK_MIN_DELAY);
+    doc.show();
+    expect(check).toHaveBeenCalledTimes(2);
+  });
+
+  test("an app that gets the network back looks for a new version @UI-008", () => {
+    const doc = new FakeDocument();
+    const win = new EventTarget();
+    const check = vi.fn();
+    let online = false;
+
+    checkOnReturn({ doc, win, check, isOnline: () => online });
+
+    // Brought back without network: nothing to check yet.
+    doc.hide();
+    doc.show();
+    expect(check).not.toHaveBeenCalled();
+
+    online = true;
+    win.dispatchEvent(new Event("online"));
+    expect(check).toHaveBeenCalledOnce();
+  });
+
+  test("a hidden app does not look for a new version when the network comes back @UI-008", () => {
+    const doc = new FakeDocument();
+    doc.visibilityState = "hidden";
+    const win = new EventTarget();
+    const check = vi.fn();
+
+    checkOnReturn({ doc, win, check, isOnline: () => true });
+    win.dispatchEvent(new Event("online"));
+    expect(check).not.toHaveBeenCalled();
   });
 });

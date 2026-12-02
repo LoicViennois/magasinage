@@ -14,13 +14,14 @@ updates:
       # Gitmoji, like every other commit in this repository.
       prefix: "⬆️"
     groups:
-      # Batch compatible updates so the app stays current with few PRs.
-      minor-and-patch:
+      # Same grouping as the owner's other apps: one PR for the tooling, one
+      # for the app's own dependencies. Major updates come one by one.
+      dev-dependencies:
+        dependency-type: development
         update-types: ["minor", "patch"]
-      tanstack:
-        patterns: ["@tanstack/*"]
-      convex:
-        patterns: ["convex", "convex-*", "@convex-dev/*"]
+      production-dependencies:
+        dependency-type: production
+        update-types: ["minor", "patch"]
     ignore:
       # @convex-dev/better-auth pins better-auth to a minor range.
       - dependency-name: better-auth

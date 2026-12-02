@@ -85,10 +85,11 @@ Scénario : ouvrir l'app sans réseau
 
 Quand une nouvelle version est publiée, l'app la télécharge en arrière-plan
 et l'applique quand personne ne la regarde : autre onglet, app en
-arrière-plan, téléphone verrouillé. Il n'y a rien à cliquer. Une app restée
-ouverte longtemps cherche une nouvelle version toutes les heures, quand le
-réseau est là. En attendant, la page ouverte continue de fonctionner avec sa
-version.
+arrière-plan, téléphone verrouillé. Il n'y a rien à cliquer. L'app cherche
+une nouvelle version quand elle revient au premier plan ou quand le réseau
+revient, au plus une fois toutes les 5 minutes. Une app restée ouverte
+longtemps en cherche aussi une toutes les heures, quand le réseau est là. En
+attendant, la page ouverte continue de fonctionner avec sa version.
 
 ## UI-009 — Le numéro de build est visible
 
