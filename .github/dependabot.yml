@@ -23,7 +23,8 @@ updates:
         dependency-type: production
         update-types: ["minor", "patch"]
     ignore:
-      # @convex-dev/better-auth pins better-auth to a minor range.
+      # Bump better-auth minors by hand, together with @convex-dev/better-auth:
+      # each release of it accepts a single better-auth minor (peer range).
       - dependency-name: better-auth
         update-types: ["version-update:semver-minor"]
       # Types must match the Node major pinned in package.json devEngines.

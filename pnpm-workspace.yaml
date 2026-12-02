@@ -2,3 +2,16 @@ allowBuilds:
   esbuild: true
   lightningcss: true
   unrs-resolver: true
+
+# Security fixes for transitive dependencies whose parents still pin a
+# vulnerable version. Remove each line once the parent ships the fix.
+overrides:
+  # convex pins ws 8.21.0 (GHSA: memory exhaustion via unbounded pong responses)
+  ws@>=8.0.0 <8.23.0: ^8.23.0
+  # @typescript-eslint ~8.58 (via @convex-dev/eslint-plugin), eslint-plugin-import-x
+  # and glob still resolve minimatch < 11.0.8 (globparts DoS, escape() mismatch)
+  minimatch@>=7.0.0 <11.0.8: ^11.0.8
+  # workbox-build depends on glob ^11 (AbortSignal bypass, ignore braceExpandMax)
+  workbox-build>glob: ^14.0.6
+  # @tailwindcss/typography pins postcss-selector-parser 6.0.10 (quadratic parsing)
+  postcss-selector-parser@<6.1.5: ^6.1.5

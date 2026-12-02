@@ -35,7 +35,10 @@ export const preview = internalAction({
     const password = await authContext.password.hash(demoPassword);
     for (const demo of DEMO_USERS) {
       // Goes through Better Auth, so the users trigger and allowlist apply.
-      const user = await adapter.createUser({ ...demo, emailVerified: true });
+      const user = await adapter.createUser(
+        { ...demo, emailVerified: true },
+        { method: "email-password" },
+      );
       await adapter.linkAccount({
         userId: user.id,
         providerId: "credential",
