@@ -6,6 +6,7 @@ import {
   ADMIN,
   ADMIN_STATE,
   addItems,
+  copyInviteLink,
   createGroup,
   emailsTo,
   createSignupLink,
@@ -200,9 +201,7 @@ test("the admin shares a group with a guest, who later creates an account @GRP-0
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
-  const inviteLink = await admin
-    .getByRole("textbox", { name: "Lien d’invitation" })
-    .inputValue();
+  const inviteLink = await copyInviteLink(admin);
   await expectNoA11yViolations(admin);
 
   // A guest joins without an account.
@@ -255,9 +254,7 @@ test("an owner confirms before removing a member", async ({ browser }) => {
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
-  const inviteLink = await admin
-    .getByRole("textbox", { name: "Lien d’invitation" })
-    .inputValue();
+  const inviteLink = await copyInviteLink(admin);
 
   const guest = await newUserPage(browser);
   await open(guest, inviteLink);
@@ -333,9 +330,7 @@ test("a guest creates an account from a sign-up link and keeps their groups @ACC
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
-  const inviteLink = await admin
-    .getByRole("textbox", { name: "Lien d’invitation" })
-    .inputValue();
+  const inviteLink = await copyInviteLink(admin);
 
   const guest = await newUserPage(browser);
   await open(guest, inviteLink);
@@ -562,9 +557,7 @@ test("a guest gets no sign-in link for an address without an account @ACC-011", 
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
-  const inviteLink = await admin
-    .getByRole("textbox", { name: "Lien d’invitation" })
-    .inputValue();
+  const inviteLink = await copyInviteLink(admin);
   const gus = await newUserPage(browser);
   await open(gus, inviteLink);
   await gus.getByLabel("Votre prénom").fill("Gus");
@@ -907,9 +900,7 @@ test.describe("sharing an invite link", () => {
     await page
       .getByRole("button", { name: "Créer un lien d’invitation" })
       .click();
-    return page
-      .getByRole("textbox", { name: "Lien d’invitation" })
-      .inputValue();
+    return copyInviteLink(page);
   }
 
   test("the admin sends the invite link with the phone's share sheet @INV-006 @UI-002", async ({
@@ -1046,26 +1037,26 @@ test("the current invite link stays visible until it is revoked @INV-007 @INV-00
     name: "Créer un lien d’invitation",
   });
   await create.click();
-  const linkField = admin.getByRole("textbox", { name: "Lien d’invitation" });
-  await expect(linkField).toHaveValue(/\/invite\//);
-  const link = await linkField.inputValue();
+  const link = await copyInviteLink(admin);
+  const remove = admin.getByRole("button", { name: "Supprimer le lien" });
 
   // Still there after a reload, with its expiry date, and no second link.
   await admin.reload();
   await admin.getByRole("tab", { name: "Membres" }).click();
-  await expect(linkField).toHaveValue(link);
+  await expect(remove).toBeVisible();
+  expect(await copyInviteLink(admin)).toBe(link);
   await expect(admin.getByText(/^Expire le \d+ \S+$/)).toBeVisible();
   await expect(create).toHaveCount(0);
   await expectNoA11yViolations(admin);
 
   // Revoked after confirming: gone, and the link no longer works.
-  await admin.getByRole("button", { name: "Révoquer le lien" }).click();
+  await remove.click();
   await expectNoA11yViolations(admin);
   await admin
     .getByRole("alertdialog")
-    .getByRole("button", { name: "Révoquer le lien" })
+    .getByRole("button", { name: "Supprimer le lien" })
     .click();
-  await expect(linkField).toHaveCount(0);
+  await expect(remove).toHaveCount(0);
   await expect(create).toBeVisible();
 
   const guest = await newUserPage(browser);
@@ -1304,8 +1295,8 @@ test.describe("on a phone", () => {
       .getByRole("button", { name: "Créer un lien d’invitation" })
       .click();
     await expect(
-      admin.getByRole("textbox", { name: "Lien d’invitation" }),
-    ).toHaveValue(/invite/);
+      admin.getByRole("button", { name: "Supprimer le lien" }),
+    ).toBeVisible();
     await admin.getByRole("tab", { name: "Liste" }).click();
     await expect(admin.getByRole("checkbox", { name: "Pain" })).toBeVisible();
     await expect.poll(scrollable).toBe(false);
@@ -1392,9 +1383,7 @@ test.describe("on a phone", () => {
 
     // No link yet: the button creates one, then sends it.
     await create.click();
-    const link = await admin
-      .getByRole("textbox", { name: "Lien d’invitation" })
-      .inputValue();
+    const link = await copyInviteLink(admin);
     const send = admin.getByRole("button", {
       name: "Envoyer le lien d’invitation",
     });
@@ -1520,14 +1509,13 @@ test.describe("on a phone", () => {
     await admin
       .getByRole("button", { name: "Nouveau lien d’invitation" })
       .click();
-    const link = await admin
-      .getByRole("textbox", { name: "Lien d’invitation" })
-      .inputValue();
+    const link = await copyInviteLink(admin);
+    await admin.evaluate(() => navigator.clipboard.writeText(""));
 
     await admin
       .getByRole("button", { name: "Copier l’adresse d’invitation" })
       .click();
-    await expect(admin.getByText("Lien copié")).toBeVisible();
+    await expect(admin.getByText("Lien copié").last()).toBeVisible();
     expect(await admin.evaluate(() => navigator.clipboard.readText())).toBe(
       link,
     );
@@ -1543,9 +1531,7 @@ test.describe("on a phone", () => {
     await admin
       .getByRole("button", { name: "Nouveau lien d’invitation" })
       .click();
-    const link = await admin
-      .getByRole("textbox", { name: "Lien d’invitation" })
-      .inputValue();
+    const link = await copyInviteLink(admin);
 
     const guest = await newUserPage(browser);
     await open(guest, link);
@@ -1657,9 +1643,7 @@ test("members reorder the list by its handles, and everyone sees the new order @
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
-  const inviteLink = await admin
-    .getByRole("textbox", { name: "Lien d’invitation" })
-    .inputValue();
+  const inviteLink = await copyInviteLink(admin);
   await admin.getByRole("tab", { name: "Liste" }).click();
 
   const guest = await newUserPage(browser);

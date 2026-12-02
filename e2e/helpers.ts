@@ -181,6 +181,21 @@ export async function createSignupLink(admin: Page, name: string) {
 }
 
 /**
+ * Returns the open group's invite link, as the "Copy" button puts it on the
+ * clipboard: the members tab shows its buttons, not its address.
+ */
+export async function copyInviteLink(page: Page) {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Copier le lien" }).click();
+  let link = "";
+  await expect(async () => {
+    link = await page.evaluate(() => navigator.clipboard.readText());
+    expect(link).toMatch(/\/invite\//);
+  }).toPass();
+  return link;
+}
+
+/**
  * Creates a group from the "Your groups" page and waits for its page. On
  * phones (every e2e project), the round button opens the form in a sheet.
  */

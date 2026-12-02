@@ -99,10 +99,10 @@ Scénario: Ana et Bob invitent avec le même ✉️ lien d'invitation
 Scénario: L'👑 admin retrouve puis révoque le ✉️ lien d'invitation
   Étant donné que l'👑 admin a créé un ✉️ lien d'invitation pour "Famille"
   Quand il recharge la page et ouvre l'onglet « Membres »
-  Alors il voit le même ✉️ lien d'invitation et sa date d'expiration
+  Alors il retrouve le même ✉️ lien d'invitation et sa date d'expiration
   Et le bouton « Créer un lien d'invitation » n'est pas proposé
   Quand il révoque le ✉️ lien d'invitation et confirme
-  Alors le lien n'est plus affiché
+  Alors le lien n'est plus proposé
   Et le bouton « Créer un lien d'invitation » est de nouveau proposé
   Et ouvrir l'ancien lien affiche « Ce lien d'invitation est invalide ou a expiré »
 ```

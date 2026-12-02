@@ -161,8 +161,10 @@ export const fr: Messages = {
     inviteHeading: "Inviter dans le groupe",
     inviteHint:
       "Toute personne ayant ce lien peut rejoindre le groupe pendant 7 jours, même sans compte. Le même lien sert à tout le monde.",
-    inviteLinkLabel: "Lien d’invitation",
     copy: "Copier le lien",
+    // The invite link's buttons, short to sit side by side on a phone.
+    copyShort: "Copier",
+    deleteShort: "Supprimer",
     share: "Partager",
     shareText: (group: string) =>
       `Rejoignez « ${group} » sur ${appConfig.name}`,
@@ -172,7 +174,7 @@ export const fr: Messages = {
     sendInviteLink: "Envoyer le lien d’invitation",
     copyInviteLink: "Copier l’adresse d’invitation",
     revoke: "Révoquer",
-    revokeLink: "Révoquer le lien",
+    deleteLink: "Supprimer le lien",
     revokeLinkConfirm:
       "Plus personne ne pourra rejoindre le groupe avec ce lien. Les membres déjà entrés restent.",
     linkExpires: (date: string) => `Expire le ${date}`,

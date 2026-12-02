@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,6 +17,7 @@ import { m } from "#/i18n";
  * A destructive button that asks for confirmation in an accessible dialog.
  * `compact`: an icon-only button, named by `label`.
  * `confirmLabel`: the dialog's confirm button, `label` by default.
+ * `trigger`: a button of its own, showing `icon` and `text`.
  */
 export function ConfirmButton({
   label,
@@ -25,6 +26,8 @@ export function ConfirmButton({
   onConfirm,
   icon,
   compact = false,
+  trigger,
+  text,
 }: {
   label: string;
   confirmLabel?: string;
@@ -32,12 +35,15 @@ export function ConfirmButton({
   onConfirm: () => void;
   icon?: ReactNode;
   compact?: boolean;
+  trigger?: ReactElement;
+  text?: string;
 }) {
   return (
     <AlertDialog>
       <AlertDialogTrigger
         render={
-          compact ? (
+          trigger ??
+          (compact ? (
             <Button
               variant="ghost"
               size="icon-sm"
@@ -46,11 +52,11 @@ export function ConfirmButton({
             />
           ) : (
             <Button variant="destructive" />
-          )
+          ))
         }
       >
         {icon}
-        {!compact && label}
+        {text ?? (!compact && label)}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>

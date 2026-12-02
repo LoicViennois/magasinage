@@ -18,8 +18,6 @@ import type { FunctionReturnType } from "convex/server";
 import { PersonAvatar } from "#/components/app/person-avatar";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { Input } from "#/components/ui/input";
-import { Label } from "#/components/ui/label";
 import { Skeleton } from "#/components/ui/skeleton";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { locale, m } from "#/i18n";
@@ -219,6 +217,13 @@ function InviteSection({ group, links }: { group: Group; links: InviteLinks }) {
   );
 }
 
+/**
+ * The invite link's buttons: the same size, an icon over a short word.
+ * Delete, Copy, then Share, the main one, under the right thumb.
+ */
+const tile =
+  "h-auto min-h-16 flex-1 basis-0 flex-col gap-1 rounded-2xl px-2 py-2.5 [&_svg:not([class*='size-'])]:size-5";
+
 function InviteLinkRow({
   group,
   link,
@@ -230,46 +235,41 @@ function InviteLinkRow({
   // The members panel only renders in the browser, after sign-in.
   const [shareable] = useState(canShare);
   const url = inviteUrl(link.token);
-  const inputId = `invite-link-${link._id}`;
 
   return (
     <li className="space-y-2">
-      <Label htmlFor={inputId} className="sr-only">
-        {m.groups.inviteLinkLabel}
-      </Label>
-      <Input
-        id={inputId}
-        readOnly
-        value={url}
-        onFocus={(event) => event.target.select()}
-      />
-      <div className="flex items-center gap-2">
-        <Button
-          variant="outline"
-          className="flex-1"
-          onClick={() => void copyInvite(url)}
-        >
-          <Copy aria-hidden="true" />
-          {m.groups.copy}
-        </Button>
-        {shareable && (
-          <Button
-            className="flex-1"
-            onClick={() => void shareInvite(group, url)}
-          >
-            <ShareIcon />
-            {m.groups.share}
-          </Button>
-        )}
+      <div className="flex gap-2">
         <ConfirmButton
-          compact
-          label={m.groups.revokeLink}
+          label={m.groups.deleteLink}
           description={m.groups.revokeLinkConfirm}
           icon={<Trash2 aria-hidden="true" />}
+          text={m.groups.deleteShort}
+          trigger={
+            <Button
+              variant="destructive"
+              className={tile}
+              aria-label={m.groups.deleteLink}
+            />
+          }
           onConfirm={() =>
             void revoke({ invitationId: link._id }).catch(notifyError)
           }
         />
+        <Button
+          variant="outline"
+          className={tile}
+          aria-label={m.groups.copy}
+          onClick={() => void copyInvite(url)}
+        >
+          <Copy aria-hidden="true" />
+          {m.groups.copyShort}
+        </Button>
+        {shareable && (
+          <Button className={tile} onClick={() => void shareInvite(group, url)}>
+            <ShareIcon />
+            {m.groups.share}
+          </Button>
+        )}
       </div>
       <p className="pl-1 text-xs text-muted-foreground">
         {m.groups.linkExpires(formatDate(link.expiresAt))}

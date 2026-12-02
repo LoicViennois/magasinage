@@ -157,8 +157,10 @@ export const en = {
     inviteHeading: "Invite people",
     inviteHint:
       "Anyone with this link can join the group for 7 days, even without an account. The same link works for everyone.",
-    inviteLinkLabel: "Invite link",
     copy: "Copy link",
+    // The invite link's buttons, short to sit side by side on a phone.
+    copyShort: "Copy",
+    deleteShort: "Delete",
     share: "Share",
     shareText: (group: string) => `Join “${group}” on ${appConfig.name}`,
     copied: "Link copied",
@@ -167,7 +169,7 @@ export const en = {
     sendInviteLink: "Send the invite link",
     copyInviteLink: "Copy the invite address",
     revoke: "Revoke",
-    revokeLink: "Revoke link",
+    deleteLink: "Delete link",
     revokeLinkConfirm:
       "Nobody will be able to join the group with this link. Members who already joined stay.",
     linkExpires: (date: string) => `Expires on ${date}`,
