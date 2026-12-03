@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { cn } from "cn";
 import { Copy, Link2, Plus } from "lucide-react";
 import { api } from "#convex/_generated/api";
+import { useCachedQuery, useIsLive } from "#/features/offline/queries";
 import { AddSheet } from "#/components/app/phone-add-button";
 import { RoundButton } from "#/components/app/round-button";
 import { AddItemForm } from "#/features/items/item-list";
@@ -40,8 +41,9 @@ export function GroupRoundButton({
   links: InviteLinks;
   onSlide: OnSlide;
 }) {
-  const me = useQuery(api.users.me);
+  const me = useCachedQuery(api.users.me);
   const createInvitation = useMutation(api.invitations.create);
+  const live = useIsLive();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [pending, setPending] = useState(false);
   // The group page only renders in the browser, after sign-in.
@@ -146,7 +148,10 @@ export function GroupRoundButton({
           data-action={action}
           aria-haspopup={action === "add" ? "dialog" : undefined}
           aria-expanded={action === "add" ? sheetOpen : undefined}
-          disabled={action === "loading" || pending}
+          // Saved data shown without network cannot change (spec UI-007).
+          disabled={
+            action === "loading" || pending || (action === "add" && !live)
+          }
           onClick={() => void onClick()}
         >
           <span className="relative size-7 [&>span]:absolute [&>span]:inset-0 [&>span]:flex [&>span]:items-center [&>span]:justify-center [&_svg]:size-7">

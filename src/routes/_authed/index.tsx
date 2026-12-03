@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "convex/react";
 import { api } from "#convex/_generated/api";
+import { useCachedQuery } from "#/features/offline/queries";
 import { GuestBanner } from "#/features/auth/guest-banner";
 import { CreateGroupForm } from "#/features/groups/create-group-form";
 import { GroupList } from "#/features/groups/group-list";
@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_authed/")({
 });
 
 function GroupsPage() {
-  const me = useQuery(api.users.me);
+  const me = useCachedQuery(api.users.me);
   const isGuest = me?.kind === "guest";
   const isPhone = useIsMobile();
   return (

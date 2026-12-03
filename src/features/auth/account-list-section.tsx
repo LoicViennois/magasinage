@@ -1,6 +1,7 @@
-import { useMutation, usePaginatedQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { UserX } from "lucide-react";
 import { api } from "#convex/_generated/api";
+import { useSessionPaginatedQuery } from "#/features/offline/queries";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { ConfirmButton } from "#/features/groups/confirm-button";
@@ -14,7 +15,7 @@ const PAGE_SIZE = 20;
  * emails. The admin can delete any account but their own.
  */
 export function AccountListSection() {
-  const { results, status, loadMore } = usePaginatedQuery(
+  const { results, status, loadMore } = useSessionPaginatedQuery(
     api.users.listAccounts,
     {},
     { initialNumItems: PAGE_SIZE },

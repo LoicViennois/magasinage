@@ -28,6 +28,12 @@ function buildRevision() {
   return sha === "dev" ? String(Date.now()) : sha;
 }
 
+/** The app shell: the root route alone, rendered at build time for no one. */
+const SHELL_URL = "/app-shell.html";
+
+/** Pages under src/routes/_authed/, which the app shell can open. */
+const SIGNED_IN_PAGES = [/^\/$/, /^\/groups\/[^/]+\/?$/, /^\/account\/?$/];
+
 /**
  * Service worker (see src/features/pwa/register.ts). TanStack Start builds
  * the browser code in the `client` environment, which nitro writes to its
@@ -56,12 +62,18 @@ function pwa(): Array<Plugin> {
     },
     workbox: {
       globPatterns: ["**/*.{js,css,woff2,png,svg}"],
-      // Pages are rendered on the server for the signed-in person: never
-      // cached, always fetched, with the offline page as the fallback.
-      navigateFallback: null,
+      // A signed-in person's pages open from the app shell, without waiting
+      // for the network (spec UI-007): the browser renders them from the
+      // data saved on the device, then live. The shell is written after
+      // this worker, by the prerender (see tanstackStart below).
+      navigateFallback: SHELL_URL,
+      navigateFallbackAllowlist: SIGNED_IN_PAGES,
       additionalManifestEntries: [
         { url: "/offline", revision: buildRevision() },
+        { url: SHELL_URL, revision: buildRevision() },
       ],
+      // Other pages are rendered on the server: never cached, always
+      // fetched, with the offline page as the fallback (spec UI-007).
       runtimeCaching: [
         {
           urlPattern: ({ request }) => request.mode === "navigate",
@@ -93,7 +105,24 @@ const config = defineConfig({
     devtools(),
     nitro(),
     tailwindcss(),
-    tanstackStart(),
+    tanstackStart({
+      // The app shell of the service worker: the X-TSS_SHELL header renders
+      // the root route only, and getAuth (features/auth/session.ts) skips
+      // the session. Unlike `spa`, every other request stays server-rendered.
+      pages: [
+        {
+          path: "/",
+          prerender: {
+            enabled: true,
+            outputPath: SHELL_URL.replace(/\.html$/, ""),
+            autoSubfolderIndex: false,
+            crawlLinks: false,
+            headers: { "X-TSS_SHELL": "true" },
+          },
+          sitemap: { exclude: true },
+        },
+      ],
+    }),
     viteReact(),
     pwa(),
   ],

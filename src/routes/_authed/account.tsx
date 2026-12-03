@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "convex/react";
 import { api } from "#convex/_generated/api";
+import { useCachedQuery } from "#/features/offline/queries";
 import { RoutePending } from "#/components/app/route-status";
 import { useSetAwningTitle } from "#/components/app/awning-title";
 import { Badge } from "#/components/ui/badge";
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authed/account")({
 });
 
 function AccountPage() {
-  const me = useQuery(api.users.me);
+  const me = useCachedQuery(api.users.me);
   // Registered users get "Account" on the awning, like a group's name.
   // Guests keep the app name: their page is about creating an account.
   useSetAwningTitle(me?.kind === "guest" ? undefined : m.auth.account);

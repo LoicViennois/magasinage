@@ -27,6 +27,11 @@ function store(token: string | null) {
   };
 }
 
+/** The cached token while it is valid (null when signed out), else undefined. */
+export function peekCachedAuthToken() {
+  return cache && cache.validUntil > Date.now() ? cache.token : undefined;
+}
+
 export async function getCachedAuthToken(
   fetchToken: () => Promise<string | null | undefined>,
 ) {

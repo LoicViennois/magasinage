@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useForm } from "@tanstack/react-form";
-import { useMutation, usePaginatedQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Copy, Link2, Trash2 } from "lucide-react";
 import { api } from "#convex/_generated/api";
+import { useSessionPaginatedQuery } from "#/features/offline/queries";
 import { submitForm } from "#/components/form/submit-form";
 import { TextField } from "#/components/form/text-field";
 import { Badge } from "#/components/ui/badge";
@@ -56,7 +57,7 @@ function validateLinkName({ value }: { value: string }) {
  */
 export function SignupInviteSection() {
   const [now] = useState(() => Date.now());
-  const links = usePaginatedQuery(
+  const links = useSessionPaginatedQuery(
     api.signupInvitations.list,
     { now },
     { initialNumItems: PAGE_SIZE },

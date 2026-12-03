@@ -64,6 +64,8 @@ export default defineConfig({
         baseURL: `http://localhost:${productionPort}`,
       },
       testMatch: /pwa\.spec\.ts/,
+      // Signs in as the admin created by the setup project.
+      dependencies: ["setup"],
     },
   ],
   // Two processes, so Playwright can stop both: `convex dev --start` would

@@ -1,7 +1,7 @@
-import { useQuery } from "convex/react";
 import { Link } from "@tanstack/react-router";
 import { LogOut, UserRound } from "lucide-react";
 import { api } from "#convex/_generated/api";
+import { useCachedQuery } from "#/features/offline/queries";
 import { PersonAvatar } from "#/components/app/person-avatar";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
@@ -19,7 +19,7 @@ import { commitSha, commitUrl, shortSha } from "#/lib/build-info";
 import { useSignOut } from "./use-sign-out";
 
 export function UserMenu() {
-  const me = useQuery(api.users.me);
+  const me = useCachedQuery(api.users.me);
   const signOut = useSignOut();
 
   return (

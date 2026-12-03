@@ -1,7 +1,8 @@
 import { useId, useMemo, useState } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { RotateCcw, Trash2, X } from "lucide-react";
 import { api } from "#convex/_generated/api";
+import { useSessionQuery } from "#/features/offline/queries";
 import {
   DEFAULT_CATALOG_ITEMS,
   DEFAULT_ITEM_EMOJI,
@@ -29,7 +30,7 @@ const MAX_SEARCH_RESULTS = 50;
  * - Default items (searchable)
  */
 export function EmojiCatalogSection() {
-  const catalog = useQuery(api.emojiCatalog.get, {});
+  const catalog = useSessionQuery(api.emojiCatalog.get, {});
   const setOverride = useMutation(api.emojiCatalog.setOverride);
   const removeOverride = useMutation(api.emojiCatalog.removeOverride);
   const dismissPending = useMutation(api.emojiCatalog.dismissPending);

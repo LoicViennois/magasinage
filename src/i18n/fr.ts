@@ -274,6 +274,10 @@ export const fr: Messages = {
     title: "Hors connexion",
     description:
       "Vérifiez votre connexion internet. La page se recharge d’elle-même au retour du réseau.",
+    banner: (date: string) =>
+      `Hors connexion : données du ${date}, en lecture seule jusqu’au retour du réseau.`,
+    bannerNoDate:
+      "Hors connexion : en lecture seule jusqu’au retour du réseau.",
   },
   emails: {
     linkLifetime: (duration: string) => `Ce lien est valable ${duration}.`,

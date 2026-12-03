@@ -9,23 +9,18 @@ import {
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { TanStackDevtools } from "@tanstack/react-devtools";
-import { createServerFn } from "@tanstack/react-start";
 import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import type { ConvexQueryClient } from "@convex-dev/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
 import appCss from "../styles.css?url";
 import { providerAuthClient } from "../lib/auth-client";
-import { getToken } from "../lib/auth-server";
 import { appConfig } from "#/config";
-import { getCachedAuthToken, primeAuthToken } from "#/lib/auth-token";
+import { primeAuthToken } from "#/lib/auth-token";
+import { getAuth, getClientAuth } from "#/features/auth/session";
+import { setSessionHint } from "#/features/offline/storage";
 import { Toaster } from "#/components/ui/toast";
 import { themeScript } from "#/features/theme/theme";
-
-// Get auth information for SSR using available cookies
-const getAuth = createServerFn({ method: "GET" }).handler(async () => {
-  return await getToken();
-});
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient;
@@ -66,7 +61,10 @@ export const Route = createRootRouteWithContext<{
     ],
   }),
   beforeLoad: async (ctx) => {
-    const token = await getCachedAuthToken(() => getAuth());
+    if (typeof window !== "undefined") {
+      return { ...(await getClientAuth()), shell: false };
+    }
+    const { token, shell } = await getAuth();
 
     // all queries, mutations and actions through TanStack Query will be
     // authenticated during SSR if we have a valid token
@@ -76,10 +74,7 @@ export const Route = createRootRouteWithContext<{
       ctx.context.convexQueryClient.serverHttpClient?.setAuth(token);
     }
 
-    return {
-      isAuthenticated: !!token,
-      token,
-    };
+    return { isAuthenticated: !!token, token, shell, offline: false };
   },
   component: RootComponent,
   shellComponent: RootDocument,
@@ -87,7 +82,15 @@ export const Route = createRootRouteWithContext<{
 
 function RootComponent() {
   const context = useRouteContext({ from: Route.id });
-  primeAuthToken(context.token);
+  // The app shell knows nobody: the browser decides (see _authed.tsx).
+  if (!context.shell) {
+    primeAuthToken(context.token);
+  }
+  useEffect(() => {
+    if (context.token) {
+      setSessionHint();
+    }
+  }, [context.token]);
   useEffect(() => {
     // Lets end-to-end tests wait until React handles input events.
     document.documentElement.dataset.hydrated = "true";

@@ -6,9 +6,9 @@ import {
   useState,
 } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "convex/react";
 import { cn } from "cn";
 import { api } from "#convex/_generated/api";
+import { useCachedQuery } from "#/features/offline/queries";
 import type { Id } from "#convex/_generated/dataModel";
 import { useSetAwningTitle } from "#/components/app/awning-title";
 import { RoutePending } from "#/components/app/route-status";
@@ -30,7 +30,7 @@ type Tab = (typeof tabs)[number];
 function GroupPage() {
   const groupId = Route.useParams().groupId as Id<"groups">;
   // Throws NOT_FOUND for non-members; the route error component shows it.
-  const group = useQuery(api.groups.get, { groupId });
+  const group = useCachedQuery(api.groups.get, { groupId });
   // The group's name goes on the awning, so the list gets the room.
   useSetAwningTitle(group?.name);
   const [tab, setTab] = useState<Tab>("list");

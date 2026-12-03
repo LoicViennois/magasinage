@@ -1,4 +1,14 @@
-import { expect, test, expectNoA11yViolations, open } from "./helpers";
+import type { Page } from "@playwright/test";
+import {
+  ADMIN,
+  addItems,
+  createGroup,
+  expect,
+  expectNoA11yViolations,
+  newUserPage,
+  open,
+  test,
+} from "./helpers";
 
 // Runs against a production build (the "pwa" project of
 // playwright.config.ts): the service worker only exists there.
@@ -44,4 +54,74 @@ test("the app shows an offline page without network, then recovers @UI-007 @UI-0
     page.getByRole("heading", { name: "Hors connexion" }),
   ).toHaveCount(0);
   await expect(page.getByRole("button", { name: /lien/ })).toBeVisible();
+});
+
+/** Signs the e2e admin in and waits until the service worker controls the page. */
+async function signInWithServiceWorker(page: Page) {
+  await open(page, "/login");
+  await page.getByLabel("E-mail", { exact: true }).first().fill(ADMIN.email);
+  await page.getByLabel("Mot de passe").fill(ADMIN.password);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Vos groupes" }),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        async () =>
+          (await navigator.serviceWorker.getRegistration())?.active?.state,
+      ),
+    )
+    .toBe("activated");
+}
+
+/** Opens a new group whose list holds "Lait", and returns its address. */
+async function openListWithMilk(page: Page) {
+  await createGroup(page, `Hors ligne ${Date.now()}`);
+  await addItems(page, "Lait");
+  await expect(page.getByRole("checkbox", { name: "Lait" })).toBeVisible();
+  return page.url();
+}
+
+test("a signed-in person opens their list without network, read-only until it is back @UI-007 @UI-002 @UI-003", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await signInWithServiceWorker(page);
+  const listUrl = await openListWithMilk(page);
+
+  await page.context().setOffline(true);
+  await page.goto(listUrl);
+  const milk = page.getByRole("checkbox", { name: "Lait" });
+  await expect(milk).toBeVisible();
+  const banner = page.getByRole("status").filter({ hasText: "Hors connexion" });
+  await expect(banner).toBeVisible();
+  await expect(milk).toBeDisabled();
+  await expectNoA11yViolations(page);
+
+  // The list is live again once the network answers.
+  await page.context().setOffline(false);
+  await expect(banner).toBeHidden({ timeout: 30_000 });
+  await expect(milk).toBeEnabled();
+  await milk.click();
+  await expect(milk).toBeHidden();
+});
+
+test("signing out removes the lists from the device @UI-007", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await signInWithServiceWorker(page);
+  const listUrl = await openListWithMilk(page);
+
+  await page.getByRole("button", { name: "Menu du compte" }).click();
+  await page.getByRole("menuitem", { name: "Se déconnecter" }).click();
+  await expect(page).toHaveURL(/\/login/);
+
+  await page.context().setOffline(true);
+  await page.goto(listUrl);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Hors connexion" }),
+  ).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Lait" })).toHaveCount(0);
 });

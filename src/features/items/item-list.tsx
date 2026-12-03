@@ -17,7 +17,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { cn } from "cn";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import type { OptimisticLocalStore } from "convex/browser";
 import {
   ChevronRight,
@@ -28,6 +28,11 @@ import {
   Trash2,
 } from "lucide-react";
 import { api } from "#convex/_generated/api";
+import {
+  useCachedQuery,
+  useIsLive,
+  useSessionQuery,
+} from "#/features/offline/queries";
 import type { Doc, Id } from "#convex/_generated/dataModel";
 import { normalizeItemName } from "#convex/lib/itemText";
 import { RoutePending } from "#/components/app/route-status";
@@ -44,10 +49,11 @@ import { notifyError } from "#/lib/notify";
  * toggles and deletions are applied optimistically.
  */
 export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
-  const items = useQuery(api.items.list, { groupId });
+  const items = useCachedQuery(api.items.list, { groupId });
   const clearCompleted = useMutation(api.items.clearCompleted);
   const [showCompleted, setShowCompleted] = useShowCompleted();
   const isPhone = useIsMobile();
+  const live = useIsLive();
 
   if (items === undefined) {
     return <RoutePending />;
@@ -113,6 +119,7 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
               aria-label={m.items.clearCompleted}
               title={m.items.clearCompleted}
               className="mr-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              disabled={!live}
               onClick={() => void onClear()}
             >
               <Trash2 aria-hidden="true" />
@@ -173,13 +180,15 @@ export function AddItemForm({
   autoFocus?: boolean;
 }) {
   const addItem = useMutation(api.items.add);
+  // Saved data shown without network cannot be changed (spec UI-007).
+  const live = useIsLive();
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [pending, setPending] = useState(false);
 
   const trimmedQuery = text.trim();
   const query = normalizeItemName(text);
-  const suggestions = useQuery(api.items.suggestions, {
+  const suggestions = useSessionQuery(api.items.suggestions, {
     groupId,
     limit: 10,
     query: trimmedQuery || undefined,
@@ -233,12 +242,13 @@ export function AddItemForm({
           maxLength={200}
           autoComplete="off"
           autoFocus={autoFocus}
+          disabled={!live}
           className="h-12"
         />
         <Button
           type="submit"
           size="lg"
-          disabled={pending || !text.trim()}
+          disabled={pending || !live || !text.trim()}
           // A press would move the focus to the button, and the phone keyboard
           // would close then open again: the field keeps the focus instead.
           onPointerDown={(event) => event.preventDefault()}
@@ -446,6 +456,7 @@ function ActiveItems({
 }
 
 function SortableItemRow({ item }: { item: ListItem }) {
+  const live = useIsLive();
   const {
     attributes,
     listeners,
@@ -454,7 +465,7 @@ function SortableItemRow({ item }: { item: ListItem }) {
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: item._id });
+  } = useSortable({ id: item._id, disabled: !live });
   return (
     <ItemRow
       item={item}
@@ -468,6 +479,7 @@ function SortableItemRow({ item }: { item: ListItem }) {
           size="icon"
           {...attributes}
           {...listeners}
+          disabled={!live}
           aria-label={m.items.move(item.text)}
           className="cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
         >
@@ -505,6 +517,7 @@ function ItemRow({
 }) {
   const args = { groupId: item.groupId };
   const emoji = item.emoji;
+  const live = useIsLive();
   const setCompleted = useMutation(api.items.setCompleted).withOptimisticUpdate(
     (store, { itemId, completed }) => {
       const current = store.getQuery(api.items.list, args);
@@ -542,10 +555,16 @@ function ItemRow({
         className,
       )}
     >
-      <label className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2">
+      <label
+        className={cn(
+          "flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2",
+          live && "cursor-pointer",
+        )}
+      >
         <Checkbox
           className="size-6 rounded-[7px] border-2"
           checked={item.completed}
+          disabled={!live}
           onCheckedChange={(checked) =>
             void setCompleted({ itemId: item._id, completed: checked }).catch(
               notifyError,
@@ -573,6 +592,7 @@ function ItemRow({
         size="icon-sm"
         aria-label={m.items.remove(item.text)}
         className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+        disabled={!live}
         onClick={() => void remove({ itemId: item._id }).catch(notifyError)}
       >
         <Trash2 aria-hidden="true" />

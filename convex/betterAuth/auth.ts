@@ -72,6 +72,21 @@ export const authComponent = createClient<DataModel, typeof schema>(
 );
 
 // Better Auth Options
+const LOCAL_ORIGINS = ["http://localhost:*", "http://127.0.0.1:*"];
+
+/** Whether the app runs on this machine (development, end-to-end tests). */
+function isLocalSite(siteUrl: string | undefined) {
+  if (!siteUrl) {
+    return false;
+  }
+  try {
+    const { hostname } = new URL(siteUrl);
+    return hostname === "localhost" || hostname === "127.0.0.1";
+  } catch {
+    return false;
+  }
+}
+
 export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
   const email = getResendConfig(
     env.AUTH_RESEND_KEY,
@@ -83,6 +98,9 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
   return {
     appName: site.appName,
     baseURL: env.SITE_URL,
+    // A local deployment serves the app on several ports: the dev server,
+    // and the production build of the end-to-end tests (e2e/pwa.spec.ts).
+    trustedOrigins: isLocalSite(env.SITE_URL) ? LOCAL_ORIGINS : [],
     secret: env.BETTER_AUTH_SECRET,
     database: authComponent.adapter(ctx),
     // Guest sessions cannot be recovered once expired, so sessions last 30

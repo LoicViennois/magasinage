@@ -296,34 +296,45 @@ async function main() {
   );
 
   process.stdout.write(`Running ${SHARDS} Playwright shards in parallel...\n`);
-  const exitCodes = await Promise.all(
-    stacks.map((stack) =>
-      runAsync(
-        "pnpm",
-        [
-          "exec",
-          "playwright",
-          "test",
-          `--shard=${stack.index}/${SHARDS}`,
-          `--output=test-results/shard-${stack.index}`,
-        ],
-        {
-          env: {
-            ...process.env,
-            E2E_EXTERNAL_SERVERS: "1",
-            E2E_PORT: String(stack.appPort),
-            E2E_PROD_PORT: String(PROD_PORT),
-            FAKE_RESEND_PORT: String(stack.fakeResendPort),
-            E2E_ADMIN_STATE: `e2e/.auth/admin-${stack.index}.json`,
-            PLAYWRIGHT_BLOB_OUTPUT_FILE: join(
-              BLOB_DIR,
-              `report-${stack.index}.zip`,
-            ),
-          },
-        },
-      ),
-    ),
-  );
+  // The PWA tests sign in on the production server, which only talks to the
+  // first stack's backend (the build points to it): they run there, after
+  // that stack's shard, instead of in any shard.
+  const runPlaywright = (stack, args, report) =>
+    runAsync("pnpm", ["exec", "playwright", "test", ...args], {
+      env: {
+        ...process.env,
+        E2E_EXTERNAL_SERVERS: "1",
+        E2E_PORT: String(stack.appPort),
+        E2E_PROD_PORT: String(PROD_PORT),
+        FAKE_RESEND_PORT: String(stack.fakeResendPort),
+        E2E_ADMIN_STATE: `e2e/.auth/admin-${stack.index}.json`,
+        PLAYWRIGHT_BLOB_OUTPUT_FILE: join(BLOB_DIR, `report-${report}.zip`),
+      },
+    });
+  const exitCodes = (
+    await Promise.all(
+      stacks.map(async (stack) => {
+        const shard = await runPlaywright(
+          stack,
+          [
+            "--project=mobile",
+            `--shard=${stack.index}/${SHARDS}`,
+            `--output=test-results/shard-${stack.index}`,
+          ],
+          stack.index,
+        );
+        if (stack.index !== 1) {
+          return [shard];
+        }
+        const pwa = await runPlaywright(
+          stack,
+          ["--project=pwa", "--output=test-results/pwa"],
+          "pwa",
+        );
+        return [shard, pwa];
+      }),
+    )
+  ).flat();
 
   const mergeCode = await runAsync(
     "pnpm",

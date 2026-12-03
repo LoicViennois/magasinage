@@ -264,6 +264,9 @@ export const en = {
     title: "Offline",
     description:
       "Check your internet connection. The page reloads by itself when the network is back.",
+    banner: (date: string) =>
+      `Offline: data from ${date}, read-only until the network is back.`,
+    bannerNoDate: "Offline: read-only until the network is back.",
   },
   emails: {
     linkLifetime: (duration: string) => `This link works for ${duration}.`,

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "convex/react";
 import { ChevronRight, Users } from "lucide-react";
 import { api } from "#convex/_generated/api";
+import { useCachedQuery } from "#/features/offline/queries";
 import { RoutePending } from "#/components/app/route-status";
 import {
   Empty,
@@ -13,7 +13,7 @@ import {
 import { m } from "#/i18n";
 
 export function GroupList() {
-  const groups = useQuery(api.groups.list);
+  const groups = useCachedQuery(api.groups.list);
 
   if (groups === undefined) {
     return <RoutePending />;

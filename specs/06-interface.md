@@ -62,23 +62,60 @@ ordinateur. Installée, elle s'ouvre dans sa propre fenêtre, sans barre
 d'adresse, avec son nom, son icône (y compris l'icône adaptative d'Android)
 et sa couleur.
 
-## UI-007 — Hors connexion, une page l'explique
+## UI-007 — Sans réseau, l'app s'ouvre quand même
 
 Une fois l'app ouverte une première fois, ses fichiers restent sur
-l'appareil. Si le réseau manque, ouvrir une page affiche une page « Hors
-connexion » dans la langue de l'app, au lieu de l'erreur du navigateur. Elle
-propose de réessayer et recharge la page d'elle-même au retour du réseau.
+l'appareil : elle s'ouvre sans attendre le réseau, et même sans réseau. Ce
+qu'elle montre alors dépend de la page et de la personne.
+
+| Page ouverte sans réseau                                                                              | Ce qui s'affiche                                                        |
+| ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| ses 👥 _groupes_ ou une 📝 _liste_ déjà consultée, par une personne connectée sur l'appareil          | les données de la dernière connexion, en lecture seule, avec un bandeau |
+| une page qui a besoin du réseau : connexion, inscription, mot de passe oublié, ✉️ _lien d'invitation_ | la page « Hors connexion »                                              |
+| les pages d'une personne connectée, quand personne ne l'est sur l'appareil                            | la page « Hors connexion »                                              |
+
+Avec les données de la dernière connexion, le bandeau indique que l'app est
+hors connexion et de quand datent ces données. Tant que l'app n'a pas pu
+joindre le serveur, on ne peut ni ajouter, ni cocher, ni supprimer, ni
+déplacer un 🛒 _élément_. Au retour du réseau, les données se mettent à jour
+d'elles-mêmes, le bandeau disparaît et la 📝 _liste_ redevient modifiable.
+Quand le réseau répond lentement, l'app affiche aussi d'abord ces données,
+sans attendre.
+
+La page « Hors connexion » est dans la langue de l'app, au lieu de l'erreur
+du navigateur. Elle propose de réessayer et recharge la page d'elle-même au
+retour du réseau.
+
+Se déconnecter efface les données de l'appareil.
 
 ```gherkin
-Scénario : ouvrir l'app sans réseau
+Scénario : ouvrir une 📝 liste sans réseau
+  Étant donné que j'ai ouvert la 📝 liste d'un 👥 groupe qui contient « Lait »
+  Et que je n'ai plus de réseau
+  Quand je rouvre l'app sur cette 📝 liste
+  Alors je vois « Lait »
+  Et un bandeau indique que je suis hors connexion
+  Et je ne peux pas cocher « Lait »
+  Quand le réseau revient
+  Alors le bandeau disparaît
+  Et je peux cocher « Lait »
+
+Scénario : ouvrir une page qui a besoin du réseau
   Étant donné que j'ai déjà ouvert l'app
   Et que je n'ai plus de réseau
-  Quand j'ouvre une page de l'app
+  Quand j'ouvre la page « mot de passe oublié »
   Alors je vois la page « Hors connexion »
   Quand je clique sur « Réessayer » toujours sans réseau
   Alors je vois encore la page « Hors connexion »
   Quand le réseau revient
   Alors la page demandée s'affiche d'elle-même
+
+Scénario : se déconnecter efface les données de l'appareil
+  Étant donné que j'ai ouvert la 📝 liste d'un 👥 groupe
+  Quand je me déconnecte
+  Et que je rouvre l'app sur cette 📝 liste sans réseau
+  Alors je vois la page « Hors connexion »
+  Et je ne vois plus la 📝 liste
 ```
 
 ## UI-008 — Les mises à jour s'installent d'elles-mêmes

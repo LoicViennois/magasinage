@@ -1,9 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import {
   createFileRoute,
   Outlet,
   redirect,
   useNavigate,
+  useHydrated,
   useRouterState,
 } from "@tanstack/react-router";
 import { useConvexAuth } from "convex/react";
@@ -16,7 +17,20 @@ import {
 import { RoutePending } from "#/components/app/route-status";
 import { UserMenu } from "#/features/auth/user-menu";
 import { ThemeMenu } from "#/features/theme/theme-menu";
+import { getClientAuth } from "#/features/auth/session";
+import { OfflineBanner } from "#/features/offline/offline-banner";
+import {
+  OfflineAwareError,
+  OfflineError,
+} from "#/features/offline/offline-error";
+import {
+  clearOfflineData,
+  hasSessionHint,
+  setSessionHint,
+} from "#/features/offline/storage";
 import { m } from "#/i18n";
+import { authClient } from "#/lib/auth-client";
+import { clearAuthTokenCache } from "#/lib/auth-token";
 
 /**
  * Layout for every signed-in page. Routes under src/routes/_authed/ are
@@ -24,12 +38,18 @@ import { m } from "#/i18n";
  * authedQuery/authedMutation.
  */
 export const Route = createFileRoute("/_authed")({
-  beforeLoad: ({ context, location }) => {
-    if (!context.isAuthenticated) {
+  beforeLoad: async ({ context, location }) => {
+    // The app shell, served by the service worker, was rendered for no one.
+    const auth = context.shell ? await getClientAuth() : context;
+    if (auth.offline) {
+      throw new OfflineError();
+    }
+    if (!auth.isAuthenticated) {
       throw redirect({ to: "/login", search: { redirect: location.href } });
     }
   },
   component: AuthedLayout,
+  errorComponent: OfflineAwareError,
 });
 
 function AuthedLayout() {
@@ -43,6 +63,11 @@ function AuthedLayout() {
 
 function AuthedShell() {
   const { isAuthenticated } = useConvexAuth();
+  // Before the server confirms the session (or without network), pages show
+  // what was saved on the device. Read once hydrated: the server knows nothing
+  // of it.
+  const hydrated = useHydrated();
+  const showPages = isAuthenticated || (hydrated && hasSessionHint());
   // A page titled on the awning starts right under it, to leave room for
   // its content (a group's list).
   const titled = useAwningTitle() !== null;
@@ -66,8 +91,10 @@ function AuthedShell() {
           titled ? "pt-7" : "pt-12 sm:pt-14",
         )}
       >
-        {/* Private queries start only once Convex has the session token. */}
-        {isAuthenticated ? <Outlet /> : <RoutePending />}
+        {/* Private queries start only once Convex has the session token
+            (features/offline/queries.ts). */}
+        {showPages && <OfflineBanner />}
+        {showPages ? <Outlet /> : <RoutePending />}
       </main>
     </div>
   );
@@ -75,7 +102,9 @@ function AuthedShell() {
 
 /**
  * Sends the user to the login page if the session ends while the page is
- * open (expiry, sign-out in another tab).
+ * open (expiry, sign-out in another tab), once the server says so: without
+ * network, the session stays as known on this device. Remembers the session
+ * on the device once Convex confirms it.
  *
  * Uses the page currently shown, not the one being loaded: while the
  * navigation to /login is pending this layout is still mounted, and reading
@@ -83,18 +112,38 @@ function AuthedShell() {
  */
 function useRedirectWhenSignedOut() {
   const { isAuthenticated, isLoading } = useConvexAuth();
+  const session = authClient.useSession();
+  const signedOut =
+    !session.isPending &&
+    !session.data &&
+    (!session.error || session.error.status === 401);
   const navigate = useNavigate();
   const href = useRouterState({ select: (s) => s.resolvedLocation?.href });
   const isNavigating = useRouterState({
     select: (s) => s.location.href !== s.resolvedLocation?.href,
   });
+  // Convex dropping a session it had (expired, account deleted): ask Better
+  // Auth again, so that `signedOut` reflects the server, not its last answer.
+  const wasAuthenticated = useRef(false);
+  const refetchSession = session.refetch;
   useEffect(() => {
-    if (!isLoading && !isAuthenticated && !isNavigating) {
+    if (isAuthenticated) {
+      wasAuthenticated.current = true;
+      setSessionHint();
+    } else if (wasAuthenticated.current && !isLoading) {
+      wasAuthenticated.current = false;
+      void refetchSession();
+    }
+  }, [isAuthenticated, isLoading, refetchSession]);
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated && signedOut && !isNavigating) {
+      clearOfflineData();
+      clearAuthTokenCache();
       void navigate({
         to: "/login",
         search: { redirect: href },
         replace: true,
       });
     }
-  }, [isAuthenticated, isLoading, isNavigating, navigate, href]);
+  }, [isAuthenticated, isLoading, signedOut, isNavigating, navigate, href]);
 }

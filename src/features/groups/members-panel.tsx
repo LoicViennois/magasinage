@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import {
   Copy,
   Crown,
@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { api } from "#convex/_generated/api";
+import { useCachedQuery, useSessionQuery } from "#/features/offline/queries";
 import type { Id } from "#convex/_generated/dataModel";
 import type { FunctionReturnType } from "convex/server";
 import { PersonAvatar } from "#/components/app/person-avatar";
@@ -34,11 +35,11 @@ export type InviteLinks =
  * as it opens, so the members tab shows them without waiting.
  */
 export function useInviteLinks(groupId: Id<"groups">): InviteLinks {
-  const me = useQuery(api.users.me);
+  const me = useCachedQuery(api.users.me);
   // Queries never read the clock: links expiring while the page is open
   // stay listed until the next visit, and are refused when opened.
   const [now] = useState(() => Date.now());
-  return useQuery(
+  return useSessionQuery(
     api.invitations.listForGroup,
     me?.kind === "guest" ? "skip" : { groupId, now },
   );
@@ -51,7 +52,7 @@ export function MembersPanel({
   group: Group;
   links: InviteLinks;
 }) {
-  const me = useQuery(api.users.me);
+  const me = useCachedQuery(api.users.me);
   const removeMember = useMutation(api.groups.removeMember);
   const setRole = useMutation(api.groups.setRole);
   const isOwner = group.myRole === "owner";
