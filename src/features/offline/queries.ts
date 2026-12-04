@@ -25,7 +25,7 @@ import type { OptionalRestArgsOrSkip } from "convex/react";
 import { getFunctionName } from "convex/server";
 import type { FunctionReference, FunctionReturnType } from "convex/server";
 import type { Value } from "convex/values";
-import { watchConnectionLoss } from "./connection";
+import { keepReconnecting, watchConnectionLoss } from "./connection";
 import { queryKey, readQuery, writeQuery } from "./storage";
 
 type Query = FunctionReference<"query">;
@@ -82,7 +82,32 @@ function useReachable() {
     }
     return watchConnectionLoss(document, () => setLost(true));
   }, [up]);
-  return !lost;
+  // No network at all needs no waiting, as for the banner.
+  return online && !lost;
+}
+
+/**
+ * Brings the connection to the server back as soon as the phone is in
+ * hand again. Convex waits longer and longer between retries while it
+ * cannot connect, as it cannot while the phone is locked, and only skips
+ * the wait when the browser reports that the network came back: ask it
+ * the same way. Mounted once, by the signed-in pages' layout.
+ */
+export function useReconnectOnReturn() {
+  const convex = useConvex();
+  useEffect(
+    () =>
+      keepReconnecting(
+        document,
+        () => !convex.connectionState().isWebSocketConnected,
+        () => {
+          if (navigator.onLine) {
+            window.dispatchEvent(new Event("online"));
+          }
+        },
+      ),
+    [convex],
+  );
 }
 
 /**

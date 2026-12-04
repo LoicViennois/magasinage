@@ -18,6 +18,7 @@ import { RoutePending } from "#/components/app/route-status";
 import { UserMenu } from "#/features/auth/user-menu";
 import { ThemeMenu } from "#/features/theme/theme-menu";
 import { getClientAuth } from "#/features/auth/session";
+import { useReconnectOnReturn } from "#/features/offline/queries";
 import { OfflineBanner } from "#/features/offline/offline-banner";
 import {
   OfflineAwareError,
@@ -54,6 +55,7 @@ export const Route = createFileRoute("/_authed")({
 
 function AuthedLayout() {
   useRedirectWhenSignedOut();
+  useReconnectOnReturn();
   return (
     <AwningTitleProvider>
       <AuthedShell />
