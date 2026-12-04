@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { createFileRoute } from "@tanstack/react-router";
 import { cn } from "cn";
 import { api } from "#convex/_generated/api";
@@ -82,8 +83,13 @@ function GroupPage() {
       {isPhone ? (
         <div
           ref={pages.scrollerRef}
-          onScroll={pages.onScroll}
-          className="relative -mx-4 flex snap-x snap-mandatory items-start overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          onPointerDown={pages.onPointerDown}
+          onPointerMove={pages.onPointerMove}
+          onPointerUp={pages.onPointerUp}
+          onPointerCancel={pages.onPointerUp}
+          // The app moves the pages sideways (see `useSwipePages`); the
+          // browser only scrolls the screen up and down.
+          className="relative -mx-4 flex touch-pan-y items-start overflow-hidden"
         >
           {tabs.map((value) => (
             <TabsContent
@@ -96,7 +102,7 @@ function GroupPage() {
               render={(props) => <div {...props} hidden={false} />}
               inert={value !== tab}
               className={cn(
-                "min-h-[60svh] w-full flex-none snap-start snap-always px-4 pt-5",
+                "min-h-[60svh] w-full flex-none px-4 pt-5",
                 // Out of view, a page takes no height: the page shown sets
                 // the height, so the screen scrolls only when it overflows.
                 // While the pages slide, both take their own height, so the
@@ -128,26 +134,71 @@ function GroupPage() {
   );
 }
 
-function motion(): ScrollBehavior {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ? "instant"
-    : "smooth";
+function reducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** How long the scroller must stay still before its page counts as chosen. */
-const SETTLE_MS = 120;
+/** How far the finger must go before the gesture counts as a swipe. */
+const SLOP_PX = 8;
+/** How far back the finger's speed is measured, when it lets go. */
+const FLICK_WINDOW_MS = 80;
+/** A finger faster than this (pages per ms) turns the page, however short. */
+const FLICK_SPEED = 0.0006;
+/** The glide to rest: never slower than this, never faster than that. */
+const GLIDE_MAX_MS = 260;
+const GLIDE_MIN_MS = 140;
+/** Past the first or last page, the pages follow the finger this much. */
+const EDGE_RESISTANCE = 0.3;
 
 /**
- * Drives the side-by-side pages: the scroller's position moves the marker
- * under the tabs as the finger goes, and the page it settles on becomes the
- * current tab. Choosing a tab scrolls to its page.
+ * Where a glide of `t` (0 to 1) stands, starting at speed `s` (in distances
+ * per glide) and coming to rest smoothly: a cubic that keeps the finger's
+ * speed at the start and ends without a jolt.
+ */
+function glideCurve(t: number, s: number) {
+  return s * t + (3 - 2 * s) * t * t + (s - 2) * t * t * t;
+}
+
+/** Each page's offset when the pages stand at `position`. */
+function offset(position: number) {
+  return `translateX(${(-position * 100).toFixed(3)}%)`;
+}
+
+type Glide = {
+  from: number;
+  to: number;
+  start: number;
+  duration: number;
+  began: number;
+  frame: number;
+  animations: Array<Animation>;
+};
+
+/**
+ * Drives the side-by-side pages. The app moves them itself, with a
+ * transform: the browser scrolls the screen up and down only, so it adds no
+ * fling or snap of its own. The pages follow a sideways finger, then glide
+ * to the page it was heading for, which becomes the current tab. Choosing a
+ * tab glides to its page. The marker under the tabs, and whatever follows
+ * the pages (`onSlide`), move along.
  */
 function useSwipePages(tab: Tab, setTab: (tab: Tab) => void) {
   const listRef = useRef<HTMLDivElement>(null);
   const markerRef = useRef<HTMLSpanElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
   const listeners = useRef(new Set<(position: number) => void>());
+  // Where the pages stand: 0 on the first page, 1 on the second, and in
+  // between while they move.
+  const at = useRef(tabs.indexOf(tab));
+  const glide = useRef<Glide>(undefined);
+  const drag = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    from: number;
+    swiping: boolean;
+    trail: Array<{ x: number; time: number }>;
+  }>(undefined);
 
   /** Follows the pages as they slide (see `place`). */
   const onSlide: OnSlide = useCallback((listener) => {
@@ -181,50 +232,224 @@ function useSwipePages(tab: Tab, setTab: (tab: Tab) => void) {
     marker.style.width = `${width}px`;
   }, []);
 
-  const position = () => {
-    const scroller = scrollerRef.current;
-    if (!scroller || scroller.clientWidth === 0) return tabs.indexOf(tab);
-    return scroller.scrollLeft / scroller.clientWidth;
+  /** Puts the pages, the marker and what follows them at `position`. */
+  const moveTo = useCallback(
+    (position: number) => {
+      at.current = position;
+      const scroller = scrollerRef.current;
+      if (scroller) {
+        for (const page of Array.from(scroller.children)) {
+          (page as HTMLElement).style.transform = offset(position);
+        }
+      }
+      place(position);
+    },
+    [place],
+  );
+
+  // Where a glide under way stands now, and stops it there.
+  const stopGlide = () => {
+    const g = glide.current;
+    if (!g) return;
+    glide.current = undefined;
+    cancelAnimationFrame(g.frame);
+    const t = Math.min((performance.now() - g.began) / g.duration, 1);
+    for (const a of g.animations) a.cancel();
+    moveTo(g.from + (g.to - g.from) * glideCurve(t, g.start));
   };
 
   useLayoutEffect(() => {
-    place(position());
-    const onResize = () => {
-      // Keep the current page in view when the width changes.
-      const scroller = scrollerRef.current;
-      if (scroller) {
-        scroller.scrollLeft = tabs.indexOf(tab) * scroller.clientWidth;
-      }
-      place(tabs.indexOf(tab));
-    };
+    if (!glide.current && !drag.current?.swiping) moveTo(at.current);
+    // The marker follows the tabs' new sizes; the pages move in percents.
+    const onResize = () => place(at.current);
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   });
 
-  useEffect(() => () => clearTimeout(settle.current), []);
+  useEffect(
+    () => () => {
+      const g = glide.current;
+      if (g) cancelAnimationFrame(g.frame);
+    },
+    [],
+  );
 
   // The other page shows its top, so a page chosen while scrolled down a
   // long list starts at its top too.
   const toTop = () => {
     const list = listRef.current;
     if (list && list.getBoundingClientRect().top < 0) {
-      window.scrollTo({ top: 0, behavior: motion() });
+      window.scrollTo({
+        top: 0,
+        behavior: reducedMotion() ? "instant" : "smooth",
+      });
     }
   };
 
-  const onScroll = () => {
-    const at = position();
-    place(at);
+  // The pages are at rest: the page shown becomes the current tab.
+  const settle = (current: Tab) => {
+    const next = tabs[Math.round(at.current)] as Tab | undefined;
+    if (next && next !== current) {
+      // The page shown becomes current before the pages stop sliding, or
+      // it would lose its height for a moment, and the screen jump.
+      flushSync(() => setTab(next));
+      toTop();
+    }
+    sliding(false);
+  };
+
+  // Glides the pages to `to`, carried on at `speed` (pages per ms).
+  const glideTo = (to: number, speed: number, current: Tab) => {
+    stopGlide();
+    const scroller = scrollerRef.current;
+    const from = at.current;
+    const distance = to - from;
+    if (!scroller || Math.abs(distance) < 0.001 || reducedMotion()) {
+      moveTo(to);
+      settle(current);
+      return;
+    }
     sliding(true);
-    clearTimeout(settle.current);
-    settle.current = setTimeout(() => {
-      sliding(false);
-      const next = tabs[Math.round(position())] as Tab | undefined;
-      if (next && next !== tab) {
-        setTab(next);
-        toTop();
+    // The finger's speed, if it goes the right way, sets the pace.
+    const along = Math.sign(distance) === Math.sign(speed) ? speed : 0;
+    const duration = Math.min(
+      Math.max(
+        along === 0 ? GLIDE_MAX_MS : (2 * Math.abs(distance)) / Math.abs(along),
+        GLIDE_MIN_MS,
+      ),
+      GLIDE_MAX_MS,
+    );
+    const start = Math.min(Math.max((along * duration) / distance, 0), 3);
+    const points = Array.from({ length: 21 }, (_, i) =>
+      glideCurve(i / 20, start).toFixed(4),
+    );
+    const easing = CSS.supports("transition-timing-function", "linear(0, 1)")
+      ? `linear(${points.join(", ")})`
+      : "ease-out";
+    // The pages' own transform rests on the target; the animation, run by
+    // the browser off the main thread, carries them there.
+    at.current = to;
+    const animations = Array.from(scroller.children, (page) => {
+      (page as HTMLElement).style.transform = offset(to);
+      return page.animate(
+        [{ transform: offset(from) }, { transform: offset(to) }],
+        { duration, easing },
+      );
+    });
+    const g: Glide = {
+      from,
+      to,
+      start,
+      duration,
+      began: performance.now(),
+      frame: 0,
+      animations,
+    };
+    glide.current = g;
+    // The marker and the round button follow along.
+    const step = (now: number) => {
+      if (glide.current !== g) return;
+      const t = Math.min((now - g.began) / duration, 1);
+      place(from + distance * glideCurve(t, start));
+      if (t < 1) g.frame = requestAnimationFrame(step);
+    };
+    g.frame = requestAnimationFrame(step);
+    void Promise.all(animations.map((a) => a.finished)).then(
+      () => {
+        if (glide.current !== g) return;
+        glide.current = undefined;
+        cancelAnimationFrame(g.frame);
+        moveTo(to);
+        settle(current);
+      },
+      () => undefined,
+    );
+  };
+
+  const onPointerDown = (event: React.PointerEvent<HTMLElement>) => {
+    // A mouse selects text; a handle that reorders the list keeps its drag.
+    if (event.pointerType === "mouse" || drag.current) return;
+    if (
+      (event.target as Element).closest('[aria-roledescription="sortable"]')
+    ) {
+      return;
+    }
+    // A finger on gliding pages catches them where they are.
+    stopGlide();
+    drag.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      from: at.current,
+      swiping: false,
+      trail: [],
+    };
+  };
+
+  const onPointerMove = (event: React.PointerEvent<HTMLElement>) => {
+    const d = drag.current;
+    const scroller = scrollerRef.current;
+    if (!d || d.id !== event.pointerId || !scroller) return;
+    const dx = event.clientX - d.x;
+    const dy = event.clientY - d.y;
+    if (!d.swiping) {
+      if (Math.abs(dx) < SLOP_PX && Math.abs(dy) < SLOP_PX) return;
+      // Mostly up or down: the screen scrolls, the pages stay.
+      if (Math.abs(dy) >= Math.abs(dx)) {
+        drag.current = undefined;
+        return;
       }
-    }, SETTLE_MS);
+      d.swiping = true;
+      d.x = event.clientX;
+      scroller.setPointerCapture(event.pointerId);
+      sliding(true);
+    }
+    const width = scroller.clientWidth || 1;
+    let position = d.from - (event.clientX - d.x) / width;
+    const last = tabs.length - 1;
+    if (position < 0) position *= EDGE_RESISTANCE;
+    if (position > last) position = last + (position - last) * EDGE_RESISTANCE;
+    moveTo(position);
+    const now = performance.now();
+    d.trail.push({ x: event.clientX, time: now });
+    while (d.trail.length > 2 && now - d.trail[0].time > FLICK_WINDOW_MS) {
+      d.trail.shift();
+    }
+  };
+
+  // The finger lets go: the pages glide to the page it was heading for. A
+  // quick flick turns the page even when short.
+  const onPointerUp = (event: React.PointerEvent<HTMLElement>) => {
+    const d = drag.current;
+    if (!d || d.id !== event.pointerId) return;
+    drag.current = undefined;
+    if (!d.swiping) return;
+    const width = scrollerRef.current?.clientWidth || 1;
+    const first = d.trail[0] as (typeof d.trail)[number] | undefined;
+    const last = d.trail.at(-1);
+    const elapsed = first && last ? last.time - first.time : 0;
+    const speed =
+      event.type === "pointerup" &&
+      first &&
+      last &&
+      elapsed > 0 &&
+      performance.now() - last.time < 100
+        ? -(last.x - first.x) / width / elapsed
+        : 0;
+    const from = at.current;
+    const base = Math.floor(from);
+    const to = Math.min(
+      Math.max(
+        Math.abs(speed) > FLICK_SPEED
+          ? speed > 0
+            ? base + 1
+            : base
+          : Math.round(from),
+        0,
+      ),
+      tabs.length - 1,
+    );
+    glideTo(to, speed, tab);
   };
 
   const select = (value: Tab) => {
@@ -232,11 +457,17 @@ function useSwipePages(tab: Tab, setTab: (tab: Tab) => void) {
     // while it slides out.
     if (value !== tab) sliding(true);
     setTab(value);
-    scrollerRef.current?.scrollTo({
-      left: tabs.indexOf(value) * scrollerRef.current.clientWidth,
-      behavior: motion(),
-    });
+    glideTo(tabs.indexOf(value), 0, value);
   };
 
-  return { listRef, markerRef, scrollerRef, onScroll, onSlide, select };
+  return {
+    listRef,
+    markerRef,
+    scrollerRef,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onSlide,
+    select,
+  };
 }

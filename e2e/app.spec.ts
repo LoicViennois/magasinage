@@ -1253,6 +1253,84 @@ test.describe("on a phone", () => {
     await expect(admin.getByRole("checkbox", { name: "Lait" })).toBeVisible();
   });
 
+  test("a quick short flick turns the page, and it comes to rest fast", async ({
+    browser,
+  }) => {
+    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+    await open(admin, "/");
+    await createGroup(admin, "Pichenette");
+    await addItems(admin, "Lait");
+    const members = admin.getByRole("tab", { name: "Membres" });
+    const viewport = admin.viewportSize();
+    if (!viewport) throw new Error("no viewport");
+    const y = viewport.height / 2;
+    const x0 = viewport.width - 40;
+    // A quarter of the screen, quickly: not halfway, yet a flick.
+    const x1 = x0 - viewport.width / 4;
+
+    const cdp = await admin.context().newCDPSession(admin);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x?: number) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: x === undefined ? [] : [{ x, y }],
+      });
+    await touch("touchStart", x0);
+    for (let i = 1; i <= 4; i++) {
+      await touch("touchMove", x0 + ((x1 - x0) * i) / 4);
+    }
+    // Followed in the page, frame by frame, from letting go until the
+    // members page is at rest and its tab chosen.
+    const glide = admin.evaluate(
+      () =>
+        new Promise<{
+          ms: number;
+          xs: Array<number>;
+          heights: Array<number>;
+        }>((resolve) => {
+          const letGo = performance.now();
+          const page = document.querySelectorAll("[data-slot=tabs-content]")[1];
+          const tab = document.querySelectorAll("[role=tab]")[1];
+          const xs: Array<number> = [];
+          // The page coming in keeps its height all along, to the end.
+          const heights: Array<number> = [];
+          new ResizeObserver(([entry]) => {
+            heights.push(entry.contentRect.height);
+          }).observe(page);
+          const check = () => {
+            const x = page.getBoundingClientRect().x;
+            xs.push(x);
+            if (
+              Math.abs(x) < 1 &&
+              tab.getAttribute("aria-selected") === "true"
+            ) {
+              const ms = performance.now() - letGo;
+              // A few frames more, to see the page once at rest.
+              setTimeout(() => resolve({ ms, xs, heights }), 200);
+            } else {
+              requestAnimationFrame(check);
+            }
+          };
+          requestAnimationFrame(check);
+        }),
+    );
+    await touch("touchEnd");
+    const { ms, xs, heights } = await glide;
+    // Well under half a second.
+    expect(ms).toBeLessThan(500);
+    // It goes on from where the finger left it, always towards the left,
+    // without a jump.
+    expect(xs[0]).toBeGreaterThan(viewport.width / 2);
+    for (let i = 1; i < xs.length; i++) {
+      expect(xs[i]).toBeLessThanOrEqual(xs[i - 1] + 0.5);
+      expect(xs[i - 1] - xs[i]).toBeLessThan(viewport.width / 4);
+    }
+    expect(Math.min(...heights)).toBeGreaterThan(100);
+    await expect(members).toHaveAttribute("aria-selected", "true");
+    await expect(
+      admin.getByRole("heading", { name: "1 membre" }),
+    ).toBeVisible();
+  });
+
   test("the round button stays on screen above the sliding pages", async ({
     browser,
   }) => {
@@ -1490,18 +1568,22 @@ test.describe("on a phone", () => {
     // the tab settles: a tap right after a swipe creates a link.
     const past = viewport.width / 4;
     await touch("touchMove", past);
-    const state = await admin.evaluate(() => ({
-      listSelected: document
-        .querySelector("[role=tab]")
-        ?.getAttribute("aria-selected"),
-      label: document
-        .querySelector("[data-slot=round-button]")
-        ?.getAttribute("aria-label"),
-    }));
-    expect(state).toEqual({
-      listSelected: "true",
-      label: "Nouveau lien d’invitation",
-    });
+    // The finger's last move reaches the page with the next frame.
+    await expect
+      .poll(() =>
+        admin.evaluate(() => ({
+          listSelected: document
+            .querySelector("[role=tab]")
+            ?.getAttribute("aria-selected"),
+          label: document
+            .querySelector("[data-slot=round-button]")
+            ?.getAttribute("aria-label"),
+        })),
+      )
+      .toEqual({
+        listSelected: "true",
+        label: "Nouveau lien d’invitation",
+      });
 
     // Back where it started, then let go: the + is whole again.
     for (let i = 1; i <= 8; i++) {
