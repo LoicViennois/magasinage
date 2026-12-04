@@ -62,7 +62,7 @@ export const Route = createRootRouteWithContext<{
   }),
   beforeLoad: async (ctx) => {
     if (typeof window !== "undefined") {
-      return { ...(await getClientAuth()), shell: false };
+      return { ...(await getClientAuth()), shell: false, rendered: false };
     }
     const { token, shell } = await getAuth();
 
@@ -74,7 +74,13 @@ export const Route = createRootRouteWithContext<{
       ctx.context.convexQueryClient.serverHttpClient?.setAuth(token);
     }
 
-    return { isAuthenticated: !!token, token, shell, offline: false };
+    return {
+      isAuthenticated: !!token,
+      token,
+      shell,
+      offline: false,
+      rendered: true,
+    };
   },
   component: RootComponent,
   shellComponent: RootDocument,
@@ -82,8 +88,10 @@ export const Route = createRootRouteWithContext<{
 
 function RootComponent() {
   const context = useRouteContext({ from: Route.id });
-  // The app shell knows nobody: the browser decides (see _authed.tsx).
-  if (!context.shell) {
+  // Only a token the server read from the cookies is known. The app shell
+  // knows nobody, and in the browser `token: null` can mean "not known yet"
+  // (session.ts): priming with it would read as signed out on the next page.
+  if (context.rendered && !context.shell) {
     primeAuthToken(context.token);
   }
   useEffect(() => {

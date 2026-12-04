@@ -83,6 +83,8 @@ Au retour du réseau, les données se mettent à jour d'elles-mêmes, le bandeau
 disparaît et la 📝 _liste_ redevient modifiable.
 Quand le réseau répond lentement, l'app affiche aussi d'abord ces données,
 sans attendre.
+Ouverte ainsi, l'app garde la personne connectée : elle passe d'une page à
+l'autre, y compris avec le bouton retour, sans repasser par la connexion.
 
 La page « Hors connexion » est dans la langue de l'app, au lieu de l'erreur
 du navigateur. Elle propose de réessayer et recharge la page d'elle-même au
@@ -113,6 +115,13 @@ Scénario : perdre le réseau pendant ses courses
   Quand le réseau revient
   Alors le bandeau disparaît
   Et je peux cocher « Lait »
+
+Scénario : naviguer après avoir rouvert l'app
+  Étant donné que je suis connecté et que j'ai un 👥 groupe
+  Quand je rouvre l'app sur mes 👥 groupes
+  Et que j'ouvre la 📝 liste de ce 👥 groupe
+  Et que je reviens en arrière
+  Alors je vois mes 👥 groupes, sans repasser par la connexion
 
 Scénario : ouvrir une page qui a besoin du réseau
   Étant donné que j'ai déjà ouvert l'app

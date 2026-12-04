@@ -131,6 +131,28 @@ test("a signed-in person who loses the network with the list open can no longer 
   await expect(milk).toBeEnabled();
 });
 
+test("a signed-in person who reopens the app stays signed in while going back and forth @UI-007 @ACC-007", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await signInWithServiceWorker(page);
+  const listUrl = await openListWithMilk(page);
+  const groups = page.getByRole("heading", { level: 1, name: "Vos groupes" });
+
+  // Reopened, the app starts from the shell kept by the service worker.
+  await page.goto("/");
+  await expect(groups).toBeVisible();
+  await page.locator(`a[href="${new URL(listUrl).pathname}"]`).click();
+  await expect(page.getByRole("checkbox", { name: "Lait" })).toBeVisible();
+  await page.goBack();
+  await expect(groups).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole("checkbox", { name: "Lait" })).toBeVisible();
+  await page.goBack();
+  await expect(groups).toBeVisible();
+  await expect(page).not.toHaveURL(/\/login/);
+});
+
 test("signing out removes the lists from the device @UI-007", async ({
   browser,
 }) => {
