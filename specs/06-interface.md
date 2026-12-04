@@ -77,8 +77,10 @@ qu'elle montre alors dépend de la page et de la personne.
 Avec les données de la dernière connexion, le bandeau indique que l'app est
 hors connexion et de quand datent ces données. Tant que l'app n'a pas pu
 joindre le serveur, on ne peut ni ajouter, ni cocher, ni supprimer, ni
-déplacer un 🛒 _élément_. Au retour du réseau, les données se mettent à jour
-d'elles-mêmes, le bandeau disparaît et la 📝 _liste_ redevient modifiable.
+déplacer un 🛒 _élément_. C'est aussi le cas quand le réseau se coupe
+alors que l'app est déjà ouverte, et quand on recharge la page sans réseau.
+Au retour du réseau, les données se mettent à jour d'elles-mêmes, le bandeau
+disparaît et la 📝 _liste_ redevient modifiable.
 Quand le réseau répond lentement, l'app affiche aussi d'abord ces données,
 sans attendre.
 
@@ -96,6 +98,18 @@ Scénario : ouvrir une 📝 liste sans réseau
   Alors je vois « Lait »
   Et un bandeau indique que je suis hors connexion
   Et je ne peux pas cocher « Lait »
+  Quand le réseau revient
+  Alors le bandeau disparaît
+  Et je peux cocher « Lait »
+
+Scénario : perdre le réseau pendant ses courses
+  Étant donné que j'ai ouvert la 📝 liste d'un 👥 groupe qui contient « Lait »
+  Quand je n'ai plus de réseau
+  Alors un bandeau indique que je suis hors connexion
+  Et je ne peux pas cocher « Lait »
+  Quand je recharge la page toujours sans réseau
+  Alors je vois « Lait »
+  Et un bandeau indique que je suis hors connexion
   Quand le réseau revient
   Alors le bandeau disparaît
   Et je peux cocher « Lait »

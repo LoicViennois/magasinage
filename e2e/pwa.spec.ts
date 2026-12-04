@@ -107,6 +107,30 @@ test("a signed-in person opens their list without network, read-only until it is
   await expect(milk).toBeHidden();
 });
 
+test("a signed-in person who loses the network with the list open can no longer change it, even after a reload @UI-007", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await signInWithServiceWorker(page);
+  await openListWithMilk(page);
+  const milk = page.getByRole("checkbox", { name: "Lait" });
+  const banner = page.getByRole("status").filter({ hasText: "Hors connexion" });
+  await expect(milk).toBeEnabled();
+
+  await page.context().setOffline(true);
+  await expect(banner).toBeVisible();
+  await expect(milk).toBeDisabled();
+
+  await page.reload();
+  await expect(milk).toBeVisible();
+  await expect(banner).toBeVisible();
+  await expect(milk).toBeDisabled();
+
+  await page.context().setOffline(false);
+  await expect(banner).toBeHidden({ timeout: 30_000 });
+  await expect(milk).toBeEnabled();
+});
+
 test("signing out removes the lists from the device @UI-007", async ({
   browser,
 }) => {
