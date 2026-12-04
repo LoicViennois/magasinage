@@ -80,7 +80,7 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
 
       {items.active.length === 0 ? (
         // One item tall, so checking the last item moves nothing below.
-        <p className="flex min-h-14 items-center gap-4 rounded-3xl border border-dashed border-input box-content pl-5 text-[1.0625rem] text-muted-foreground">
+        <p className="flex min-h-11 items-center gap-4 rounded-3xl border border-dashed border-input box-content pl-5 text-[1.0625rem] text-muted-foreground">
           <ShoppingBasket aria-hidden="true" className="size-6 shrink-0" />
           {m.items.empty}
         </p>
@@ -481,7 +481,7 @@ function SortableItemRow({ item }: { item: ListItem }) {
           {...listeners}
           disabled={!live}
           aria-label={m.items.move(item.text)}
-          className="cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
+          className="size-11 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
         >
           <GripVertical aria-hidden="true" className="size-5" />
         </Button>
@@ -557,12 +557,12 @@ function ItemRow({
     >
       <label
         className={cn(
-          "flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2",
+          "flex min-h-11 min-w-0 flex-1 items-center gap-3 py-1",
           live && "cursor-pointer",
         )}
       >
         <Checkbox
-          className="size-6 rounded-[7px] border-2"
+          className="size-5 rounded-[6px] border-2"
           checked={item.completed}
           disabled={!live}
           onCheckedChange={(checked) =>
@@ -589,9 +589,9 @@ function ItemRow({
       {handle}
       <Button
         variant="ghost"
-        size="icon-sm"
+        size="icon"
         aria-label={m.items.remove(item.text)}
-        className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+        className="size-11 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
         disabled={!live}
         onClick={() => void remove({ itemId: item._id }).catch(notifyError)}
       >
