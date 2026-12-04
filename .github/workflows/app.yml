@@ -66,6 +66,10 @@ jobs:
 
       - name: Build application
         run: pnpm run build
+        env:
+          # The build prerenders the app shell, which needs a Convex address
+          # but never contacts it.
+          VITE_CONVEX_URL: https://build-check.convex.cloud
 
   e2e:
     name: End-to-end and accessibility

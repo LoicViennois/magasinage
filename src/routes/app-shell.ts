@@ -3,12 +3,13 @@ import { createFileRoute } from "@tanstack/react-router";
 
 /**
  * The app shell that the service worker opens signed-in pages with (spec
- * UI-007). The build prerenders it next to the static files, after the
- * server's list of static files is made (vite.config.ts): hosts that serve
- * the static folder first (Vercel) never reach this route, and a Node server
- * (`node .output/server/index.mjs`, the e2e tests) reads the file here.
+ * UI-007). The build prerenders it after the server is bundled, and
+ * scripts/bundle-app-shell.mjs copies it next to the server entry, so it is
+ * served from there on every host: Vercel does not serve a static file
+ * written that late, and a Node server does not list it among its static
+ * files either.
  */
-export const Route = createFileRoute("/app-shell.html")({
+export const Route = createFileRoute("/app-shell")({
   server: {
     handlers: {
       GET: async () => {
@@ -17,9 +18,7 @@ export const Route = createFileRoute("/app-shell.html")({
           if (!main) {
             throw new Error("Not a built server");
           }
-          const html = await readFile(
-            new URL("../public/app-shell.html", main),
-          );
+          const html = await readFile(new URL("./app-shell.html", main));
           return new Response(html, {
             headers: {
               "Content-Type": "text/html; charset=utf-8",

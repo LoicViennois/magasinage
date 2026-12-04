@@ -25,6 +25,7 @@ import type { OptionalRestArgsOrSkip } from "convex/react";
 import { getFunctionName } from "convex/server";
 import type { FunctionReference, FunctionReturnType } from "convex/server";
 import type { Value } from "convex/values";
+import { watchConnectionLoss } from "./connection";
 import { queryKey, readQuery, writeQuery } from "./storage";
 
 type Query = FunctionReference<"query">;
@@ -43,7 +44,7 @@ function subscribeToNetwork(onChange: () => void) {
   };
 }
 
-/** False as soon as the phone says it has no network (airplane mode). */
+/** False while the phone says it has no network (airplane mode). */
 function useOnline() {
   return useSyncExternalStore(
     subscribeToNetwork,
@@ -53,17 +54,15 @@ function useOnline() {
 }
 
 /**
- * How long the connection to the server may drop before the app treats the
- * data as no longer live: it reconnects on its own after a short blip.
+ * False once the server has been out of reach for longer than
+ * RECONNECT_GRACE_MS with the page in view (see watchConnectionLoss): the
+ * phone has no network, or the connection to the server is down. The
+ * session stays confirmed meanwhile, so it does not say on its own that
+ * changes would reach the server. A phone coming out of sleep reconnects
+ * within that time, without the app going read-only.
  */
-export const RECONNECT_GRACE_MS = 2500;
-
-/**
- * False once the connection to the server has been down for longer than
- * RECONNECT_GRACE_MS. The session stays confirmed while it is down, so the
- * session alone does not say that changes would reach the server.
- */
-function useConnected() {
+function useReachable() {
+  const online = useOnline();
   const convex = useConvex();
   const subscribe = useCallback(
     (onChange: () => void) => convex.subscribeToConnectionState(onChange),
@@ -74,15 +73,15 @@ function useConnected() {
     () => convex.connectionState().isWebSocketConnected,
     () => true,
   );
+  const up = online && connected;
   const [lost, setLost] = useState(false);
   useEffect(() => {
-    if (connected) {
+    if (up) {
       setLost(false);
       return;
     }
-    const timer = setTimeout(() => setLost(true), RECONNECT_GRACE_MS);
-    return () => clearTimeout(timer);
-  }, [connected]);
+    return watchConnectionLoss(document, () => setLost(true));
+  }, [up]);
   return !lost;
 }
 
@@ -93,9 +92,8 @@ function useConnected() {
  */
 export function useIsLive() {
   const hasSession = useHasSession();
-  const online = useOnline();
-  const connected = useConnected();
-  return hasSession && online && connected;
+  const reachable = useReachable();
+  return hasSession && reachable;
 }
 
 // Queries wait for the session only: a dropped connection keeps them

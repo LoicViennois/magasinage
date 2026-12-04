@@ -10,7 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthedRouteImport } from './routes/_authed'
-import { Route as AppShellDothtmlRouteImport } from './routes/app-shell[.]html'
+import { Route as AppShellRouteImport } from './routes/app-shell'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
@@ -28,9 +28,9 @@ const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppShellDothtmlRoute = AppShellDothtmlRouteImport.update({
-  id: '/app-shell.html',
-  path: '/app-shell.html',
+const AppShellRoute = AppShellRouteImport.update({
+  id: '/app-shell',
+  path: '/app-shell',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -96,7 +96,7 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
-  '/app-shell.html': typeof AppShellDothtmlRoute
+  '/app-shell': typeof AppShellRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
@@ -110,7 +110,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesByTo {
-  '/app-shell.html': typeof AppShellDothtmlRoute
+  '/app-shell': typeof AppShellRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
@@ -127,7 +127,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authed': typeof AuthedRouteWithChildren
-  '/app-shell.html': typeof AppShellDothtmlRoute
+  '/app-shell': typeof AppShellRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
@@ -145,7 +145,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/app-shell.html'
+    | '/app-shell'
     | '/forgot-password'
     | '/login'
     | '/manifest.webmanifest'
@@ -159,7 +159,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/app-shell.html'
+    | '/app-shell'
     | '/forgot-password'
     | '/login'
     | '/manifest.webmanifest'
@@ -175,7 +175,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_authed'
-    | '/app-shell.html'
+    | '/app-shell'
     | '/forgot-password'
     | '/login'
     | '/manifest.webmanifest'
@@ -192,7 +192,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AuthedRoute: typeof AuthedRouteWithChildren
-  AppShellDothtmlRoute: typeof AppShellDothtmlRoute
+  AppShellRoute: typeof AppShellRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
@@ -213,11 +213,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/app-shell.html': {
-      id: '/app-shell.html'
-      path: '/app-shell.html'
-      fullPath: '/app-shell.html'
-      preLoaderRoute: typeof AppShellDothtmlRouteImport
+    '/app-shell': {
+      id: '/app-shell'
+      path: '/app-shell'
+      fullPath: '/app-shell'
+      preLoaderRoute: typeof AppShellRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -324,7 +324,7 @@ const AuthedRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   AuthedRoute: AuthedRouteWithChildren,
-  AppShellDothtmlRoute: AppShellDothtmlRoute,
+  AppShellRoute: AppShellRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,

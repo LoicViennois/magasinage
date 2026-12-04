@@ -2,12 +2,9 @@ import { useEffect, useState } from "react";
 import { CloudOff } from "lucide-react";
 import { appConfig } from "#/config";
 import { m } from "#/i18n";
+import { watchConnectionLoss } from "./connection";
 import { useIsLive } from "./queries";
 import { lastSyncedAt } from "./storage";
-
-// A normal launch confirms the session within a second or two: the banner
-// only shows when it takes longer, or right away when the phone is offline.
-const GRACE_MS = 2500;
 
 /**
  * Says that the page shows the data saved on the device, from when, and
@@ -26,10 +23,13 @@ export function OfflineBanner() {
     if (!navigator.onLine) {
       show();
     }
-    const timer = setTimeout(show, GRACE_MS);
+    // A normal launch confirms the session within a second or two: the
+    // banner only shows when it takes longer, counting the time the page is
+    // in view, or right away when the phone is offline.
+    const stop = watchConnectionLoss(document, show);
     window.addEventListener("offline", show);
     return () => {
-      clearTimeout(timer);
+      stop();
       window.removeEventListener("offline", show);
     };
   }, [live]);

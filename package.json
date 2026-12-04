@@ -18,7 +18,7 @@
     "dev": "convex dev --start 'pnpm run auth:setup && vite dev --open'",
     "auth:setup": "node scripts/setup-auth.mjs",
     "db:clear": "node scripts/clear-dev-db.mjs",
-    "build": "vite build",
+    "build": "vite build && node scripts/bundle-app-shell.mjs",
     "check": "prettier --check .",
     "lint": "eslint",
     "format": "prettier --write . && eslint --fix",

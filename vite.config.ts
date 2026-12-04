@@ -29,7 +29,7 @@ function buildRevision() {
 }
 
 /** The app shell: the root route alone, rendered at build time for no one. */
-const SHELL_URL = "/app-shell.html";
+const SHELL_URL = "/app-shell";
 
 /**
  * Service worker (see src/features/pwa/register.ts). TanStack Start builds
@@ -86,7 +86,7 @@ function pwa(): Array<Plugin> {
                 ignoreSearch: true,
                 ignoreVary: true,
               });
-            const shell = await cached("/app-shell.html");
+            const shell = await cached("/app-shell");
             if (shell) {
               return shell;
             }
@@ -138,7 +138,7 @@ const config = defineConfig({
           path: "/",
           prerender: {
             enabled: true,
-            outputPath: SHELL_URL.replace(/\.html$/, ""),
+            outputPath: SHELL_URL,
             autoSubfolderIndex: false,
             crawlLinks: false,
             headers: { "X-TSS_SHELL": "true" },
