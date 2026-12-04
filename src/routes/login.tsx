@@ -1,9 +1,11 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { AuthLayout } from "#/features/auth/auth-layout";
 import { sanitizeRedirect } from "#/features/auth/redirect";
 import { needsAdmin } from "#/features/auth/setup-status";
 import { SignInForm } from "#/features/auth/sign-in-form";
 import { m } from "#/i18n";
+import { authClient } from "#/lib/auth-client";
 
 type LoginSearch = { redirect?: string };
 
@@ -32,6 +34,7 @@ export const Route = createFileRoute("/login")({
 function LoginPage() {
   const search = Route.useSearch();
   const redirectTo = sanitizeRedirect(search.redirect);
+  useLeaveWhenSignedIn(redirectTo);
 
   return (
     <AuthLayout
@@ -41,4 +44,20 @@ function LoginPage() {
       <SignInForm redirectTo={redirectTo} />
     </AuthLayout>
   );
+}
+
+/**
+ * Someone already signed in who comes back here, with the back button for
+ * instance, goes on to the requested page (spec ACC-007). Guests stay: they
+ * come here to sign in to an existing account.
+ */
+function useLeaveWhenSignedIn(redirectTo: string) {
+  const { data } = authClient.useSession();
+  const signedIn = data != null && data.user.isAnonymous !== true;
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (signedIn) {
+      void navigate({ href: redirectTo, replace: true });
+    }
+  }, [signedIn, redirectTo, navigate]);
 }

@@ -52,6 +52,27 @@ test.describe("signed out", () => {
     );
   });
 
+  test("going back to the sign-in page once signed in opens the requested page @ACC-007", async ({
+    browser,
+  }) => {
+    const page = await newUserPage(browser);
+    await open(page, "/account");
+    await page.getByLabel("E-mail", { exact: true }).first().fill(ADMIN.email);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(ADMIN.password);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Compte" }),
+    ).toBeVisible();
+
+    // A sign-in page left in the history, as after a sign-in link opened
+    // in the installed app.
+    await open(page, "/login?redirect=%2Faccount");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Compte" }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/account$/);
+  });
+
   test("strangers cannot create an account @ACC-001 @ACC-002", async ({
     page,
   }) => {

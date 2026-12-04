@@ -81,7 +81,9 @@ de 👥 _groupe_, créer de ✉️ _lien d'invitation_, ni devenir
 
 Une page protégée redirige vers la connexion, puis revient à la page
 demandée. Si la page demandée est la connexion elle-même, on arrive sur
-l'accueil. Côté serveur, tout appel anonyme est refusé (`UNAUTHENTICATED`).
+l'accueil. Une personne déjà connectée qui revient sur la connexion, par
+exemple avec le bouton retour, arrive directement sur la page demandée ; seul
+un 🎟️ _invité_ y reste, pour se connecter à un 👤 _compte_ existant. Côté serveur, tout appel anonyme est refusé (`UNAUTHENTICATED`).
 
 ## ACC-008 — Réinitialiser son mot de passe
 
