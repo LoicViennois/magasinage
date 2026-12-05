@@ -204,6 +204,8 @@ export const fr: Messages = {
     clearCompleted: "Effacer les éléments faits",
     markDone: (text: string) => `Marquer « ${text} » comme fait`,
     remove: (text: string) => `Retirer « ${text} »`,
+    removed: (text: string) => `« ${text} » retiré`,
+    undo: "Annuler",
     move: (text: string) => `Déplacer « ${text} »`,
     moveInstructions:
       "Pour déplacer un élément, appuyez sur Espace ou Entrée, puis sur les flèches haut et bas. Appuyez de nouveau sur Espace ou Entrée pour le déposer, ou sur Échap pour annuler.",

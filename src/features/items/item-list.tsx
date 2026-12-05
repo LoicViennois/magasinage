@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import {
   DndContext,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCenter,
   useSensor,
   useSensors,
@@ -21,7 +22,6 @@ import { useMutation } from "convex/react";
 import type { OptimisticLocalStore } from "convex/browser";
 import {
   ChevronRight,
-  GripVertical,
   Plus,
   ShoppingBasket,
   Sparkles,
@@ -40,6 +40,7 @@ import { Button } from "#/components/ui/button";
 import { Checkbox } from "#/components/ui/checkbox";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
+import { toast } from "#/components/ui/toast";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
 import { notifyError } from "#/lib/notify";
@@ -129,10 +130,10 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
           <ul
             id="completed-items"
             hidden={!showCompleted}
-            className="divide-y divide-dashed rounded-3xl border border-dashed border-input"
+            className="divide-y divide-dashed overflow-hidden rounded-3xl border border-dashed border-input"
           >
             {items.completed.map((item) => (
-              <ItemRow key={item._id} item={item} />
+              <ItemRow key={item._id} item={item} surface="bg-background" />
             ))}
           </ul>
         </section>
@@ -350,10 +351,20 @@ const verticalAutoScroll = {
   },
 };
 
+/** How long a finger rests on a row before the row follows it, in ms. */
+const HOLD_TO_DRAG = { delay: 250, tolerance: 8 };
+
+/** A short buzz marks the pick-up (Safari has no vibration). */
+function buzz() {
+  if ("vibrate" in navigator) {
+    navigator.vibrate(10);
+  }
+}
+
 /**
- * The items to do, in the group's shared order. Only the handle starts a
- * drag: it takes the touch for itself (`touch-none`), so the rest of the
- * row still scrolls the page and swipes between tabs.
+ * The items to do, in the group's shared order. A finger drags a row after
+ * resting on its label for a moment (with a buzz); moving sooner scrolls the
+ * page or slides the row away. The keyboard moves a row from its label.
  */
 function ActiveItems({
   groupId,
@@ -386,8 +397,10 @@ function ActiveItems({
     },
   );
   const sensors = useSensors(
-    // A few pixels of travel, so a tap on the handle is not a drag.
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    // Moving before the delay is scrolling or sliding instead, for a mouse
+    // and for a finger alike.
+    useSensor(MouseSensor, { activationConstraint: HOLD_TO_DRAG }),
+    useSensor(TouchSensor, { activationConstraint: HOLD_TO_DRAG }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
     }),
@@ -418,6 +431,7 @@ function ActiveItems({
       collisionDetection={closestCenter}
       modifiers={[verticalOnly]}
       autoScroll={verticalAutoScroll}
+      onDragStart={buzz}
       onDragEnd={onDragEnd}
       accessibility={{
         screenReaderInstructions: { draggable: m.items.moveInstructions },
@@ -446,8 +460,12 @@ function ActiveItems({
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <ul className="divide-y divide-dashed overflow-hidden rounded-3xl border bg-card">
-          {items.map((item) => (
-            <SortableItemRow key={item._id} item={item} />
+          {items.map((item, index) => (
+            <SortableItemRow
+              key={item._id}
+              item={item}
+              nextId={items[index + 1]?._id ?? null}
+            />
           ))}
         </ul>
       </SortableContext>
@@ -455,7 +473,13 @@ function ActiveItems({
   );
 }
 
-function SortableItemRow({ item }: { item: ListItem }) {
+function SortableItemRow({
+  item,
+  nextId,
+}: {
+  item: ListItem;
+  nextId: Id<"items"> | null;
+}) {
   const live = useIsLive();
   const {
     attributes,
@@ -469,23 +493,23 @@ function SortableItemRow({ item }: { item: ListItem }) {
   return (
     <ItemRow
       item={item}
+      nextId={nextId}
+      dragging={isDragging}
+      // The label is the drag zone, and what the keyboard moves.
+      dragZone={
+        live
+          ? {
+              ref: setActivatorNodeRef,
+              ...attributes,
+              ...(listeners as React.HTMLAttributes<HTMLDivElement>),
+              "aria-label": m.items.move(item.text),
+              className: "cursor-grab active:cursor-grabbing",
+            }
+          : undefined
+      }
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(isDragging && "relative z-10 bg-card shadow-lg")}
-      handle={
-        <Button
-          ref={setActivatorNodeRef}
-          variant="ghost"
-          size="icon"
-          {...attributes}
-          {...listeners}
-          disabled={!live}
-          aria-label={m.items.move(item.text)}
-          className="size-11 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
-        >
-          <GripVertical aria-hidden="true" className="size-5" />
-        </Button>
-      }
     />
   );
 }
@@ -502,18 +526,50 @@ function setItems(
   });
 }
 
+/** How far a row slides to the left when the keyboard reaches its trash, in px. */
+const REVEAL_PX = 80;
+/** A finger has to travel this far before it is a swipe, in px. */
+const SWIPE_SLOP_PX = 8;
+/** A row slid past this share of its width is removed when let go. */
+const REMOVE_SHARE = 0.4;
+/** Or a flick faster than this (px per ms), once past a short distance. */
+const REMOVE_FLICK = 0.6;
+/** How long the row takes to leave, in ms. */
+const LEAVE_MS = 160;
+/** How long a checked item stays, crossed off in place, before it moves, in ms. */
+const CROSS_OFF_MS = 320;
+
+/**
+ * An item row. Sliding it to the left with a finger follows the finger over a
+ * red background; let go past 40% of the width (or with a flick) and the item
+ * is removed, with a toast to undo. Short of that, the row springs back.
+ * The trash button stays behind the row for the keyboard and screen readers:
+ * focusing it slides the row a little open.
+ */
 function ItemRow({
   item,
   ref,
   style,
   className,
-  handle,
+  nextId,
+  dragging = false,
+  dragZone,
+  surface = "bg-card",
 }: {
   item: ListItem;
+  /** The row is being dragged. */
+  dragging?: boolean;
+  /** Makes the label the zone that picks the row up; none for a done item. */
+  dragZone?: React.HTMLAttributes<HTMLDivElement> & {
+    ref?: React.Ref<HTMLDivElement>;
+  };
+  /** The item to do that follows this one, to put it back before it. */
+  nextId?: Id<"items"> | null;
   ref?: React.Ref<HTMLLIElement>;
   style?: React.CSSProperties;
   className?: string;
-  handle?: React.ReactNode;
+  /** The row's background, which hides the trash until it slides. */
+  surface?: string;
 }) {
   const args = { groupId: item.groupId };
   const emoji = item.emoji;
@@ -545,58 +601,268 @@ function ItemRow({
     },
   );
 
+  const addItem = useMutation(api.items.add);
+  const moveItem = useMutation(api.items.move);
+
+  /** Removes the item, and offers to put it back where it was. */
+  const removeWithUndo = () => {
+    const { text, completed } = item;
+    void remove({ itemId: item._id })
+      .then(() => {
+        // The toast stays while it slides away: a second tap must not add
+        // the item a second time.
+        let restored = false;
+        const toastId = toast.add({
+          title: m.items.removed(text),
+          timeout: 6000,
+          actionProps: {
+            children: m.items.undo,
+            onClick: () => {
+              if (restored) return;
+              restored = true;
+              toast.close(toastId);
+              // Back before the item that followed it, if that one is still
+              // there; otherwise at the end of the list.
+              void addItem({ groupId: item.groupId, text })
+                .then(async (itemId) => {
+                  if (completed) {
+                    await setCompleted({ itemId, completed: true });
+                  } else if (nextId !== undefined) {
+                    await moveItem({ itemId, beforeItemId: nextId }).catch(
+                      () => undefined,
+                    );
+                  }
+                })
+                .catch(notifyError);
+            },
+          },
+        });
+      })
+      .catch(notifyError);
+  };
+
+  const row = useRef<HTMLLIElement>(null);
+  // While a finger drags the row, or the row leaves: how far it has slid.
+  const [sliding, setSliding] = useState<number | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const swipe = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    swiping: boolean;
+    width: number;
+    last: number;
+    lastTime: number;
+    velocity: number;
+  }>(undefined);
+  const justSwiped = useRef(false);
+  // A checked item is crossed off where it stands, then moves to the done list.
+  const [crossing, setCrossing] = useState(false);
+  const crossTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const check = (checked: boolean) => {
+    clearTimeout(crossTimer.current);
+    const motion = !window.matchMedia("(prefers-reduced-motion: reduce)")
+      .matches;
+    if (checked && !item.completed && motion) {
+      setCrossing(true);
+      crossTimer.current = setTimeout(() => {
+        setCrossing(false);
+        void setCompleted({ itemId: item._id, completed: true }).catch(
+          notifyError,
+        );
+      }, CROSS_OFF_MS);
+      return;
+    }
+    // Checked again before the pen is lifted: the item stays.
+    setCrossing(false);
+    if (checked !== item.completed) {
+      void setCompleted({ itemId: item._id, completed: checked }).catch(
+        notifyError,
+      );
+    }
+  };
+
+  const onPointerDown = (event: React.PointerEvent) => {
+    if (
+      !live ||
+      leaving ||
+      swipe.current ||
+      (event.pointerType === "mouse" && event.button !== 0) ||
+      (event.target as Element).closest("[data-no-swipe]")
+    ) {
+      return;
+    }
+    swipe.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      swiping: false,
+      width: row.current?.clientWidth ?? 0,
+      last: 0,
+      lastTime: event.timeStamp,
+      velocity: 0,
+    };
+  };
+  const onPointerMove = (event: React.PointerEvent<HTMLElement>) => {
+    const s = swipe.current;
+    if (!s || s.id !== event.pointerId) {
+      return;
+    }
+    // Picked up for a drag: the row follows the drag, not the slide.
+    if (dragging && !s.swiping) {
+      swipe.current = undefined;
+      return;
+    }
+    const dx = event.clientX - s.x;
+    const dy = event.clientY - s.y;
+    if (!s.swiping) {
+      if (Math.abs(dx) < SWIPE_SLOP_PX && Math.abs(dy) < SWIPE_SLOP_PX) {
+        return;
+      }
+      // Mostly up or down, the page scrolls; to the right, the row stays.
+      if (Math.abs(dy) >= Math.abs(dx) || dx > 0) {
+        swipe.current = undefined;
+        return;
+      }
+      s.swiping = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    const position = Math.min(0, Math.max(-s.width, dx));
+    const elapsed = event.timeStamp - s.lastTime;
+    if (elapsed > 0) {
+      s.velocity = (position - s.last) / elapsed;
+      s.last = position;
+      s.lastTime = event.timeStamp;
+    }
+    setSliding(position);
+  };
+  const onPointerUp = (event: React.PointerEvent) => {
+    const s = swipe.current;
+    if (!s || s.id !== event.pointerId) {
+      return;
+    }
+    swipe.current = undefined;
+    if (!s.swiping) {
+      return;
+    }
+    // The click that follows the lift must not check the item.
+    justSwiped.current = true;
+    setTimeout(() => (justSwiped.current = false), 0);
+    const position = sliding ?? 0;
+    const far =
+      event.type === "pointerup" && position < -s.width * REMOVE_SHARE;
+    const flick =
+      event.type === "pointerup" &&
+      s.velocity < -REMOVE_FLICK &&
+      position < -SWIPE_SLOP_PX * 4;
+    if (!far && !flick) {
+      setSliding(null);
+      return;
+    }
+    // Out of the way, then removed (the list closes the gap).
+    setLeaving(true);
+    setSliding(-s.width);
+    setTimeout(removeWithUndo, LEAVE_MS);
+  };
+
+  const offset = sliding ?? (focused ? -REVEAL_PX : 0);
+
   return (
     <li
-      ref={ref}
+      ref={(node) => {
+        row.current = node;
+        if (typeof ref === "function") {
+          ref(node);
+        } else if (ref) {
+          ref.current = node;
+        }
+      }}
       style={style}
-      className={cn(
-        "flex items-center pr-2 pl-5",
-        handle ? "gap-1" : "gap-2",
-        className,
-      )}
+      className={cn("relative overflow-hidden", className)}
     >
-      <label
+      <div
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onClickCapture={(event) => {
+          if (justSwiped.current) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
+        style={{
+          transform: `translateX(${offset}px)`,
+          // Under the finger: no easing, or the row lags behind it.
+          transitionDuration: leaving
+            ? `${LEAVE_MS}ms`
+            : sliding !== null
+              ? "0s"
+              : undefined,
+        }}
+        // A long press must not select text or open the context menu.
+        onContextMenu={dragZone ? (event) => event.preventDefault() : undefined}
         className={cn(
-          "flex min-h-11 min-w-0 flex-1 items-center gap-3 py-1",
-          live && "cursor-pointer",
+          "relative z-10 flex touch-pan-y items-center pl-4 pr-1 motion-safe:transition-transform",
+          dragZone && "select-none [-webkit-touch-callout:none]",
+          surface,
         )}
       >
-        <Checkbox
-          className="size-5 rounded-[6px] border-2"
-          checked={item.completed}
-          disabled={!live}
-          onCheckedChange={(checked) =>
-            void setCompleted({ itemId: item._id, completed: checked }).catch(
-              notifyError,
-            )
-          }
-        />
-        <span
-          aria-hidden="true"
-          data-emoji={emoji}
-          className="shrink-0 text-xl leading-none select-none before:content-[attr(data-emoji)]"
-        />
-        <span
-          className={
-            item.completed
-              ? "crossed-off truncate text-[1.0625rem] text-muted-foreground"
-              : "truncate text-[1.0625rem]"
-          }
+        <div
+          {...dragZone}
+          className={cn(
+            "flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg py-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+            dragZone?.className,
+          )}
         >
-          {item.text}
-        </span>
-      </label>
-      {handle}
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={m.items.remove(item.text)}
-        className="size-11 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-        disabled={!live}
-        onClick={() => void remove({ itemId: item._id }).catch(notifyError)}
-      >
-        <Trash2 aria-hidden="true" />
-      </Button>
+          <span
+            aria-hidden="true"
+            data-emoji={emoji}
+            className="shrink-0 text-xl leading-none select-none before:content-[attr(data-emoji)]"
+          />
+          <span
+            className={
+              item.completed || crossing
+                ? "crossed-off truncate text-[1.0625rem] text-muted-foreground"
+                : "truncate text-[1.0625rem]"
+            }
+          >
+            {item.text}
+          </span>
+        </div>
+        <label
+          className={cn(
+            "flex size-11 shrink-0 items-center justify-center",
+            live && "cursor-pointer",
+          )}
+        >
+          <Checkbox
+            className="size-5 rounded-full border-2"
+            aria-label={item.text}
+            checked={item.completed || crossing}
+            disabled={!live}
+            onCheckedChange={check}
+          />
+        </label>
+      </div>
+      {/* The red under the row, and the trash for the keyboard. */}
+      <div className="absolute inset-0 z-0 flex items-center justify-end bg-destructive text-white dark:text-neutral-900">
+        <Button
+          variant="ghost"
+          aria-label={m.items.remove(item.text)}
+          title={m.items.remove(item.text)}
+          className="h-full rounded-none text-inherit hover:bg-transparent hover:text-inherit"
+          style={{ width: REVEAL_PX }}
+          disabled={!live}
+          // Reached with the keyboard, the trash slides into view.
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onClick={removeWithUndo}
+        >
+          <Trash2 aria-hidden="true" className="size-6" />
+        </Button>
+      </div>
     </li>
   );
 }

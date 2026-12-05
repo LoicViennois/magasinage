@@ -1170,6 +1170,65 @@ test.describe("on a phone", () => {
     await expect(field).not.toHaveAttribute("data-blurs");
   });
 
+  test("sliding an item far to the left removes it, and the toast undoes it", async ({
+    browser,
+  }) => {
+    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+    await open(admin, "/");
+    await createGroup(admin, "GlisseLigne");
+    await addItems(admin, "Lait", "Pain");
+
+    const row = await itemsToDo(admin).first().boundingBox();
+    if (!row) throw new Error("no row");
+    const y = row.y + row.height / 2;
+    // A short slide springs back.
+    await swipe(admin, y, row.x + row.width - 140, row.x + row.width - 160);
+    await admin.waitForTimeout(400);
+    await expect(itemsToDo(admin)).toHaveText(["Lait", "Pain"]);
+
+    // A long one removes the item, and a toast offers to undo.
+    await swipe(admin, y, row.x + row.width - 140, row.x + 20);
+    await expect(itemsToDo(admin)).toHaveText(["Pain"]);
+    await expect(admin.getByText("« Lait » retiré")).toBeVisible();
+    // Tapping twice quickly puts the item back once, and the toast goes away.
+    await admin.getByRole("button", { name: "Annuler" }).dblclick();
+    // Back in its place, ahead of the bread.
+    await expect(itemsToDo(admin)).toHaveText(["Lait", "Pain"]);
+    await expect(admin.getByText("« Lait » retiré")).toBeHidden();
+    await admin.waitForTimeout(500);
+    await expect(itemsToDo(admin)).toHaveText(["Lait", "Pain"]);
+  });
+
+  test("a sliding row follows the finger with no lag", async ({ browser }) => {
+    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+    await open(admin, "/");
+    await createGroup(admin, "Suivi");
+    await addItems(admin, "Lait");
+
+    const row = await itemsToDo(admin).first().boundingBox();
+    if (!row) throw new Error("no row");
+    const y = row.y + row.height / 2;
+    const x = row.x + row.width / 2;
+    const cdp = await admin.context().newCDPSession(admin);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", at: number) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchEnd" ? [] : [{ x: at, y }],
+      });
+    await touch("touchStart", x);
+    await touch("touchMove", x - 30);
+    await touch("touchMove", x - 90);
+    // One frame later, the row is where the finger is, not on its way there.
+    await admin.waitForTimeout(50);
+    const slid = await itemsToDo(admin)
+      .first()
+      .locator("div.relative")
+      .first()
+      .evaluate((node) => new DOMMatrix(getComputedStyle(node).transform).m41);
+    expect(slid).toBeCloseTo(-90, 0);
+    await touch("touchEnd", x - 90);
+  });
+
   test("the round button stays on screen above the navigation bar", async ({
     browser,
   }) => {
@@ -1549,6 +1608,16 @@ function itemsToDo(page: Page) {
 }
 
 /**
+ * Removes an item. Its trash sits behind the row until a swipe or the
+ * keyboard reveals it: focusing it slides the row open.
+ */
+async function removeItem(page: Page, text: string) {
+  const trash = page.getByRole("button", { name: `Retirer « ${text} »` });
+  await trash.focus();
+  await trash.click();
+}
+
+/**
  * Drags with one finger from the center of `from` to the center of `to`,
  * through Chromium's touch events, as a phone would. `driftX` adds horizontal
  * finger drift across the drag.
@@ -1572,6 +1641,8 @@ async function touchDrag(page: Page, from: Locator, to: Locator, driftX = 0) {
       touchPoints: type === "touchEnd" ? [] : [{ x: curX, y }],
     });
   await touch("touchStart", x, fromY);
+  // A finger rests a moment on a row before the row follows it.
+  await page.waitForTimeout(400);
   for (let step = 1; step <= 10; step++) {
     await touch(
       "touchMove",
@@ -1687,6 +1758,121 @@ test("reordering by touch keeps the list tab open even with horizontal drift @IT
   await expect(itemsToDo(admin)).toHaveText(["Müesli", "Bananes"]);
 });
 
+test("resting a finger on an item picks it up with a buzz, and moving sooner slides it instead", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await admin.addInitScript(() => {
+    const buzzes: Array<unknown> = [];
+    Object.assign(window, { buzzes });
+    navigator.vibrate = (pattern) => {
+      buzzes.push(pattern);
+      return true;
+    };
+  });
+  await open(admin, "/");
+  await createGroup(admin, "Maintien");
+  await addItems(admin, "Lait", "Pain", "Oeufs");
+
+  // Resting on the label of "Oeufs", then moving up, drags it to the top.
+  await touchDrag(
+    admin,
+    admin.getByText("Oeufs", { exact: true }),
+    admin.getByText("Lait", { exact: true }),
+  );
+  await expect(itemsToDo(admin)).toHaveText(["Oeufs", "Lait", "Pain"]);
+  expect(await admin.evaluate(() => Reflect.get(window, "buzzes"))).toEqual([
+    10,
+  ]);
+
+  // Moving at once is no pick-up: the row slides, nothing is buzzed or moved.
+  const row = await itemsToDo(admin).nth(1).boundingBox();
+  if (!row) throw new Error("no row");
+  await swipe(
+    admin,
+    row.y + row.height / 2,
+    row.x + row.width - 140,
+    row.x + row.width - 170,
+  );
+  await admin.waitForTimeout(400);
+  await expect(itemsToDo(admin)).toHaveText(["Oeufs", "Lait", "Pain"]);
+  expect(await admin.evaluate(() => Reflect.get(window, "buzzes"))).toEqual([
+    10,
+  ]);
+});
+
+test("an item has a round checkbox as far from the right edge as its icon from the left", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Disposition");
+  await addItems(admin, "Lait");
+
+  const row = await itemsToDo(admin).boundingBox();
+  const emoji = await itemsToDo(admin).locator("[data-emoji]").boundingBox();
+  const checkbox = await admin
+    .getByRole("checkbox", { name: "Lait" })
+    .boundingBox();
+  if (!row || !emoji || !checkbox) throw new Error("item not shown");
+  // The checkbox is the last thing on the row, with no drag icon before it.
+  expect(emoji.x + emoji.width).toBeLessThanOrEqual(checkbox.x);
+  await expect(
+    itemsToDo(admin).locator("svg.lucide-grip-vertical"),
+  ).toHaveCount(0);
+  // Both ends of the row are as far from their edge.
+  const leftGap = emoji.x - row.x;
+  const rightGap = row.x + row.width - (checkbox.x + checkbox.width);
+  expect(Math.abs(leftGap - rightGap)).toBeLessThanOrEqual(1);
+  // The checkbox is round.
+  const round = await admin
+    .getByRole("checkbox", { name: "Lait" })
+    .evaluate(
+      (el) =>
+        parseFloat(getComputedStyle(el).borderTopLeftRadius) >=
+        el.getBoundingClientRect().width / 2,
+    );
+  expect(round).toBe(true);
+  // The trash is behind the row's right edge, not beside the content.
+  const trash = await admin
+    .getByRole("button", { name: "Retirer « Lait »" })
+    .boundingBox();
+  if (!trash) throw new Error("trash missing");
+  expect(trash.x + trash.width).toBeGreaterThanOrEqual(row.x + row.width - 1);
+
+  await admin.getByRole("checkbox", { name: "Lait" }).click();
+  await expect(admin.getByRole("button", { name: "Fait (1)" })).toBeVisible();
+  await expect(itemsToDo(admin)).toHaveCount(0);
+});
+
+test("a checked item is crossed off where it stands, then moves to the done list", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await admin.clock.install();
+  await open(admin, "/");
+  await createGroup(admin, "Barre");
+  await addItems(admin, "Lait", "Pain");
+
+  // The page's timers stand still: the pen line is drawn, the item has not left.
+  await admin.clock.pauseAt(new Date(Date.now() + 1000));
+  await admin.getByRole("checkbox", { name: "Lait" }).click();
+  await expect(admin.getByText("Lait", { exact: true })).toHaveClass(
+    /crossed-off/,
+  );
+  await expect(admin.getByRole("button", { name: /^Fait/ })).toHaveCount(0);
+
+  await admin.clock.runFor(500);
+  await expect(admin.getByRole("button", { name: "Fait (1)" })).toBeVisible();
+  await expect(itemsToDo(admin)).toHaveText(["Pain"]);
+
+  // Checking again before the pen is lifted keeps the item.
+  await admin.getByRole("checkbox", { name: "Pain" }).click();
+  await admin.getByRole("checkbox", { name: "Pain" }).click();
+  await admin.clock.runFor(500);
+  await expect(itemsToDo(admin)).toHaveText(["Pain"]);
+});
+
 test("re-added items return to their manually sorted order @ORD-001", async ({
   browser,
 }) => {
@@ -1717,9 +1903,9 @@ test("re-added items return to their manually sorted order @ORD-001", async ({
 
   // Remove both items from the idle tab (avoiding post-touchDrag pointer
   // teardown races) and wait for the deletions to sync back before re-adding.
-  await viewer.getByRole("button", { name: "Retirer « Œufs »" }).click();
+  await removeItem(viewer, "Œufs");
   await expect(itemsToDo(admin)).toHaveText(["Yaourt soja"]);
-  await viewer.getByRole("button", { name: "Retirer « Yaourt soja »" }).click();
+  await removeItem(viewer, "Yaourt soja");
   await expect(admin.getByText("La liste est vide.")).toBeVisible();
 
   await addItems(admin, "Œufs", "Yaourt soja");
@@ -1907,16 +2093,16 @@ test("hitting + suggests common items, excludes active ones, and prioritizes ite
   await sheet.getByRole("button", { name: "Terminé" }).click();
   await expect(admin.getByRole("checkbox", { name: "Lait" })).toBeVisible();
   await expect(admin.getByRole("checkbox", { name: "Avocat" })).toBeVisible();
-  await admin.getByRole("button", { name: "Retirer « Lait »" }).click();
+  await removeItem(admin, "Lait");
   await expect(admin.getByRole("checkbox", { name: "Lait" })).toHaveCount(0);
-  await admin.getByRole("button", { name: "Retirer « Avocat »" }).click();
+  await removeItem(admin, "Avocat");
   await expect(admin.getByText("La liste est vide.")).toBeVisible();
 
   // Buy "Yaourt soja" and "Œufs" together on the same list, then remove both.
   await addItems(admin, "Yaourt soja", "Œufs");
-  await admin.getByRole("button", { name: "Retirer « Yaourt soja »" }).click();
+  await removeItem(admin, "Yaourt soja");
   await expect(itemsToDo(admin)).toHaveText(["Œufs"]);
-  await admin.getByRole("button", { name: "Retirer « Œufs »" }).click();
+  await removeItem(admin, "Œufs");
   await expect(admin.getByText("La liste est vide.")).toBeVisible();
 
   // Next time, add "Yaourt soja": "Œufs" is proposed first as a paired suggestion,

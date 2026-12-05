@@ -198,6 +198,8 @@ export const en = {
     clearCompleted: "Clear done items",
     markDone: (text: string) => `Mark “${text}” as done`,
     remove: (text: string) => `Remove “${text}”`,
+    removed: (text: string) => `“${text}” removed`,
+    undo: "Undo",
     move: (text: string) => `Move “${text}”`,
     moveInstructions:
       "To move an item, press Space or Enter, then the up and down arrows. Press Space or Enter again to drop it, or Escape to cancel.",
