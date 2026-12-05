@@ -1124,19 +1124,23 @@ test.describe("on a phone", () => {
     await expect(admin.getByRole("checkbox", { name: "Lait" })).toBeVisible();
     await expect(admin.getByRole("checkbox", { name: "Œufs" })).toBeVisible();
 
-    // The button stays in the bottom-right corner, clear of the last item.
+    // The button stays in the bottom-right corner, just above the
+    // navigation bar and clear of the last item.
     await addItems(admin, "Pain", "Café", "Riz", "Tomates", "Savon", "Sel");
     await admin.mouse.wheel(0, 2000);
     const viewport = admin.viewportSize();
     const button = await add.boundingBox();
+    const bar = await admin.locator("[data-slot=bottom-tab-bar]").boundingBox();
     const lastItem = await admin
       .getByRole("checkbox", { name: "Sel" })
       .locator("xpath=ancestor::li")
       .boundingBox();
-    expect(viewport && button && lastItem).toBeTruthy();
-    if (!viewport || !button || !lastItem) return;
+    expect(viewport && button && bar && lastItem).toBeTruthy();
+    if (!viewport || !button || !bar || !lastItem) return;
     expect(button.x + button.width).toBeGreaterThan(viewport.width - 32);
-    expect(button.y + button.height).toBeGreaterThan(viewport.height - 32);
+    expect(bar.y + bar.height).toBeGreaterThanOrEqual(viewport.height - 1);
+    expect(button.y + button.height).toBeLessThanOrEqual(bar.y);
+    expect(button.y + button.height).toBeGreaterThan(bar.y - 32);
     expect(lastItem.y + lastItem.height).toBeLessThanOrEqual(button.y);
   });
 
@@ -1166,172 +1170,7 @@ test.describe("on a phone", () => {
     await expect(field).not.toHaveAttribute("data-blurs");
   });
 
-  test("a swipe moves between the list and the members", async ({
-    browser,
-  }) => {
-    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
-    await open(admin, "/");
-    await createGroup(admin, "Glisse");
-    await addItems(admin, "Lait");
-    const list = admin.getByRole("tab", { name: "Liste" });
-    const members = admin.getByRole("tab", { name: "Membres" });
-    await expect(list).toHaveAttribute("aria-selected", "true");
-
-    const viewport = admin.viewportSize();
-    if (!viewport) throw new Error("no viewport");
-    const y = viewport.height / 2;
-    await swipe(admin, y, viewport.width - 40, 60);
-    await expect(members).toHaveAttribute("aria-selected", "true");
-    await expect(
-      admin.getByRole("heading", { name: "1 membre" }),
-    ).toBeVisible();
-
-    await swipe(admin, y, 60, viewport.width - 40);
-    await expect(list).toHaveAttribute("aria-selected", "true");
-    await expect(admin.getByRole("checkbox", { name: "Lait" })).toBeVisible();
-
-    // A mostly vertical gesture scrolls, it does not change tabs.
-    const cdp = await admin.context().newCDPSession(admin);
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchStart",
-      touchPoints: [{ x: 200, y: y + 100 }],
-    });
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchMove",
-      touchPoints: [{ x: 140, y: y - 100 }],
-    });
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchEnd",
-      touchPoints: [],
-    });
-    await expect(list).toHaveAttribute("aria-selected", "true");
-  });
-
-  test("a swipe follows the finger and can go back before letting go", async ({
-    browser,
-  }) => {
-    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
-    await open(admin, "/");
-    await createGroup(admin, "Suivi");
-    await addItems(admin, "Lait");
-    const list = admin.getByRole("tab", { name: "Liste" });
-    const pages = admin.locator("[data-slot=tabs-content]");
-    const viewport = admin.viewportSize();
-    if (!viewport) throw new Error("no viewport");
-    const y = viewport.height / 2;
-    const x0 = viewport.width - 40;
-    const middle = viewport.width / 2;
-
-    const start = (await pages.nth(0).boundingBox())?.x;
-
-    const cdp = await admin.context().newCDPSession(admin);
-    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x?: number) =>
-      cdp.send("Input.dispatchTouchEvent", {
-        type,
-        touchPoints: x === undefined ? [] : [{ x, y }],
-      });
-    await touch("touchStart", x0);
-    for (let i = 1; i <= 8; i++) {
-      await touch("touchMove", x0 + ((middle - x0) * i) / 8);
-    }
-    // Halfway: both pages share the screen, under the finger.
-    await expect
-      .poll(async () => (await pages.nth(1).boundingBox())?.x ?? viewport.width)
-      .toBeLessThan(viewport.width - 60);
-    const members = await pages.nth(1).boundingBox();
-    expect(members?.x).toBeGreaterThan(0);
-
-    // Back to where it started, then let go: still on the list.
-    for (let i = 1; i <= 8; i++) {
-      await touch("touchMove", middle + ((x0 - middle) * i) / 8);
-    }
-    await touch("touchEnd");
-    await expect(list).toHaveAttribute("aria-selected", "true");
-    await expect
-      .poll(async () => (await pages.nth(0).boundingBox())?.x)
-      .toBe(start);
-    await expect(admin.getByRole("checkbox", { name: "Lait" })).toBeVisible();
-  });
-
-  test("a quick short flick turns the page, and it comes to rest fast", async ({
-    browser,
-  }) => {
-    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
-    await open(admin, "/");
-    await createGroup(admin, "Pichenette");
-    await addItems(admin, "Lait");
-    const members = admin.getByRole("tab", { name: "Membres" });
-    const viewport = admin.viewportSize();
-    if (!viewport) throw new Error("no viewport");
-    const y = viewport.height / 2;
-    const x0 = viewport.width - 40;
-    // A quarter of the screen, quickly: not halfway, yet a flick.
-    const x1 = x0 - viewport.width / 4;
-
-    const cdp = await admin.context().newCDPSession(admin);
-    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x?: number) =>
-      cdp.send("Input.dispatchTouchEvent", {
-        type,
-        touchPoints: x === undefined ? [] : [{ x, y }],
-      });
-    await touch("touchStart", x0);
-    for (let i = 1; i <= 4; i++) {
-      await touch("touchMove", x0 + ((x1 - x0) * i) / 4);
-    }
-    // Followed in the page, frame by frame, from letting go until the
-    // members page is at rest and its tab chosen.
-    const glide = admin.evaluate(
-      () =>
-        new Promise<{
-          ms: number;
-          xs: Array<number>;
-          heights: Array<number>;
-        }>((resolve) => {
-          const letGo = performance.now();
-          const page = document.querySelectorAll("[data-slot=tabs-content]")[1];
-          const tab = document.querySelectorAll("[role=tab]")[1];
-          const xs: Array<number> = [];
-          // The page coming in keeps its height all along, to the end.
-          const heights: Array<number> = [];
-          new ResizeObserver(([entry]) => {
-            heights.push(entry.contentRect.height);
-          }).observe(page);
-          const check = () => {
-            const x = page.getBoundingClientRect().x;
-            xs.push(x);
-            if (
-              Math.abs(x) < 1 &&
-              tab.getAttribute("aria-selected") === "true"
-            ) {
-              const ms = performance.now() - letGo;
-              // A few frames more, to see the page once at rest.
-              setTimeout(() => resolve({ ms, xs, heights }), 200);
-            } else {
-              requestAnimationFrame(check);
-            }
-          };
-          requestAnimationFrame(check);
-        }),
-    );
-    await touch("touchEnd");
-    const { ms, xs, heights } = await glide;
-    // Well under half a second.
-    expect(ms).toBeLessThan(500);
-    // It goes on from where the finger left it, always towards the left,
-    // without a jump.
-    expect(xs[0]).toBeGreaterThan(viewport.width / 2);
-    for (let i = 1; i < xs.length; i++) {
-      expect(xs[i]).toBeLessThanOrEqual(xs[i - 1] + 0.5);
-      expect(xs[i - 1] - xs[i]).toBeLessThan(viewport.width / 4);
-    }
-    expect(Math.min(...heights)).toBeGreaterThan(100);
-    await expect(members).toHaveAttribute("aria-selected", "true");
-    await expect(
-      admin.getByRole("heading", { name: "1 membre" }),
-    ).toBeVisible();
-  });
-
-  test("the round button stays on screen above the sliding pages", async ({
+  test("the round button stays on screen above the navigation bar", async ({
     browser,
   }) => {
     const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
@@ -1344,9 +1183,11 @@ test.describe("on a phone", () => {
     const add = admin.getByRole("button", { name: "Ajouter un élément" });
     await expect(add).toBeInViewport({ ratio: 1 });
     const button = await add.boundingBox();
-    if (!button) throw new Error("no button");
+    const bar = await admin.locator("[data-slot=bottom-tab-bar]").boundingBox();
+    if (!button || !bar) throw new Error("no button or bar");
     expect(button.x + button.width).toBeLessThanOrEqual(viewport.width);
-    expect(button.y + button.height).toBeLessThanOrEqual(viewport.height);
+    // Right above the bar, not under it.
+    expect(button.y + button.height).toBeLessThanOrEqual(bar.y);
 
     // The page is as wide as the screen: nothing to scroll sideways.
     const widths = await admin.evaluate(() => ({
@@ -1355,23 +1196,118 @@ test.describe("on a phone", () => {
     }));
     expect(widths.page).toBeLessThanOrEqual(widths.screen);
 
-    // A fixed button inside a sideways scroller is clipped to it by Safari
-    // on iPhone, so the button must not sit inside the sliding pages.
-    expect(
-      await add.evaluate((el) => !!el.closest("[data-slot=tabs-content]")),
-    ).toBe(false);
-
-    // It leaves with the list and comes back with it.
+    // It stays on the members too, there to invite, and on the list again.
     await admin.getByRole("tab", { name: "Membres" }).click();
-    await expect(add).toHaveCount(0);
+    await expect(admin.locator("[data-slot=round-button]")).toHaveCount(1);
+    await expect(
+      admin.getByRole("button", { name: "Nouveau lien d’invitation" }),
+    ).toBeInViewport({ ratio: 1 });
     await admin.getByRole("tab", { name: "Liste" }).click();
     await expect(add).toBeInViewport({ ratio: 1 });
   });
 
-  test("a group's page scrolls only down, and only when its list overflows", async ({
+  test("the bottom bar picks the list or the members with a tap", async ({
     browser,
   }) => {
-    // A shorter phone, where the members page is taller than the list.
+    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+    await open(admin, "/");
+    await createGroup(admin, "Barre");
+    await addItems(admin, "Lait");
+
+    // The bar is at the bottom of the screen, not above the list.
+    const bar = admin.getByRole("tablist", { name: "Navigation du groupe" });
+    const list = bar.getByRole("tab", { name: "Liste" });
+    const members = bar.getByRole("tab", { name: "Membres" });
+    await expect(list).toHaveAttribute("aria-selected", "true");
+    const viewport = admin.viewportSize();
+    const box = await bar.boundingBox();
+    if (!viewport || !box) throw new Error("no viewport or bar");
+    expect(box.y).toBeGreaterThan(viewport.height / 2);
+    expect(box.y + box.height).toBeGreaterThanOrEqual(viewport.height - 1);
+    expect(box.width).toBe(viewport.width);
+    await expectNoA11yViolations(admin);
+
+    await members.tap();
+    await expect(members).toHaveAttribute("aria-selected", "true");
+    await expect(
+      admin.getByRole("heading", { name: "1 membre" }),
+    ).toBeVisible();
+    await expect(admin.getByRole("checkbox", { name: "Lait" })).toHaveCount(0);
+    await expectNoA11yViolations(admin);
+
+    await list.tap();
+    await expect(list).toHaveAttribute("aria-selected", "true");
+    await expect(admin.getByRole("checkbox", { name: "Lait" })).toBeVisible();
+
+    // No swiping between the views: a sideways swipe leaves the list open.
+    const y = viewport.height / 2;
+    await swipe(admin, y, viewport.width - 40, 60);
+    await expect(list).toHaveAttribute("aria-selected", "true");
+    await expect(admin.getByRole("checkbox", { name: "Lait" })).toBeVisible();
+  });
+
+  test("the bottom bar goes away while the keyboard is up", async ({
+    browser,
+  }) => {
+    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+    await open(admin, "/");
+    await createGroup(admin, "Clavier");
+    const bar = admin.locator("[data-slot=bottom-tab-bar]");
+    await expect(bar).toBeVisible();
+
+    // The keyboard of a phone takes half the screen, with a field focused.
+    await admin.getByRole("button", { name: "Ajouter un élément" }).click();
+    const sheet = admin.getByRole("dialog", { name: "Ajouter un élément" });
+    await expect(sheet.getByLabel("Élément", { exact: true })).toBeFocused();
+    const viewport = admin.viewportSize();
+    if (!viewport) throw new Error("no viewport");
+    await admin.setViewportSize({
+      width: viewport.width,
+      height: Math.round(viewport.height / 2),
+    });
+    await expect(bar).toBeHidden();
+
+    // Closed, the keyboard goes: the bar is back.
+    await sheet.getByRole("button", { name: "Terminé" }).click();
+    await admin.setViewportSize(viewport);
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole("tab", { name: "Liste" })).toBeInViewport({
+      ratio: 1,
+    });
+  });
+
+  test("the bottom bar and the round button clear the screen's bottom edge", async ({
+    browser,
+  }) => {
+    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+    await open(admin, "/");
+    await createGroup(admin, "Encoche");
+    // A phone with a home bar at the bottom of the screen (a PWA, edge to
+    // edge): 34 px that taps must not be taken by the bar's buttons.
+    const cdp = await admin.context().newCDPSession(admin);
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", {
+      insets: { top: 0, left: 0, right: 0, bottom: 34 },
+    });
+    const bar = admin.locator("[data-slot=bottom-tab-bar]");
+    const tab = bar.getByRole("tab", { name: "Liste" });
+    await expect
+      .poll(async () => (await bar.boundingBox())?.height ?? 0)
+      .toBeGreaterThan(80);
+    const viewport = admin.viewportSize();
+    const tabBox = await tab.boundingBox();
+    const round = await admin
+      .getByRole("button", { name: "Ajouter un élément" })
+      .boundingBox();
+    if (!viewport || !tabBox || !round) throw new Error("nothing to measure");
+    expect(tabBox.y + tabBox.height).toBeLessThanOrEqual(viewport.height - 34);
+    expect(round.y + round.height).toBeLessThanOrEqual(tabBox.y);
+    await expectNoA11yViolations(admin);
+  });
+
+  test("a group's page scrolls only when its list overflows", async ({
+    browser,
+  }) => {
+    // A shorter phone, where the members are taller than the list.
     const admin = await newUserPage(browser, {
       storageState: ADMIN_STATE,
       viewport: { width: 412, height: 640 },
@@ -1388,7 +1324,7 @@ test.describe("on a phone", () => {
           document.documentElement.clientHeight,
       );
 
-    // A running invite link makes the members page taller still.
+    // A running invite link makes the members taller still.
     await admin.getByRole("tab", { name: "Membres" }).click();
     await admin
       .getByRole("button", { name: "Créer un lien d’invitation" })
@@ -1399,7 +1335,7 @@ test.describe("on a phone", () => {
     await admin.getByRole("tab", { name: "Liste" }).click();
     await expect(admin.getByRole("checkbox", { name: "Pain" })).toBeVisible();
     await expect.poll(scrollable).toBe(false);
-    // Nothing of the members page, off to the side, widens the screen.
+    // The page is as wide as the screen.
     expect(
       await admin.evaluate(
         () =>
@@ -1514,87 +1450,6 @@ test.describe("on a phone", () => {
     ).toBeVisible();
   });
 
-  test("the round button's icon turns with the finger, both ways", async ({
-    browser,
-  }) => {
-    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
-    await open(admin, "/");
-    await createGroup(admin, "Tourne");
-    await addItems(admin, "Lait");
-    const list = admin.getByRole("tab", { name: "Liste" });
-    const pages = admin.locator("[data-slot=tabs-content]");
-    const round = admin.locator("[data-slot=round-button]");
-    // The opacity of the list's icon (+) and the members' icon.
-    const icons = () =>
-      round.evaluate((el) =>
-        [...el.querySelectorAll(":scope > span > span")].map((icon) =>
-          Number(getComputedStyle(icon).opacity),
-        ),
-      );
-    expect(await icons()).toEqual([1, 0]);
-
-    const viewport = admin.viewportSize();
-    if (!viewport) throw new Error("no viewport");
-    const y = viewport.height / 3;
-    const x0 = viewport.width - 40;
-    const middle = viewport.width / 2;
-    const cdp = await admin.context().newCDPSession(admin);
-    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x?: number) =>
-      cdp.send("Input.dispatchTouchEvent", {
-        type,
-        touchPoints: x === undefined ? [] : [{ x, y }],
-      });
-    await touch("touchStart", x0);
-    for (let i = 1; i <= 8; i++) {
-      await touch("touchMove", x0 + ((middle - x0) * i) / 8);
-    }
-    // Halfway: both icons show partly, before letting go.
-    await expect
-      .poll(async () => {
-        const [plus, members] = await icons();
-        return plus > 0.1 && plus < 0.9 && members > 0.1 && members < 0.9;
-      })
-      .toBe(true);
-    // The members page coming in shows whole, not cut to the list's height.
-    const heights = await pages.evaluateAll((els) =>
-      els.map((el) => el.getBoundingClientRect().height),
-    );
-    expect(heights[1]).toBeGreaterThan(heights[0]);
-    await expect(
-      admin.getByRole("button", { name: "Quitter le groupe" }),
-    ).toBeInViewport();
-
-    // Past halfway, the button already does what its icon shows, before
-    // the tab settles: a tap right after a swipe creates a link.
-    const past = viewport.width / 4;
-    await touch("touchMove", past);
-    // The finger's last move reaches the page with the next frame.
-    await expect
-      .poll(() =>
-        admin.evaluate(() => ({
-          listSelected: document
-            .querySelector("[role=tab]")
-            ?.getAttribute("aria-selected"),
-          label: document
-            .querySelector("[data-slot=round-button]")
-            ?.getAttribute("aria-label"),
-        })),
-      )
-      .toEqual({
-        listSelected: "true",
-        label: "Nouveau lien d’invitation",
-      });
-
-    // Back where it started, then let go: the + is whole again.
-    for (let i = 1; i <= 8; i++) {
-      await touch("touchMove", past + ((x0 - past) * i) / 8);
-    }
-    await touch("touchEnd");
-    await expect(list).toHaveAttribute("aria-selected", "true");
-    await expect.poll(icons).toEqual([1, 0]);
-    await expect(round).toHaveAccessibleName("Ajouter un élément");
-  });
-
   test("the round button copies the invite link when the device cannot share", async ({
     browser,
   }) => {
@@ -1679,7 +1534,7 @@ test("a computer keeps the add forms in the page", async ({ browser }) => {
   await expect(admin.getByRole("checkbox", { name: "Stylos" })).toBeVisible();
   await expectNoA11yViolations(admin);
 
-  // Plain tabs: one page at a time, nothing to swipe.
+  // Plain tabs at the top: one page at a time.
   await admin.getByRole("tab", { name: "Membres" }).click();
   await expect(admin.getByRole("heading", { name: "1 membre" })).toBeVisible();
   await expect(admin.getByRole("checkbox", { name: "Stylos" })).toBeHidden();

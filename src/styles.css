@@ -14,6 +14,8 @@
  * Every text color below reaches WCAG AA on the surfaces it sits on.
  */
 :root {
+  /* The phone navigation bar, without the screen's bottom edge. */
+  --bottom-bar-height: 4rem;
   /* Céleri: the page. Blanc: the sheets lists are written on. */
   --background: #eef2e6;
   --foreground: #10291d;

@@ -155,6 +155,7 @@ export const fr: Messages = {
     member: "Membre",
     listTab: "Liste",
     membersTab: "Membres",
+    views: "Navigation du groupe",
     membersCount: (count: number) =>
       count === 1 ? "1 membre" : `${count} membres`,
     invite: "Créer un lien d’invitation",

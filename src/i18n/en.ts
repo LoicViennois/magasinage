@@ -151,6 +151,7 @@ export const en = {
     member: "Member",
     listTab: "List",
     membersTab: "Members",
+    views: "Group navigation",
     membersCount: (count: number) =>
       count === 1 ? "1 member" : `${count} members`,
     invite: "Create an invite link",
