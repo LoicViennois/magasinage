@@ -22,6 +22,9 @@ import { cleanText } from "./lib/validation";
 
 // Bounds per group, so every read stays small.
 const MAX_ACTIVE_ITEMS = 500;
+const MAX_STORES = 20;
+// Every store shows the same icon: no catalog for stores (yet).
+const STORE_EMOJI = "🏪";
 const MAX_COMPLETED_SHOWN = 100;
 const MAX_REMEMBERED_ORDERS = 1000;
 const MAX_ITEM_STATS = 1000;
@@ -39,6 +42,7 @@ const itemValidator = v.object({
   createdBy: v.id("users"),
   order: v.optional(v.number()),
   emoji: v.optional(v.string()),
+  kind: v.optional(v.literal("store")),
 });
 
 const suggestionValidator = v.object({
@@ -52,14 +56,28 @@ const suggestionValidator = v.object({
   ),
 });
 
-/** The group's items to do, in list order. */
+/** The group's items to do and its stores, in list order. */
 async function activeItems(ctx: QueryCtx, groupId: Id<"groups">) {
   return await ctx.db
     .query("items")
     .withIndex("by_groupId_and_completed_and_order", (q) =>
       q.eq("groupId", groupId).eq("completed", false),
     )
-    .take(MAX_ACTIVE_ITEMS);
+    .take(MAX_ACTIVE_ITEMS + MAX_STORES);
+}
+
+function isStore(item: Doc<"items">) {
+  return item.kind === "store";
+}
+
+/**
+ * The name under which a row's place is remembered (ORD-001). Stores take
+ * part, so an item remembered under a store goes back to it, but they never
+ * mix with an item of the same name.
+ */
+function orderKey(item: Doc<"items">) {
+  const normalized = normalizeItemName(item.text);
+  return isStore(item) ? `store:${normalized}` : normalized;
 }
 
 /** The place after every item, done ones included, so an item added goes last. */
@@ -249,7 +267,7 @@ async function rememberedInsertIndex(
 
   let lastBefore = -1;
   for (const [i, item] of active.entries()) {
-    const rank = rankByName.get(normalizeItemName(item.text));
+    const rank = rankByName.get(orderKey(item));
     if (rank === undefined) {
       continue;
     }
@@ -278,10 +296,10 @@ async function recordManualOrder(
   ordered: Array<Doc<"items">>,
   movedIndex: number,
 ) {
-  const movedKey = normalizeItemName(ordered[movedIndex].text);
+  const movedKey = orderKey(ordered[movedIndex]);
   let prevKey: string | undefined;
   for (let i = movedIndex - 1; i >= 0; i--) {
-    const key = normalizeItemName(ordered[i].text);
+    const key = orderKey(ordered[i]);
     if (key !== movedKey) {
       prevKey = key;
       break;
@@ -289,7 +307,7 @@ async function recordManualOrder(
   }
   let nextKey: string | undefined;
   for (let i = movedIndex + 1; i < ordered.length; i++) {
-    const key = normalizeItemName(ordered[i].text);
+    const key = orderKey(ordered[i]);
     if (key !== movedKey) {
       nextKey = key;
       break;
@@ -460,7 +478,9 @@ export const list = authedQuery({
     ]);
     const withEmoji = (item: Doc<"items">) => ({
       ...item,
-      emoji: resolveDisplayEmoji(item.text, overrides),
+      emoji: isStore(item)
+        ? STORE_EMOJI
+        : resolveDisplayEmoji(item.text, overrides),
     });
     return {
       active: active.map(withEmoji),
@@ -520,7 +540,7 @@ export const suggestions = authedQuery({
     );
     const normalizedQuery = args.query ? normalizeItemName(args.query) : "";
 
-    const [active, topStats, overrides] = await Promise.all([
+    const [activeRows, topStats, overrides] = await Promise.all([
       activeItems(ctx, args.groupId),
       ctx.db
         .query("itemStats")
@@ -529,6 +549,7 @@ export const suggestions = authedQuery({
         .take(normalizedQuery ? MAX_ITEM_STATS : 100),
       loadOverrides(ctx),
     ]);
+    const active = activeRows.filter((item) => !isStore(item));
     const overrideMap = buildOverrideMap(overrides);
     const activeKeys = new Set<string>();
     for (const item of active) {
@@ -740,7 +761,8 @@ export const add = authedMutation({
     await enforceRateLimit(ctx, "write", ctx.user._id);
     const text = cleanText(args.text, "Item", { max: 200 });
     const active = await activeItems(ctx, args.groupId);
-    if (active.length >= MAX_ACTIVE_ITEMS) {
+    const things = active.filter((item) => !isStore(item));
+    if (things.length >= MAX_ACTIVE_ITEMS) {
       throw appError("CONFLICT", "This list is full.");
     }
     const normalizedText = normalizeItemName(text);
@@ -760,8 +782,51 @@ export const add = authedMutation({
       order,
       emoji,
     });
-    await recordItemHistory(ctx, args.groupId, text, active);
+    await recordItemHistory(ctx, args.groupId, text, things);
     return itemId;
+  },
+});
+
+/**
+ * Adds a store heading at the end of the list, filing a to-do item under it
+ * in the same go: a store is created by filing an item (MAG-001, MAG-004).
+ */
+export const addStore = authedMutation({
+  args: {
+    groupId: v.id("groups"),
+    name: v.string(),
+    itemId: v.id("items"),
+  },
+  returns: v.id("items"),
+  handler: async (ctx, args) => {
+    await requireMember(ctx, args.groupId, ctx.user);
+    await enforceRateLimit(ctx, "write", ctx.user._id);
+    const name = cleanText(args.name, "Store", { max: 60 });
+    const item = await ctx.db.get("items", args.itemId);
+    if (!item || item.groupId !== args.groupId) {
+      throw appError("NOT_FOUND", "Item not found.");
+    }
+    if (item.completed || isStore(item)) {
+      throw appError("CONFLICT", "Only a to-do item can be filed.");
+    }
+    const stores = (await activeItems(ctx, args.groupId)).filter(isStore);
+    if (stores.length >= MAX_STORES) {
+      throw appError("CONFLICT", "This list has too many stores.");
+    }
+    const normalized = normalizeItemName(name);
+    if (stores.some((store) => normalizeItemName(store.text) === normalized)) {
+      throw appError("CONFLICT", "This list already has this store.");
+    }
+    const storeId = await ctx.db.insert("items", {
+      groupId: args.groupId,
+      text: name,
+      completed: false,
+      createdBy: ctx.user._id,
+      order: await nextOrder(ctx, args.groupId),
+      kind: "store",
+    });
+    await placeItem(ctx, item, null, await activeItems(ctx, args.groupId));
+    return storeId;
   },
 });
 
@@ -769,7 +834,10 @@ export const setCompleted = authedMutation({
   args: { itemId: v.id("items"), completed: v.boolean() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    await getItemForMember(ctx, args.itemId, ctx.user);
+    const item = await getItemForMember(ctx, args.itemId, ctx.user);
+    if (isStore(item)) {
+      throw appError("CONFLICT", "A store is never done.");
+    }
     await ctx.db.patch("items", args.itemId, { completed: args.completed });
     return null;
   },
@@ -805,42 +873,113 @@ export const move = authedMutation({
       }
     }
 
-    const others = (await activeItems(ctx, item.groupId)).filter(
-      (i) => i._id !== item._id,
-    );
-    const index =
-      args.beforeItemId === null
-        ? others.length
-        : others.findIndex((i) => i._id === args.beforeItemId);
-    const previous = others[index - 1] as Doc<"items"> | undefined;
-    const next = others[index] as Doc<"items"> | undefined;
-    const ordered = [...others.slice(0, index), item, ...others.slice(index)];
-
-    // Usually one write: the item takes a place between its new neighbors.
-    const low = previous ? previous.order : -1;
-    const high = next ? next.order : (low ?? 0) + 2;
-    let moved = false;
-    if (low !== undefined && high !== undefined) {
-      const order = (low + high) / 2;
-      if (order > low && order < high) {
-        await ctx.db.patch("items", item._id, { order });
-        moved = true;
-      }
+    const active = await activeItems(ctx, item.groupId);
+    if (isStore(item)) {
+      await moveStore(ctx, item, args.beforeItemId, active);
+      return null;
     }
-
-    // No room left between them, or items without a place: number them all.
-    if (!moved) {
-      for (const [order, i] of ordered.entries()) {
-        if (i.order !== order) {
-          await ctx.db.patch("items", i._id, { order });
-        }
-      }
-    }
-
-    await recordManualOrder(ctx, item.groupId, ordered, index);
+    await placeItem(ctx, item, args.beforeItemId, active);
     return null;
   },
 });
+
+/** Puts a to-do item before another one (or at the end) and remembers it. */
+async function placeItem(
+  ctx: MutationCtx,
+  item: Doc<"items">,
+  beforeItemId: Id<"items"> | null,
+  active: Array<Doc<"items">>,
+) {
+  const others = active.filter((i) => i._id !== item._id);
+  const index =
+    beforeItemId === null
+      ? others.length
+      : others.findIndex((i) => i._id === beforeItemId);
+  const previous = others[index - 1] as Doc<"items"> | undefined;
+  const next = others[index] as Doc<"items"> | undefined;
+  const ordered = [...others.slice(0, index), item, ...others.slice(index)];
+
+  // Usually one write: the item takes a place between its new neighbors.
+  const low = previous ? previous.order : -1;
+  const high = next ? next.order : (low ?? 0) + 2;
+  let moved = false;
+  if (low !== undefined && high !== undefined) {
+    const order = (low + high) / 2;
+    if (order > low && order < high) {
+      await ctx.db.patch("items", item._id, { order });
+      moved = true;
+    }
+  }
+
+  // No room left between them, or items without a place: number them all.
+  if (!moved) {
+    for (const [order, i] of ordered.entries()) {
+      if (i.order !== order) {
+        await ctx.db.patch("items", i._id, { order });
+      }
+    }
+  }
+
+  await recordManualOrder(ctx, item.groupId, ordered, index);
+}
+
+/**
+ * Moves a store and the items below it (up to the next store) before
+ * another store, to the very top of the list or to its end (MAG-002).
+ */
+async function moveStore(
+  ctx: MutationCtx,
+  store: Doc<"items">,
+  beforeItemId: Id<"items"> | null,
+  active: Array<Doc<"items">>,
+) {
+  const start = active.findIndex((i) => i._id === store._id);
+  let end = start + 1;
+  while (end < active.length && !isStore(active[end])) {
+    end++;
+  }
+  const block = active.slice(start, end);
+  const others = [...active.slice(0, start), ...active.slice(end)];
+  const index =
+    beforeItemId === null
+      ? others.length
+      : others.findIndex((i) => i._id === beforeItemId);
+  if (index === -1) {
+    // The target is one of the store's own items: nothing moves.
+    return;
+  }
+  // Before another store, or at the very top: there it takes the items
+  // that had no store. Never into the middle of a store.
+  if (beforeItemId !== null && index > 0 && !isStore(others[index])) {
+    throw appError("CONFLICT", "A store moves before another store.");
+  }
+  const ordered = [...others.slice(0, index), ...block, ...others.slice(index)];
+
+  // Usually one write per row of the block, spread between its new neighbors.
+  const low = index > 0 ? others[index - 1].order : -1;
+  const high = index < others.length ? others[index].order : (low ?? 0) + 2;
+  const step =
+    low !== undefined && high !== undefined
+      ? (high - low) / (block.length + 1)
+      : 0;
+  const places = block.map((_, k) => (low ?? 0) + step * (k + 1));
+  const fits =
+    step > 0 &&
+    places.every(
+      (place, k) => place > (k === 0 ? low! : places[k - 1]) && place < high!,
+    );
+  if (fits) {
+    for (const [k, row] of block.entries()) {
+      await ctx.db.patch("items", row._id, { order: places[k] });
+    }
+  } else {
+    for (const [order, row] of ordered.entries()) {
+      if (row.order !== order) {
+        await ctx.db.patch("items", row._id, { order });
+      }
+    }
+  }
+}
 
 export const remove = authedMutation({
   args: { itemId: v.id("items") },

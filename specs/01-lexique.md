@@ -76,6 +76,14 @@ Formes : élément, éléments
 Une chose à acheter dans une 📝 _liste_. Un 🛒 _élément_ est « à faire » ou,
 une fois coché, « fait ».
 
+## 🏪 Magasin
+
+Formes : magasin, magasins
+
+Une section de la 📝 _liste_, titrée du nom d'un magasin. Les 🛒 _éléments_ à
+faire placés sous un 🏪 _magasin_, jusqu'au 🏪 _magasin_ suivant, sont ceux à y
+acheter.
+
 ## ✉️ Lien d'invitation
 
 Formes : lien d'invitation, liens d'invitation

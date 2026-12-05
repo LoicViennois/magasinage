@@ -232,6 +232,21 @@ export const fr: Messages = {
       drinks: "Boissons",
       household: "Maison et hygiène",
     },
+    stores: {
+      newTarget: "Nouveau magasin",
+      newTitle: (item: string) => `Nouveau magasin pour « ${item} »`,
+      fileInto: (item: string, store: string) =>
+        `Ranger « ${item} » dans ${store}`,
+      filed: (item: string, store: string) => `« ${item} » rangé dans ${store}`,
+      nameLabel: "Nom du magasin",
+      namePlaceholder: "Boulangerie, marché…",
+      submit: "Ajouter",
+      duplicate: "Ce magasin existe déjà : déposez l’élément dessus.",
+      count: (count: number) => `(${count})`,
+      remove: (name: string) => `Retirer le magasin « ${name} »`,
+      move: (name: string) => `Déplacer le magasin « ${name} » et ses éléments`,
+      toggle: (name: string) => `Éléments du magasin « ${name} »`,
+    },
     suggestions: {
       heading: "Suggestions",
       pairedHint: "Souvent achetés ensemble",

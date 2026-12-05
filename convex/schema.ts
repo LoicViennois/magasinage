@@ -77,6 +77,9 @@ export default defineSchema({
     // Auto-assigned or user-chosen emoji. Items created before emojis existed
     // have none and fall back to the automatic guess on display.
     emoji: v.optional(v.string()),
+    // A store heading rather than a thing to buy: the items to do below it,
+    // up to the next store, are bought there. A store is never done.
+    kind: v.optional(v.literal("store")),
   }).index("by_groupId_and_completed_and_order", [
     "groupId",
     "completed",

@@ -2124,3 +2124,251 @@ test("hitting + suggests common items, excludes active ones, and prioritizes ite
   await sheet.getByRole("button", { name: "Terminé" }).click();
   await expect(admin.getByRole("checkbox", { name: "Œufs" })).toBeVisible();
 });
+
+/** The store titles and items to do of the open list, in list order. */
+function listRows(page: Page) {
+  return itemsToDo(page).or(storeTitle(page));
+}
+
+/** A store's title (all of them without a name), with its item count. */
+function storeTitle(page: Page, name?: string) {
+  return page
+    .locator('h3[id^="store-"]')
+    .filter(name ? { hasText: new RegExp(`^${name}`) } : {});
+}
+
+/**
+ * Drags an item by its handle, with one finger, onto a store target of the
+ * bar that appears once the drag starts, and lets go there.
+ */
+async function dragToStoreTarget(page: Page, handle: Locator, target: string) {
+  const start = await handle.boundingBox();
+  expect(start).toBeTruthy();
+  if (!start) return;
+  const x = start.x + start.width / 2;
+  const y = start.y + start.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  const touch = async (
+    type: "touchStart" | "touchMove" | "touchEnd",
+    curX: number,
+    curY: number,
+  ) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: type === "touchEnd" ? [] : [{ x: curX, y: curY }],
+    });
+  await touch("touchStart", x, y);
+  // A finger rests a moment on a row before the row follows it.
+  await page.waitForTimeout(400);
+  for (let step = 1; step <= 3; step++) {
+    await touch("touchMove", x, y - 4 * step);
+    await page.waitForTimeout(16);
+  }
+  const chip = page
+    .locator('[data-slot="store-target"]')
+    .filter({ hasText: new RegExp(`^${target}$`) });
+  await expect(chip).toBeVisible();
+  const box = await chip.boundingBox();
+  expect(box).toBeTruthy();
+  if (!box) return;
+  const toX = box.x + box.width / 2;
+  const toY = box.y + box.height / 2;
+  for (let step = 1; step <= 10; step++) {
+    await touch(
+      "touchMove",
+      x + ((toX - x) * step) / 10,
+      y - 12 + ((toY - y + 12) * step) / 10,
+    );
+    await page.waitForTimeout(16);
+  }
+  await page.waitForTimeout(100);
+  await touch("touchEnd", toX, toY);
+}
+
+/** Files an item in a new store: drop it on « Nouveau magasin », name it. */
+async function fileInNewStore(page: Page, item: string, name: string) {
+  await dragToStoreTarget(
+    page,
+    page.getByRole("button", { name: `Déplacer « ${item} »` }),
+    "Nouveau magasin",
+  );
+  await page.getByLabel("Nom du magasin").fill(name);
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(storeTitle(page, name)).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.waitForTimeout(400);
+}
+
+test("members file items under stores through drop targets, and drag a store to the top @MAG-001 @MAG-002 @MAG-004 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Tournée");
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Tournée" }),
+  ).toBeVisible();
+  const groupUrl = admin.url();
+  await addItems(admin, "Lait", "Pain", "Piles");
+
+  // No store yet: dropping on « Nouveau magasin » creates one with the item.
+  const paulette = `Chez Paulette ${Date.now()}`;
+  await fileInNewStore(admin, "Pain", "Boulangerie");
+  await expect(listRows(admin)).toHaveText([
+    "Lait",
+    "Piles",
+    "Boulangerie(1)",
+    "Pain",
+  ]);
+  await expect(
+    storeTitle(admin, "Boulangerie").locator("svg.lucide-store"),
+  ).toBeVisible();
+  await fileInNewStore(admin, "Piles", paulette);
+  await expect(listRows(admin)).toHaveText([
+    "Lait",
+    "Boulangerie(1)",
+    "Pain",
+    `${paulette}(1)`,
+    "Piles",
+  ]);
+  await expectNoA11yViolations(admin);
+
+  // The same store name is refused.
+  await dragToStoreTarget(
+    admin,
+    admin.getByRole("button", { name: "Déplacer « Lait »" }),
+    "Nouveau magasin",
+  );
+  await admin.getByLabel("Nom du magasin").fill("boulangerie");
+  await expect(
+    admin.getByText("Ce magasin existe déjà : déposez l’élément dessus."),
+  ).toBeVisible();
+  await expect(
+    admin.getByRole("button", { name: "Ajouter", exact: true }),
+  ).toBeDisabled();
+  await expectNoA11yViolations(admin);
+  await admin.getByRole("button", { name: "Annuler" }).click();
+  await expect(listRows(admin)).toHaveText([
+    "Lait",
+    "Boulangerie(1)",
+    "Pain",
+    `${paulette}(1)`,
+    "Piles",
+  ]);
+
+  // A store folds its items away, and unfolds them.
+  const bakery = admin.getByRole("button", {
+    name: "Éléments du magasin « Boulangerie »",
+  });
+  await bakery.click();
+  await expect(bakery).toHaveAttribute("aria-expanded", "false");
+  await expect(admin.getByRole("checkbox", { name: "Pain" })).toBeHidden();
+  await bakery.click();
+  await expect(admin.getByRole("checkbox", { name: "Pain" })).toBeVisible();
+
+  // Moving Paulette's store before the bakery keeps the bakery's bread with it.
+  const moveHandle = admin.getByRole("button", {
+    name: `Déplacer le magasin « ${paulette} » et ses éléments`,
+  });
+  await moveHandle.focus();
+  await admin.keyboard.press("Space");
+  await expect(
+    admin.getByText(`« ${paulette} » en position 4 sur 5.`),
+  ).toBeAttached();
+  await admin.keyboard.press("ArrowUp");
+  await expect(
+    admin.getByText(`« ${paulette} » en position 3 sur 5.`),
+  ).toBeAttached();
+  await admin.keyboard.press("ArrowUp");
+  await expect(
+    admin.getByText(`« ${paulette} » en position 2 sur 5.`),
+  ).toBeAttached();
+  await admin.keyboard.press("Space");
+  await expect(listRows(admin)).toHaveText([
+    "Lait",
+    `${paulette}(1)`,
+    "Piles",
+    "Boulangerie(1)",
+    "Pain",
+  ]);
+
+  // Dragging a store to the very top gives it the items that had no store.
+  await moveHandle.focus();
+  await admin.keyboard.press("Space");
+  await expect(
+    admin.getByText(`« ${paulette} » en position 2 sur 5.`),
+  ).toBeAttached();
+  await admin.keyboard.press("ArrowUp");
+  await expect(
+    admin.getByText(`« ${paulette} » en position 1 sur 5.`),
+  ).toBeAttached();
+  await admin.keyboard.press("Space");
+  await expect(listRows(admin)).toHaveText([
+    `${paulette}(2)`,
+    "Piles",
+    "Lait",
+    "Boulangerie(1)",
+    "Pain",
+  ]);
+
+  // A store without items is not shown, but stays a drop target.
+  await admin.getByRole("checkbox", { name: "Pain" }).click();
+  await expect(listRows(admin)).toHaveText([`${paulette}(2)`, "Piles", "Lait"]);
+
+  // Store titles line their chevron up with the items' round checkboxes.
+  const centerX = async (locator: Locator) => {
+    const box = await locator.boundingBox();
+    return box ? Math.round(box.x + box.width / 2) : -1;
+  };
+  expect(
+    await centerX(
+      admin.getByRole("button", {
+        name: `Éléments du magasin « ${paulette} »`,
+      }),
+    ),
+  ).toBe(await centerX(admin.getByRole("checkbox", { name: "Lait" })));
+
+  await dragToStoreTarget(
+    admin,
+    admin.getByRole("button", { name: "Déplacer « Lait »" }),
+    "Boulangerie",
+  );
+  await expect(listRows(admin)).toHaveText([
+    `${paulette}(1)`,
+    "Piles",
+    "Boulangerie(1)",
+    "Lait",
+  ]);
+  await expectNoA11yViolations(admin);
+
+  // Every store shows the same icon, and the order is kept after a reload.
+  await open(admin, groupUrl);
+  await expect(
+    storeTitle(admin, paulette).locator("svg.lucide-store"),
+  ).toBeVisible();
+  await expect(listRows(admin)).toHaveText([
+    `${paulette}(1)`,
+    "Piles",
+    "Boulangerie(1)",
+    "Lait",
+  ]);
+
+  // Sliding a store away removes it and keeps its items; the toast brings
+  // it back with them.
+  const title = await storeTitle(admin, paulette).boundingBox();
+  if (!title) throw new Error("no store title");
+  await swipe(
+    admin,
+    title.y + title.height / 2,
+    title.x + title.width - 10,
+    title.x - 200,
+  );
+  await expect(listRows(admin)).toHaveText(["Piles", "Boulangerie(1)", "Lait"]);
+  await admin.getByRole("button", { name: "Annuler" }).click();
+  await expect(listRows(admin)).toHaveText([
+    "Boulangerie(1)",
+    "Lait",
+    `${paulette}(1)`,
+    "Piles",
+  ]);
+});
