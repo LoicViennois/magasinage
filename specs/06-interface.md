@@ -191,3 +191,11 @@ Les tests lisent ce tableau : ajouter une ligne ajoute un cas de test.
 | confirmation d'adresse | Confirmez votre adresse e-mail   | 1 heure          |
 | nouveau mot de passe   | Réinitialisez votre mot de passe | 1 heure          |
 | 🔗 _lien de connexion_ | Votre lien de connexion          | 5 minutes        |
+
+## UI-012 — Les contrôles interactifs affichent un curseur cohérent
+
+Sur ordinateur, tout contrôle cliquable actif (bouton, onglet, entrée de
+menu, case à cocher, lien) affiche un curseur pointeur (`pointer`). Les
+poignées et zones déplaçables par glisser-déposer affichent un curseur de
+saisie (`grab`), et les contrôles désactivés n'affichent pas de curseur
+pointeur.

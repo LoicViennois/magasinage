@@ -2372,3 +2372,75 @@ test("members file items under stores through drop targets, and drag a store to 
     "Piles",
   ]);
 });
+
+test("interactive controls show consistent cursors on desktop @UI-012", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, {
+    storageState: ADMIN_STATE,
+    viewport: { width: 1280, height: 800 },
+  });
+  await open(admin, "/");
+
+  const accountMenuBtn = admin.getByRole("button", { name: "Menu du compte" });
+  await expect(accountMenuBtn).toBeVisible();
+  await expect(accountMenuBtn).toHaveCSS("cursor", "pointer");
+
+  // Dropdown menu items (and radio items) use pointer cursor.
+  await accountMenuBtn.click();
+  await expect(admin.getByRole("menuitem", { name: "Compte" })).toHaveCSS(
+    "cursor",
+    "pointer",
+  );
+  await expect(
+    admin.getByRole("menuitem", { name: "Se déconnecter" }),
+  ).toHaveCSS("cursor", "pointer");
+  await admin.keyboard.press("Escape");
+
+  // Create a group inline on desktop and check desktop group controls.
+  await admin.getByLabel("Nom du nouveau groupe").fill("Curseurs");
+  const createGroupBtn = admin.getByRole("button", { name: "Créer le groupe" });
+  await expect(createGroupBtn).toHaveCSS("cursor", "pointer");
+  await createGroupBtn.click();
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Curseurs" }),
+  ).toBeVisible();
+
+  await expect(admin.getByRole("tab", { name: "Liste" })).toHaveCSS(
+    "cursor",
+    "pointer",
+  );
+  await expect(admin.getByRole("tab", { name: "Membres" })).toHaveCSS(
+    "cursor",
+    "pointer",
+  );
+
+  // Disabled submit button must not show pointer cursor.
+  const addBtn = admin.getByRole("button", { name: "Ajouter", exact: true });
+  await expect(addBtn).toBeDisabled();
+  await expect(addBtn).not.toHaveCSS("cursor", "pointer");
+
+  // Enabled submit button shows pointer cursor.
+  await admin.getByLabel("Élément", { exact: true }).fill("Lait");
+  await expect(addBtn).toBeEnabled();
+  await expect(addBtn).toHaveCSS("cursor", "pointer");
+  await addBtn.click();
+
+  // Draggable row zone uses grab; checkbox uses pointer.
+  const dragZone = admin.getByRole("button", { name: "Déplacer « Lait »" });
+  await expect(dragZone).toBeVisible();
+  await expect(dragZone).toHaveCSS("cursor", "grab");
+
+  const checkbox = admin.getByRole("checkbox", { name: "Lait" });
+  await expect(checkbox).toHaveCSS("cursor", "pointer");
+
+  // Checking an item reveals the "Fait" toggle and clear buttons with pointer cursor.
+  await checkbox.click();
+  await expect(admin.getByRole("button", { name: "Fait (1)" })).toHaveCSS(
+    "cursor",
+    "pointer",
+  );
+  await expect(
+    admin.getByRole("button", { name: "Effacer les éléments faits" }),
+  ).toHaveCSS("cursor", "pointer");
+});
