@@ -306,6 +306,13 @@ export const deleteGroupData = internalMutation({
     for (const doc of invitations) {
       await ctx.db.delete("invitations", doc._id);
     }
+    const stores = await ctx.db
+      .query("stores")
+      .withIndex("by_groupId_and_order", (q) => q.eq("groupId", args.groupId))
+      .take(CLEANUP_BATCH_SIZE);
+    for (const doc of stores) {
+      await ctx.db.delete("stores", doc._id);
+    }
     const items = await ctx.db
       .query("items")
       .withIndex("by_groupId_and_completed_and_order", (q) =>
@@ -345,6 +352,7 @@ export const deleteGroupData = internalMutation({
     if (
       memberships.length === CLEANUP_BATCH_SIZE ||
       invitations.length === CLEANUP_BATCH_SIZE ||
+      stores.length === CLEANUP_BATCH_SIZE ||
       items.length === CLEANUP_BATCH_SIZE ||
       itemOrders.length === CLEANUP_BATCH_SIZE ||
       itemStats.length === CLEANUP_BATCH_SIZE ||

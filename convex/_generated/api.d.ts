@@ -30,6 +30,7 @@ import type * as lib_tokens from "../lib/tokens.js";
 import type * as lib_validation from "../lib/validation.js";
 import type * as seed from "../seed.js";
 import type * as signupInvitations from "../signupInvitations.js";
+import type * as stores from "../stores.js";
 import type * as users from "../users.js";
 
 import type {
@@ -61,6 +62,7 @@ declare const fullApi: ApiFromModules<{
   "lib/validation": typeof lib_validation;
   seed: typeof seed;
   signupInvitations: typeof signupInvitations;
+  stores: typeof stores;
   users: typeof users;
 }>;
 

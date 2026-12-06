@@ -1,84 +1,169 @@
 import { describe, expect, test } from "vitest";
 import { api } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
 import { createUser, setup } from "./test.setup";
-import type { TestConvex } from "./test.setup";
 
 const errorCode = (code: string) =>
   expect.objectContaining({ data: expect.objectContaining({ code }) });
 
-/** A group shared by Ana (owner) and Bob, with helpers to read its list. */
-async function sharedGroup(t: TestConvex) {
-  const ana = await createUser(t, "Ana");
-  const bob = await createUser(t, "Bob");
-  const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
-  const { token } = await ana.as.mutation(api.invitations.create, { groupId });
-  await bob.as.mutation(api.invitations.accept, { token });
-  const rows = async () =>
-    (await bob.as.query(api.items.list, { groupId })).active.map((i) =>
-      i.kind === "store" ? `[${i.text}]` : i.text,
-    );
-  const add = (text: string) =>
-    ana.as.mutation(api.items.add, { groupId, text });
-  // A store is created by filing an item in it (MAG-004): a stand-in item
-  // does it, then goes, which leaves an empty store.
-  const addStore = async (name: string) => {
-    const standIn = await t.run((ctx) =>
-      ctx.db.insert("items", {
-        groupId,
-        text: `__${name}`,
-        completed: false,
-        createdBy: ana.userId,
-        order: 1_000_000,
-      }),
-    );
-    const storeId = await ana.as.mutation(api.items.addStore, {
-      groupId,
-      name,
-      itemId: standIn,
-    });
-    await t.run((ctx) => ctx.db.delete("items", standIn));
-    return storeId;
-  };
-  const move = (itemId: Id<"items">, beforeItemId: Id<"items"> | null) =>
-    ana.as.mutation(api.items.move, { itemId, beforeItemId });
-  return { ana, bob, groupId, rows, add, addStore, move };
-}
-
-describe("stores in a list", () => {
-  test("a member creates a store by filing an item in it, and everyone sees it @MAG-001", async () => {
+describe("stores", () => {
+  test("members can create, rename, delete stores and move items between them @MAG-001 @MAG-004", async () => {
     const t = setup();
-    const { bob, groupId, rows, add } = await sharedGroup(t);
-    await add("Lait");
-    const bread = await add("Pain");
+    const ana = await createUser(t, "Ana", "admin");
+    const bob = await createUser(t, "Bob", "user");
+    const outsider = await createUser(t, "Eve", "user");
 
-    const bakery = await bob.as.mutation(api.items.addStore, {
+    const groupId = await ana.as.mutation(api.groups.create, {
+      name: "Famille",
+    });
+    const { token } = await ana.as.mutation(api.invitations.create, {
+      groupId,
+    });
+    await bob.as.mutation(api.invitations.accept, { token });
+
+    // Non-members cannot read or mutate stores.
+    await expect(
+      outsider.as.query(api.stores.list, { groupId }),
+    ).rejects.toMatchObject(errorCode("NOT_FOUND"));
+    await expect(
+      outsider.as.mutation(api.stores.create, { groupId, name: "Carrefour" }),
+    ).rejects.toMatchObject(errorCode("NOT_FOUND"));
+
+    // Create two stores and verify order.
+    const carrefourId = await ana.as.mutation(api.stores.create, {
+      groupId,
+      name: "Carrefour",
+    });
+    const boulangerieId = await bob.as.mutation(api.stores.create, {
       groupId,
       name: "Boulangerie",
-      itemId: bread,
     });
-    expect(await rows()).toEqual(["Lait", "[Boulangerie]", "Pain"]);
 
-    const list = await bob.as.query(api.items.list, { groupId });
-    expect(list.active.find((i) => i._id === bakery)).toMatchObject({
-      kind: "store",
-      text: "Boulangerie",
+    const initial = await bob.as.query(api.stores.list, { groupId });
+    expect(initial.map((s) => s.name)).toEqual(["Carrefour", "Boulangerie"]);
+
+    // Non-members cannot rename, reorder, or delete stores.
+    await expect(
+      outsider.as.mutation(api.stores.rename, {
+        storeId: carrefourId,
+        name: "Hack",
+      }),
+    ).rejects.toMatchObject(errorCode("NOT_FOUND"));
+    await expect(
+      outsider.as.mutation(api.stores.reorder, {
+        groupId,
+        storeIds: [boulangerieId, carrefourId],
+      }),
+    ).rejects.toMatchObject(errorCode("NOT_FOUND"));
+    await expect(
+      outsider.as.mutation(api.stores.remove, { storeId: carrefourId }),
+    ).rejects.toMatchObject(errorCode("NOT_FOUND"));
+
+    // Rename a store.
+    await bob.as.mutation(api.stores.rename, {
+      storeId: carrefourId,
+      name: "Biocoop",
+    });
+    const renamed = await ana.as.query(api.stores.list, { groupId });
+    expect(renamed.map((s) => s.name)).toEqual(["Biocoop", "Boulangerie"]);
+
+    // Add items and move them into stores, then back out.
+    const baguetteId = await ana.as.mutation(api.items.add, {
+      groupId,
+      text: "Baguette",
+    });
+    const laitId = await ana.as.mutation(api.items.add, {
+      groupId,
+      text: "Lait",
+    });
+
+    await bob.as.mutation(api.items.move, {
+      itemId: baguetteId,
+      beforeItemId: null,
+      storeId: boulangerieId,
+    });
+    await bob.as.mutation(api.items.move, {
+      itemId: laitId,
+      beforeItemId: null,
+      storeId: carrefourId,
+    });
+
+    const afterMove = await ana.as.query(api.items.list, { groupId });
+    expect(afterMove.active.find((i) => i._id === baguetteId)?.storeId).toBe(
+      boulangerieId,
+    );
+    expect(afterMove.active.find((i) => i._id === laitId)?.storeId).toBe(
+      carrefourId,
+    );
+
+    // A done item cannot be moved into a store.
+    await ana.as.mutation(api.items.setCompleted, {
+      itemId: baguetteId,
+      completed: true,
+    });
+    await expect(
+      ana.as.mutation(api.items.move, {
+        itemId: baguetteId,
+        beforeItemId: null,
+        storeId: carrefourId,
+      }),
+    ).rejects.toMatchObject(errorCode("CONFLICT"));
+    await ana.as.mutation(api.items.setCompleted, {
+      itemId: baguetteId,
       completed: false,
     });
+
+    // Move baguette back to unstored; empty store remains known.
+    await ana.as.mutation(api.items.move, {
+      itemId: baguetteId,
+      beforeItemId: null,
+      storeId: null,
+    });
+    const afterUnstore = await ana.as.query(api.items.list, { groupId });
+    expect(
+      afterUnstore.active.find((i) => i._id === baguetteId)?.storeId,
+    ).toBeUndefined();
+    expect(
+      (await ana.as.query(api.stores.list, { groupId })).map((s) => s._id),
+    ).toContain(boulangerieId);
+
+    // Deleting a store preserves its items as unstored.
+    await ana.as.mutation(api.stores.remove, { storeId: carrefourId });
+    const afterDelete = await ana.as.query(api.items.list, { groupId });
+    expect(afterDelete.active.find((i) => i._id === laitId)).toMatchObject({
+      text: "Lait",
+    });
+    expect(
+      afterDelete.active.find((i) => i._id === laitId)?.storeId,
+    ).toBeUndefined();
+    const remainingStores = await ana.as.query(api.stores.list, { groupId });
+    expect(remainingStores.map((s) => s._id)).toEqual([boulangerieId]);
   });
 
-  test("a store cannot be checked and is never suggested @MAG-001", async () => {
+  test("stores are distinct from items and never suggested or duplicate-named @MAG-001", async () => {
     const t = setup();
-    const { ana, groupId, addStore } = await sharedGroup(t);
-    const store = await addStore("Lait");
-    await expect(
-      ana.as.mutation(api.items.setCompleted, {
-        itemId: store,
-        completed: true,
-      }),
-    ).rejects.toThrow(errorCode("CONFLICT"));
+    const ana = await createUser(t, "Ana", "admin");
+    const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
 
-    // A store named like an item does not hide that item from suggestions.
+    const laitStoreId = await ana.as.mutation(api.stores.create, {
+      groupId,
+      name: "Lait",
+    });
+    await ana.as.mutation(api.stores.create, { groupId, name: "Marché" });
+
+    // Duplicate store names (ignoring case and accents) are rejected on create and rename.
+    await expect(
+      ana.as.mutation(api.stores.create, { groupId, name: "  marche " }),
+    ).rejects.toMatchObject(errorCode("CONFLICT"));
+    await expect(
+      ana.as.mutation(api.stores.rename, {
+        storeId: laitStoreId,
+        name: "MARCHE",
+      }),
+    ).rejects.toMatchObject(errorCode("CONFLICT"));
+
+    // A store named like an item does not appear in items or hide that item from suggestions.
+    const list = await ana.as.query(api.items.list, { groupId });
+    expect(list.active).toEqual([]);
     const suggestions = await ana.as.query(api.items.suggestions, {
       groupId,
       query: "lait",
@@ -88,230 +173,156 @@ describe("stores in a list", () => {
     expect(stats).toEqual([]);
   });
 
-  test("a list has at most 20 stores, not counted among the 500 items @MAG-001", async () => {
+  test("rejects creating more than 50 stores in a group @MAG-001", async () => {
     const t = setup();
-    const { addStore, add } = await sharedGroup(t);
-    for (let i = 0; i < 20; i++) {
-      await addStore(`Magasin ${i}`);
-    }
-    await expect(addStore("Un de trop")).rejects.toThrow(errorCode("CONFLICT"));
-    // Stores leave room for the 500 items.
-    await add("Lait");
-  });
+    const ana = await createUser(t, "Ana", "admin");
+    const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
 
-  test("two stores of a list cannot share a name @MAG-001", async () => {
-    const t = setup();
-    const { addStore } = await sharedGroup(t);
-    await addStore("Marché");
-    await expect(addStore("  marche ")).rejects.toThrow(errorCode("CONFLICT"));
-  });
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 50; i++) {
+        await ctx.db.insert("stores", {
+          groupId,
+          name: `Store ${i}`,
+          order: i,
+          createdBy: ana.userId,
+        });
+      }
+    });
 
-  test("removing a store keeps its items @MAG-001", async () => {
-    const t = setup();
-    const { ana, rows, add, addStore } = await sharedGroup(t);
-    await add("Lait");
-    const bakery = await addStore("Boulangerie");
-    await add("Pain");
-    await ana.as.mutation(api.items.remove, { itemId: bakery });
-    expect(await rows()).toEqual(["Lait", "Pain"]);
-  });
-
-  test("a non-member cannot add a store @MAG-001", async () => {
-    const t = setup();
-    const { groupId, add } = await sharedGroup(t);
-    const milk = await add("Lait");
-    const eve = await createUser(t, "Eve");
     await expect(
-      eve.as.mutation(api.items.addStore, {
-        groupId,
-        name: "Marché",
-        itemId: milk,
-      }),
-    ).rejects.toThrow(errorCode("NOT_FOUND"));
+      ana.as.mutation(api.stores.create, { groupId, name: "Overflow" }),
+    ).rejects.toMatchObject(errorCode("CONFLICT"));
+    // Stores do not count toward the 500 items limit.
+    await ana.as.mutation(api.items.add, { groupId, text: "Lait" });
   });
 
-  test("moving a store carries its items along @MAG-002", async () => {
+  test("reordering stores keeps their items attached in order @MAG-002", async () => {
     const t = setup();
-    const { rows, add, addStore, move } = await sharedGroup(t);
-    await add("Lait");
-    const bakery = await addStore("Boulangerie");
-    await add("Pain");
-    const market = await addStore("Marché");
-    await add("Pommes");
-    await add("Poireaux");
+    const ana = await createUser(t, "Ana", "admin");
+    const bob = await createUser(t, "Bob", "user");
+    const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
+    const { token } = await ana.as.mutation(api.invitations.create, {
+      groupId,
+    });
+    await bob.as.mutation(api.invitations.accept, { token });
 
-    await move(market, bakery);
-    expect(await rows()).toEqual([
-      "Lait",
-      "[Marché]",
-      "Pommes",
-      "Poireaux",
-      "[Boulangerie]",
-      "Pain",
-    ]);
-
-    await move(market, null);
-    expect(await rows()).toEqual([
-      "Lait",
-      "[Boulangerie]",
-      "Pain",
-      "[Marché]",
-      "Pommes",
-      "Poireaux",
-    ]);
-  });
-
-  test("a store only moves before another store, to the top or to the end @MAG-002", async () => {
-    const t = setup();
-    const { rows, add, addStore, move } = await sharedGroup(t);
-    await add("Lait");
-    const croissants = await add("Croissants");
-    await addStore("Boulangerie");
-    const bread = await add("Pain");
-    const market = await addStore("Marché");
-
-    // Before an item in the middle of a store, or between the items on top.
-    await expect(move(market, bread)).rejects.toThrow(errorCode("CONFLICT"));
-    await expect(move(market, croissants)).rejects.toThrow(
-      errorCode("CONFLICT"),
-    );
-    expect(await rows()).toEqual([
-      "Lait",
-      "Croissants",
-      "[Boulangerie]",
-      "Pain",
-      "[Marché]",
-    ]);
-  });
-
-  test("a store moved to the top takes its items, then the ones that had no store @MAG-002", async () => {
-    const t = setup();
-    const { rows, add, addStore, move } = await sharedGroup(t);
-    const milk = await add("Lait");
-    await add("Piles");
-    const bakery = await addStore("Boulangerie");
-    await add("Pain");
-    await addStore("Marché");
-
-    await move(bakery, milk);
-    expect(await rows()).toEqual([
-      "[Boulangerie]",
-      "Pain",
-      "Lait",
-      "Piles",
-      "[Marché]",
-    ]);
-  });
-
-  test("a new store moved to the top takes all the items that had no store @MAG-002", async () => {
-    const t = setup();
-    const { rows, add, addStore, move } = await sharedGroup(t);
-    const milk = await add("Lait");
-    await add("Piles");
-    const biocoop = await addStore("Biocoop");
-
-    await move(biocoop, milk);
-    expect(await rows()).toEqual(["[Biocoop]", "Lait", "Piles"]);
-  });
-
-  test("an item moved under a store returns to it when added again @MAG-003", async () => {
-    const t = setup();
-    const { ana, rows, add, addStore, move } = await sharedGroup(t);
-    await add("Lait");
-    await addStore("Boulangerie");
-    const croissants = await add("Croissants");
-    const bread = await add("Pain");
-
-    // Pain goes right under the bakery, before the croissants.
-    await move(bread, croissants);
-    expect(await rows()).toEqual([
-      "Lait",
-      "[Boulangerie]",
-      "Pain",
-      "Croissants",
-    ]);
-    await ana.as.mutation(api.items.remove, { itemId: bread });
-
-    await addStore("Marché");
-    await add("pain");
-    expect(await rows()).toEqual([
-      "Lait",
-      "[Boulangerie]",
-      "pain",
-      "Croissants",
-      "[Marché]",
-    ]);
-  });
-
-  test("an item is filed in a new store in one go @MAG-004", async () => {
-    const t = setup();
-    const { groupId, rows, add, ana } = await sharedGroup(t);
-    await add("Lait");
-    const bread = await add("Pain");
-    await add("Piles");
-
-    await ana.as.mutation(api.items.addStore, {
+    const bakeryId = await ana.as.mutation(api.stores.create, {
       groupId,
       name: "Boulangerie",
-      itemId: bread,
     });
-    expect(await rows()).toEqual(["Lait", "Piles", "[Boulangerie]", "Pain"]);
+    const marketId = await ana.as.mutation(api.stores.create, {
+      groupId,
+      name: "Marché",
+    });
+
+    await ana.as.mutation(api.items.add, {
+      groupId,
+      text: "Pain",
+      storeId: bakeryId,
+    });
+    await ana.as.mutation(api.items.add, {
+      groupId,
+      text: "Pommes",
+      storeId: marketId,
+    });
+    await ana.as.mutation(api.items.add, {
+      groupId,
+      text: "Poireaux",
+      storeId: marketId,
+    });
+
+    await ana.as.mutation(api.stores.reorder, {
+      groupId,
+      storeIds: [marketId, bakeryId],
+    });
+
+    const stores = await bob.as.query(api.stores.list, { groupId });
+    expect(stores.map((s) => s.name)).toEqual(["Marché", "Boulangerie"]);
+
+    const list = await bob.as.query(api.items.list, { groupId });
+    expect(
+      list.active.filter((i) => i.storeId === marketId).map((i) => i.text),
+    ).toEqual(["Pommes", "Poireaux"]);
+    expect(
+      list.active.filter((i) => i.storeId === bakeryId).map((i) => i.text),
+    ).toEqual(["Pain"]);
   });
 
-  test("only a to-do item of the list can be filed in a new store @MAG-004", async () => {
+  test("remembers an item's store and relative order when re-added @MAG-003", async () => {
     const t = setup();
-    const { ana, bob, groupId, add, addStore } = await sharedGroup(t);
-    const milk = await add("Lait");
-    const done = await add("Pain");
-    await ana.as.mutation(api.items.setCompleted, {
-      itemId: done,
-      completed: true,
-    });
-    const store = await addStore("Marché");
-    const otherGroup = await ana.as.mutation(api.groups.create, { name: "H" });
-    const foreign = await ana.as.mutation(api.items.add, {
-      groupId: otherGroup,
-      text: "Riz",
+    const ana = await createUser(t, "Ana", "admin");
+    const groupId = await ana.as.mutation(api.groups.create, {
+      name: "Famille",
     });
 
-    const file = (itemId: Id<"items">) =>
-      ana.as.mutation(api.items.addStore, { groupId, name: "Bio", itemId });
-    await expect(file(done)).rejects.toThrow(errorCode("CONFLICT"));
-    await expect(file(store)).rejects.toThrow(errorCode("CONFLICT"));
-    await expect(file(foreign)).rejects.toThrow(errorCode("NOT_FOUND"));
-    await expect(
-      bob.as.mutation(api.items.addStore, {
-        groupId,
-        name: "Bio",
-        itemId: milk,
-      }),
-    ).resolves.toBeDefined();
-  });
-
-  test("a store with no item stays in the list data @MAG-004", async () => {
-    const t = setup();
-    const { ana, groupId, add, rows, addStore, move } = await sharedGroup(t);
-    const bakery = await addStore("Boulangerie");
-    const bread = await add("Pain");
-    await move(bread, null);
-    await ana.as.mutation(api.items.remove, { itemId: bread });
-    expect(await rows()).toEqual(["[Boulangerie]"]);
-
-    const again = await add("Brioche");
-    await ana.as.mutation(api.items.setCompleted, {
-      itemId: again,
-      completed: true,
+    const boulangerieId = await ana.as.mutation(api.stores.create, {
+      groupId,
+      name: "Boulangerie",
     });
+    const pharmacieId = await ana.as.mutation(api.stores.create, {
+      groupId,
+      name: "Pharmacie",
+    });
+
+    const croissantsId = await ana.as.mutation(api.items.add, {
+      groupId,
+      text: "Croissants",
+    });
+    const baguetteId = await ana.as.mutation(api.items.add, {
+      groupId,
+      text: "Baguette",
+    });
+    const dolipraneId = await ana.as.mutation(api.items.add, {
+      groupId,
+      text: "Doliprane",
+    });
+
+    // Place Croissants and Baguette in Boulangerie, then reorder Baguette before Croissants.
+    await ana.as.mutation(api.items.move, {
+      itemId: croissantsId,
+      beforeItemId: null,
+      storeId: boulangerieId,
+    });
+    await ana.as.mutation(api.items.move, {
+      itemId: baguetteId,
+      beforeItemId: croissantsId,
+      storeId: boulangerieId,
+    });
+    await ana.as.mutation(api.items.move, {
+      itemId: dolipraneId,
+      beforeItemId: null,
+      storeId: pharmacieId,
+    });
+
+    // Remove all three and re-add in reverse order with different casing.
+    await ana.as.mutation(api.items.remove, { itemId: croissantsId });
+    await ana.as.mutation(api.items.remove, { itemId: baguetteId });
+    await ana.as.mutation(api.items.remove, { itemId: dolipraneId });
+
+    await ana.as.mutation(api.items.add, { groupId, text: "croissants" });
+    await ana.as.mutation(api.items.add, { groupId, text: "baguette" });
+    await ana.as.mutation(api.items.add, { groupId, text: "doliprane" });
+
     const list = await ana.as.query(api.items.list, { groupId });
-    expect(list.active.map((i) => i._id)).toEqual([bakery]);
-  });
+    const inBoulangerie = list.active.filter(
+      (i) => i.storeId === boulangerieId,
+    );
+    const inPharmacie = list.active.filter((i) => i.storeId === pharmacieId);
+    expect(inBoulangerie.map((i) => i.text)).toEqual([
+      "baguette",
+      "croissants",
+    ]);
+    expect(inPharmacie.map((i) => i.text)).toEqual(["doliprane"]);
 
-  test("an item is filed at the end of an empty existing store @MAG-004", async () => {
-    const t = setup();
-    const { rows, add, addStore, move } = await sharedGroup(t);
-    await addStore("Marché");
-    const milk = await add("Lait");
-    await move(milk, null);
-    expect(await rows()).toEqual(["[Marché]", "Lait"]);
+    // If the remembered store is deleted, re-adding puts the item unstored.
+    await ana.as.mutation(api.stores.remove, { storeId: pharmacieId });
+    const dolipraneItem = list.active.find((i) => i.text === "doliprane");
+    expect(dolipraneItem).toBeDefined();
+    await ana.as.mutation(api.items.remove, { itemId: dolipraneItem!._id });
+    await ana.as.mutation(api.items.add, { groupId, text: "Doliprane" });
+
+    const afterDelete = await ana.as.query(api.items.list, { groupId });
+    const readded = afterDelete.active.find((i) => i.text === "Doliprane");
+    expect(readded?.storeId).toBeUndefined();
   });
 });

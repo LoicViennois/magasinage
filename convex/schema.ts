@@ -65,6 +65,14 @@ export default defineSchema({
       "expiresAt",
     ]),
 
+  // Stores per group (e.g. Carrefour, Boulangerie, Pharmacie).
+  stores: defineTable({
+    groupId: v.id("groups"),
+    name: v.string(),
+    order: v.number(),
+    createdBy: v.id("users"),
+  }).index("by_groupId_and_order", ["groupId", "order"]),
+
   // Demo feature: a shared checklist per group (shopping list, chores…).
   items: defineTable({
     groupId: v.id("groups"),
@@ -77,21 +85,21 @@ export default defineSchema({
     // Auto-assigned or user-chosen emoji. Items created before emojis existed
     // have none and fall back to the automatic guess on display.
     emoji: v.optional(v.string()),
-    // A store heading rather than a thing to buy: the items to do below it,
-    // up to the next store, are bought there. A store is never done.
-    kind: v.optional(v.literal("store")),
+    // Optional store this item belongs to.
+    storeId: v.optional(v.id("stores")),
   }).index("by_groupId_and_completed_and_order", [
     "groupId",
     "completed",
     "order",
   ]),
 
-  // Remembered buying order per group, updated when members manually move
-  // items so re-added items return to their store order.
+  // Remembered buying order and store per group, updated when members manually
+  // move items so re-added items return to their store and order.
   itemOrders: defineTable({
     groupId: v.id("groups"),
     normalizedText: v.string(),
     rank: v.number(),
+    storeId: v.optional(v.id("stores")),
   })
     .index("by_groupId_and_normalizedText", ["groupId", "normalizedText"])
     .index("by_groupId_and_rank", ["groupId", "rank"]),

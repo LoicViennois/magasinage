@@ -80,9 +80,8 @@ une fois coché, « fait ».
 
 Formes : magasin, magasins
 
-Une section de la 📝 _liste_, titrée du nom d'un magasin. Les 🛒 _éléments_ à
-faire placés sous un 🏪 _magasin_, jusqu'au 🏪 _magasin_ suivant, sont ceux à y
-acheter.
+Un lieu d'achat rattaché à un 👥 _groupe_, qui regroupe les 🛒 _éléments_ à
+acheter ensemble dans une section de la 📝 _liste_.
 
 ## ✉️ Lien d'invitation
 

@@ -232,26 +232,41 @@ export const fr: Messages = {
       drinks: "Boissons",
       household: "Maison et hygiène",
     },
-    stores: {
-      newTarget: "Nouveau magasin",
-      newTitle: (item: string) => `Nouveau magasin pour « ${item} »`,
-      fileInto: (item: string, store: string) =>
-        `Ranger « ${item} » dans ${store}`,
-      filed: (item: string, store: string) => `« ${item} » rangé dans ${store}`,
-      nameLabel: "Nom du magasin",
-      namePlaceholder: "Boulangerie, marché…",
-      submit: "Ajouter",
-      duplicate: "Ce magasin existe déjà : déposez l’élément dessus.",
-      count: (count: number) => `(${count})`,
-      remove: (name: string) => `Retirer le magasin « ${name} »`,
-      move: (name: string) => `Déplacer le magasin « ${name} » et ses éléments`,
-      toggle: (name: string) => `Éléments du magasin « ${name} »`,
-    },
     suggestions: {
       heading: "Suggestions",
       pairedHint: "Souvent achetés ensemble",
       add: (text: string) => `Ajouter « ${text} »`,
     },
+  },
+  stores: {
+    manage: "Magasins",
+    manageTitle: "Magasins",
+    manageHint:
+      "Créez des magasins pour classer vos articles. Les magasins vides apparaissent en bas de la liste dès que vous déplacez un article.",
+    addLabel: "Nom du magasin",
+    addPlaceholder: "Carrefour, Boulangerie, Pharmacie…",
+    add: "Ajouter",
+    empty: "Aucun magasin pour l’instant.",
+    created: (name: string) => `Magasin « ${name} » ajouté`,
+    deleted: (name: string) => `Magasin « ${name} » supprimé`,
+    duplicate: "Un magasin porte déjà ce nom.",
+    rename: (name: string) => `Renommer « ${name} »`,
+    renameLabel: "Nouveau nom du magasin",
+    remove: (name: string) => `Supprimer le magasin « ${name} »`,
+    move: (name: string) => `Déplacer « ${name} »`,
+    moveInstructions:
+      "Pour réordonner un magasin, appuyez sur Espace ou Entrée, puis sur les flèches haut et bas. Appuyez de nouveau sur Espace ou Entrée pour le déposer, ou sur Échap pour annuler.",
+    dropHint: "Déposer ici",
+    unsectioned: "Sans magasin",
+    unsectionedDropHint: "Retirer du magasin",
+    newStore: "Nouveau magasin",
+    newStorePrompt: (item: string) =>
+      `Indiquez le nom du magasin dans lequel ranger « ${item} ».`,
+    createAndMove: "Créer",
+    moveOverStore: (item: string, store: string) =>
+      `« ${item} » au-dessus du magasin « ${store} ».`,
+    moveDroppedStore: (item: string, store: string) =>
+      `« ${item} » déplacé dans « ${store} ».`,
   },
   emojiCatalog: {
     sectionTitle: "Catalogue",

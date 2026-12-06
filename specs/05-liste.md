@@ -145,96 +145,75 @@ Scénario: Après avoir acheté yaourt soja et œufs ensemble, ajouter yaourt so
   Et "Yaourt soja" n'apparaît pas dans les suggestions
 ```
 
-## MAG-001 — Ranger la 📝 _liste_ par 🏪 _magasin_
+## MAG-001 — Organiser la 📝 _liste_ par 🏪 _magasin_
 
-Un 🧑‍🤝‍🧑 _membre_ crée un 🏪 _magasin_ dans la 📝 _liste_ en lui donnant un
-nom et en y rangeant un 🛒 _élément_ à faire (MAG-004) : un 🏪 _magasin_ ne se
-crée pas sans 🛒 _élément_. Le 🏪 _magasin_ se place à la fin de la 📝 _liste_,
-et se déplace comme un 🛒 _élément_ (ITM-004) : les 🛒 _éléments_ à faire placés sous lui,
-jusqu'au 🏪 _magasin_ suivant, sont à acheter dans ce 🏪 _magasin_. Tous les
-🧑‍🤝‍🧑 _membres_ voient les mêmes 🏪 _magasins_, en temps réel.
+Un 🧑‍🤝‍🧑 _membre_ peut créer, renommer et supprimer des 🏪 _magasins_ dans la
+📝 _liste_, et déplacer un 🛒 _élément_ à faire dans un 🏪 _magasin_ ou hors
+🏪 _magasin_. Chaque section de 🏪 _magasin_ peut être repliée ou dépliée.
+Tous les changements sont partagés en temps réel avec le 👥 _groupe_.
 
-- Un 🏪 _magasin_ ne se coche pas et n'est jamais proposé en suggestion.
-- Une 📝 _liste_ a au plus 20 🏪 _magasins_, qui ne comptent pas dans la limite
-  de 500 🛒 _éléments_ (ITM-003).
+- Une 📝 _liste_ a au plus 50 🏪 _magasins_.
 - Deux 🏪 _magasins_ d'une même 📝 _liste_ n'ont pas le même nom (sans tenir
   compte des majuscules ni des accents).
-- Retirer un 🏪 _magasin_ laisse ses 🛒 _éléments_ dans la 📝 _liste_.
-- Un 🏪 _magasin_ qui n'a plus aucun 🛒 _élément_ reste connu de la 📝 _liste_
-  (MAG-004).
+- Supprimer un 🏪 _magasin_ conserve ses 🛒 _éléments_ et les remet hors
+  🏪 _magasin_.
 
 ```gherkin
 Scénario: Gus range le pain à la boulangerie
   Étant donné que l'👑 admin et Gus sont dans le 👥 groupe "Famille"
-  Et que la 📝 liste contient "Lait" puis "Pain"
-  Quand Gus range "Pain" dans un nouveau 🏪 magasin "Boulangerie"
-  Alors l'👑 admin voit "Lait", puis le 🏪 magasin "Boulangerie", puis "Pain"
+  Et que la 📝 liste contient "Lait" et "Pain" et un 🏪 magasin vide "Boulangerie"
+  Quand Gus saisit "Pain" pour le déplacer
+  Alors le 🏪 magasin "Boulangerie" apparaît en bas de la 📝 liste
+  Quand Gus dépose "Pain" dans "Boulangerie"
+  Alors l'👑 admin voit "Pain" dans le 🏪 magasin "Boulangerie" sans recharger la page
 ```
 
-## MAG-002 — Déplacer un 🏪 _magasin_ avec ses 🛒 _éléments_
+## MAG-002 — Réordonner les 🏪 _magasins_ avec leurs 🛒 _éléments_
 
-Déplacer un 🏪 _magasin_ emporte ses 🛒 _éléments_ à faire, dans le même ordre.
-Un 🏪 _magasin_ se place avant un autre 🏪 _magasin_, tout en haut de la
-📝 _liste_ ou à la fin : il ne coupe jamais un autre 🏪 _magasin_ en deux.
-
-- Placé avant un autre 🏪 _magasin_ ou à la fin, un 🏪 _magasin_ laisse en tête
-  les 🛒 _éléments_ qui n'étaient sous aucun 🏪 _magasin_.
-- Placé tout en haut, un 🏪 _magasin_ prend ses 🛒 _éléments_, puis tous ceux qui
-  n'étaient sous aucun 🏪 _magasin_.
+Un 🧑‍🤝‍🧑 _membre_ peut réordonner les 🏪 _magasins_ en les faisant glisser dans
+la gestion des 🏪 _magasins_. Chaque 🏪 _magasin_ garde ses 🛒 _éléments_ dans
+leur ordre, et le nouvel ordre est partagé en temps réel avec le 👥 _groupe_.
 
 ```gherkin
 Scénario: L'👑 admin passe au marché avant la boulangerie
   Étant donné que la 📝 liste contient le 🏪 magasin "Boulangerie" avec "Pain"
   Et le 🏪 magasin "Marché" avec "Pommes" puis "Poireaux"
-  Quand l'👑 admin déplace "Marché" avant "Boulangerie"
-  Alors la 📝 liste affiche "Marché", "Pommes", "Poireaux", "Boulangerie", "Pain"
+  Quand l'👑 admin place "Marché" avant "Boulangerie"
+  Alors la 📝 liste affiche le 🏪 magasin "Marché" ("Pommes", "Poireaux") avant "Boulangerie" ("Pain")
 ```
 
-```gherkin
-Scénario: L'👑 admin range tout "Lait" et "Piles" sous un nouveau 🏪 magasin
-  Étant donné que la 📝 liste contient "Lait" puis "Piles"
-  Et le 🏪 magasin "Biocoop"
-  Quand l'👑 admin déplace "Biocoop" tout en haut de la 📝 liste
-  Alors la 📝 liste affiche "Biocoop", "Lait", "Piles"
-```
+## MAG-003 — Un 🛒 _élément_ retrouve son 🏪 _magasin_ et son ordre
 
-## MAG-003 — Un 🛒 _élément_ retrouve son 🏪 _magasin_
+Quand un 🧑‍🤝‍🧑 _membre_ range un 🛒 _élément_ dans un 🏪 _magasin_ ou l'y
+réordonne, le 👥 _groupe_ retient son 🏪 _magasin_ habituel et sa place dans
+ce 🏪 _magasin_ (ORD-001). Au prochain ajout (sans tenir compte des majuscules
+ni des accents), l'🛒 _élément_ rejoint automatiquement ce 🏪 _magasin_ à sa
+place retenue.
 
-L'ordre retenu (ORD-001) tient compte des 🏪 _magasins_ : quand un 🛒 _élément_
-déplacé sous un 🏪 _magasin_ est ajouté de nouveau à la 📝 _liste_ et que ce
-🏪 _magasin_ y est, l'🛒 _élément_ se range dans ce 🏪 _magasin_.
+- Si ce 🏪 _magasin_ a été supprimé, l'🛒 _élément_ est ajouté hors
+  🏪 _magasin_.
 
 ```gherkin
-Scénario: Le pain retourne à la boulangerie
-  Étant donné que la 📝 liste contient le 🏪 magasin "Boulangerie"
-  Et que l'👑 admin a déplacé "Pain" juste sous "Boulangerie"
-  Et que "Pain" a été retiré
-  Quand l'👑 admin ajoute le 🏪 magasin "Marché" puis "Pain"
-  Alors "Pain" se place juste sous "Boulangerie"
+Scénario: Un 🛒 élément retiré puis rajouté retrouve son 🏪 magasin et son ordre
+  Étant donné que l'👑 admin est dans le 👥 groupe "Famille"
+  Et que la 📝 liste a un 🏪 magasin "Boulangerie" contenant "Croissants" puis "Baguette"
+  Quand l'👑 admin retire "Croissants" et "Baguette"
+  Et ajoute "Baguette" puis "Croissants"
+  Alors le 🏪 magasin "Boulangerie" affiche "Croissants" puis "Baguette"
 ```
 
 ## MAG-004 — Ranger un 🛒 _élément_ dans un 🏪 _magasin_ existant ou nouveau
 
-Un 🏪 _magasin_ sans 🛒 _élément_ à faire reste connu de la 📝 _liste_ : un
-🧑‍🤝‍🧑 _membre_ peut y ranger un 🛒 _élément_ plus tard, sans le recréer.
-Un 🛒 _élément_ à faire se range d'un seul geste dans un 🏪 _magasin_ existant,
-où il se place à la fin, ou dans un nouveau 🏪 _magasin_ créé à cette occasion.
+Un 🏪 _magasin_ vide reste masqué dans la 📝 _liste_ au repos. Dès qu'un
+🧑‍🤝‍🧑 _membre_ déplace un 🛒 _élément_ à faire, les 🏪 _magasins_ vides et une
+zone « Nouveau magasin » apparaissent en bas de la 📝 _liste_ pour y déposer
+l'🛒 _élément_ (en nommant le nouveau 🏪 _magasin_ au dépôt).
 
-- Seul un 🛒 _élément_ à faire de la 📝 _liste_ peut être rangé : ni un 🛒 _élément_
-  coché, ni un 🏪 _magasin_.
-- Créer un 🏪 _magasin_ en y rangeant un 🛒 _élément_ respecte les règles de
-  MAG-001 (20 au plus, noms uniques).
+- Le 🏪 _magasin_ créé ainsi suit les mêmes règles (50 au plus, noms uniques).
 
 ```gherkin
-Scénario: Gus crée la boulangerie en y rangeant le pain
-  Étant donné que la 📝 liste contient "Lait" puis "Pain"
-  Quand Gus range "Pain" dans un nouveau 🏪 magasin "Boulangerie"
-  Alors la 📝 liste affiche "Lait", puis le 🏪 magasin "Boulangerie", puis "Pain"
-```
-
-```gherkin
-Scénario: Gus range un 🛒 élément dans un 🏪 magasin vide
-  Étant donné que la 📝 liste contient "Lait" et le 🏪 magasin "Marché" sans 🛒 élément
-  Quand Gus range "Lait" dans le 🏪 magasin "Marché"
-  Alors la 📝 liste affiche le 🏪 magasin "Marché", puis "Lait"
+Scénario: Gus crée la boulangerie en y déposant le pain
+  Étant donné que la 📝 liste contient "Lait" et "Pain"
+  Quand Gus dépose "Pain" sur la zone "Nouveau magasin" et saisit "Boulangerie"
+  Alors la 📝 liste affiche "Lait", puis le 🏪 magasin "Boulangerie" contenant "Pain"
 ```

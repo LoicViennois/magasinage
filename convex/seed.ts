@@ -8,8 +8,10 @@ import { guessItemEmoji } from "./lib/itemEmoji";
 // Demo data for preview deployments, so every Vercel preview is usable
 // right away. The accounts share the DEMO_PASSWORD environment variable,
 // kept out of the repository: never seed production.
-// A row in `[brackets]` is a store heading (spec MAG-001).
-const DEMO_ITEMS = ["Lait", "Café", "Piles AA", "[Boulangerie]", "Pain"];
+const DEMO_ITEMS = ["Lait", "Café", "Piles AA"];
+const DEMO_STORE_ITEMS: Array<{ store: string; items: Array<string> }> = [
+  { store: "Boulangerie", items: ["Pain"] },
+];
 
 /**
  * Creates two verified demo accounts sharing a group and a list. Runs only
@@ -86,18 +88,35 @@ export const createDemoGroup = internalMutation({
         role: "member",
       });
     }
-    for (const [order, row] of DEMO_ITEMS.entries()) {
-      const store = /^\[(.+)\]$/.exec(row)?.[1];
+    let order = 0;
+    for (const text of DEMO_ITEMS) {
       await ctx.db.insert("items", {
         groupId,
-        text: store ?? row,
+        text,
         completed: false,
         createdBy: owner._id,
-        order,
-        ...(store
-          ? { kind: "store" as const }
-          : { emoji: guessItemEmoji(row) }),
+        order: order++,
+        emoji: guessItemEmoji(text),
       });
+    }
+    for (const [storeOrder, entry] of DEMO_STORE_ITEMS.entries()) {
+      const storeId = await ctx.db.insert("stores", {
+        groupId,
+        name: entry.store,
+        order: storeOrder,
+        createdBy: owner._id,
+      });
+      for (const text of entry.items) {
+        await ctx.db.insert("items", {
+          groupId,
+          text,
+          completed: false,
+          createdBy: owner._id,
+          order: order++,
+          emoji: guessItemEmoji(text),
+          storeId,
+        });
+      }
     }
     return null;
   },
