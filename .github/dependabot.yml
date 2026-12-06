@@ -13,6 +13,8 @@ updates:
     commit-message:
       # Gitmoji, like every other commit in this repository.
       prefix: "⬆️"
+    reviewers:
+      - LoicViennois
     groups:
       # Same grouping as the owner's other apps: one PR for the tooling, one
       # for the app's own dependencies. Major updates come one by one.
@@ -46,6 +48,8 @@ updates:
       default-days: 3
     commit-message:
       prefix: "⬆️"
+    reviewers:
+      - LoicViennois
     groups:
       github-actions:
         patterns: ["*"]
