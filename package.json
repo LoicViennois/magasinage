@@ -84,7 +84,7 @@
     "@types/react": "~19.3.3",
     "@types/react-dom": "~19.3.0",
     "@vitejs/plugin-react": "~6.3.1",
-    "convex-test": "~0.0.75",
+    "convex-test": "~0.0.76",
     "eslint": "~10.16.0",
     "prettier": "~3.10.2",
     "typescript": "~6.0.2",
