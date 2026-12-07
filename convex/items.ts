@@ -55,12 +55,13 @@ const suggestionValidator = v.object({
 
 /** The group's items to do, in list order. */
 async function activeItems(ctx: QueryCtx, groupId: Id<"groups">) {
-  return await ctx.db
+  const rows = await ctx.db
     .query("items")
     .withIndex("by_groupId_and_completed_and_order", (q) =>
       q.eq("groupId", groupId).eq("completed", false),
     )
     .take(MAX_ACTIVE_ITEMS);
+  return rows.filter((item) => item.kind !== "store");
 }
 
 /** The place after every item, done ones included, so an item added goes last. */
@@ -521,13 +522,15 @@ export const list = authedQuery({
         .take(MAX_COMPLETED_SHOWN),
       loadOverridesMap(ctx),
     ]);
-    const withEmoji = (item: Doc<"items">) => ({
+    const withEmoji = ({ kind: _legacyKind, ...item }: Doc<"items">) => ({
       ...item,
       emoji: resolveDisplayEmoji(item.text, overrides),
     });
     return {
       active: active.map(withEmoji),
-      completed: completed.map(withEmoji),
+      completed: completed
+        .filter((item) => item.kind !== "store")
+        .map(withEmoji),
     };
   },
 });

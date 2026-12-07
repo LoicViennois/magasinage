@@ -28,6 +28,7 @@ import type * as lib_rateLimit from "../lib/rateLimit.js";
 import type * as lib_redact from "../lib/redact.js";
 import type * as lib_tokens from "../lib/tokens.js";
 import type * as lib_validation from "../lib/validation.js";
+import type * as migrations from "../migrations.js";
 import type * as seed from "../seed.js";
 import type * as signupInvitations from "../signupInvitations.js";
 import type * as stores from "../stores.js";
@@ -60,6 +61,7 @@ declare const fullApi: ApiFromModules<{
   "lib/redact": typeof lib_redact;
   "lib/tokens": typeof lib_tokens;
   "lib/validation": typeof lib_validation;
+  migrations: typeof migrations;
   seed: typeof seed;
   signupInvitations: typeof signupInvitations;
   stores: typeof stores;

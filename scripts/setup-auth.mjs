@@ -119,6 +119,20 @@ for (const name of ["AUTH_RESEND_KEY", "AUTH_RESEND_FROM"]) {
   }
 }
 
+// Migrate any legacy `items.kind = "store"` rows into the `stores` table.
+// Idempotent: a fast no-op once all legacy rows have been converted.
+execFileSync(
+  "pnpm",
+  [
+    "exec",
+    "convex",
+    "run",
+    "migrations:migrateLegacyStores",
+    ...deploymentArgs,
+  ],
+  { stdio: "inherit" },
+);
+
 // Preview deployments start empty: mark them as demo deployments and seed
 // two accounts sharing a group (see convex/seed.ts). Their password comes from
 // DEMO_PASSWORD in Vercel's Preview environment, so the public repository
