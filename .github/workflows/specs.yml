@@ -19,7 +19,7 @@ concurrency:
 jobs:
   guard:
     name: Traceability and protected tests
-    runs-on: namespace-profile-linux-2cpu
+    runs-on: ubuntu-latest
     outputs:
       bugfix: ${{ steps.guard.outputs.bugfix }}
     env:
@@ -54,7 +54,7 @@ jobs:
     name: Bug fix tests fail on main
     needs: guard
     if: ${{ !cancelled() && needs.guard.outputs.bugfix != '' && needs.guard.outputs.bugfix != '[]' }}
-    runs-on: namespace-profile-linux-4cpu
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       BASE: ${{ github.event.pull_request.base.sha }}
@@ -83,10 +83,29 @@ jobs:
           jq -n --argjson bugfix "$BUGFIX" '{bugfix: $bugfix}' > "$RUNNER_TEMP/guard.json"
           cd "$base" && pnpm install --frozen-lockfile
 
-      - name: Install Playwright browser
+      - name: Get Playwright version
         if: ${{ contains(env.BUGFIX, '"e2e/') }}
+        id: playwright-version
+        working-directory: ${{ runner.temp }}/base
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        if: ${{ contains(env.BUGFIX, '"e2e/') }}
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
+      - name: Install Playwright browser
+        if: ${{ contains(env.BUGFIX, '"e2e/') && steps.playwright-cache.outputs.cache-hit != 'true' }}
         working-directory: ${{ runner.temp }}/base
         run: pnpm exec playwright install --with-deps chromium
+
+      - name: Install Playwright system dependencies
+        if: ${{ contains(env.BUGFIX, '"e2e/') && steps.playwright-cache.outputs.cache-hit == 'true' }}
+        working-directory: ${{ runner.temp }}/base
+        run: pnpm exec playwright install-deps chromium
 
       - name: Each bug fix test fails on main
         working-directory: ${{ runner.temp }}/base

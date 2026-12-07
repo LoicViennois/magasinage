@@ -16,7 +16,7 @@ concurrency:
 jobs:
   check:
     name: Lint and formatting
-    runs-on: namespace-profile-linux-2cpu
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7

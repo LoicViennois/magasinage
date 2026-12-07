@@ -28,7 +28,7 @@ jobs:
   delete-closed:
     name: Delete the closed pull request's preview
     if: github.event_name == 'pull_request'
-    runs-on: namespace-profile-linux-2cpu
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
       CONVEX_MANAGEMENT_TOKEN: ${{ secrets.CONVEX_MANAGEMENT_TOKEN }}
@@ -47,7 +47,7 @@ jobs:
   delete-orphans:
     name: Delete previews without an open pull request
     if: github.event_name != 'pull_request'
-    runs-on: namespace-profile-linux-2cpu
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
       CONVEX_MANAGEMENT_TOKEN: ${{ secrets.CONVEX_MANAGEMENT_TOKEN }}

@@ -28,7 +28,7 @@ concurrency:
 jobs:
   test:
     name: Types and unit tests
-    runs-on: namespace-profile-linux-2cpu
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -54,7 +54,7 @@ jobs:
 
   build:
     name: Build
-    runs-on: namespace-profile-linux-2cpu
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -71,10 +71,16 @@ jobs:
           # but never contacts it.
           VITE_CONVEX_URL: https://build-check.convex.cloud
 
-  e2e:
-    name: End-to-end and accessibility
-    runs-on: namespace-profile-linux-8cpu
+  # The end-to-end tests are spread over separate runners: on one runner,
+  # parallel browsers starve the backend and the dev servers of CPU.
+  e2e-shard:
+    name: End-to-end and accessibility (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -84,35 +90,92 @@ jobs:
         with:
           cache: true
 
+      - name: Get Playwright version
+        id: playwright-version
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
       - name: Install Playwright browser
+        if: ${{ steps.playwright-cache.outputs.cache-hit != 'true' }}
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: Run end-to-end tests against 3 isolated local Convex stacks
-        run: pnpm run test:e2e:parallel
+      - name: Install Playwright system dependencies
+        if: ${{ steps.playwright-cache.outputs.cache-hit == 'true' }}
+        run: pnpm exec playwright install-deps chromium
+
+      - name: Run end-to-end tests against a local Convex backend
+        run: pnpm run test:e2e --shard=${{ matrix.shard }}/3
 
       # Traces and screenshots of failures.
       - name: Upload test results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-test-results
+          name: e2e-test-results-${{ matrix.shard }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Upload Playwright results
+      - name: Upload blob report
         if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-blob-${{ matrix.shard }}
+          path: blob-report/
+          if-no-files-found: ignore
+          retention-days: 1
+
+  # Keeps one check with the former name, and one JSON report for the spec
+  # report, whatever the number of shards.
+  e2e:
+    name: End-to-end and accessibility
+    needs: e2e-shard
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm and Node.js
+        uses: pnpm/setup@v3
+        with:
+          cache: true
+
+      - name: Download blob reports
+        uses: actions/download-artifact@v8
+        with:
+          pattern: e2e-blob-*
+          path: all-blob-reports
+          merge-multiple: true
+
+      - name: Merge the shards' results
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: reports/playwright.json
+        run: pnpm exec playwright merge-reports --reporter json all-blob-reports
+
+      - name: Upload Playwright results
         uses: actions/upload-artifact@v7
         with:
           name: e2e-results
           path: reports/playwright.json
           retention-days: 7
 
+      - name: Every shard passed
+        env:
+          RESULT: ${{ needs.e2e-shard.result }}
+        run: test "$RESULT" = success
+
   spec-report:
     name: Spec report
     needs: [test, e2e]
     if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-    runs-on: namespace-profile-linux-2cpu
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write
