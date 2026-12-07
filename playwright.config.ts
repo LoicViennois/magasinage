@@ -41,7 +41,12 @@ export default defineConfig({
     : blobOutputFile
       ? [[ci ? "github" : "list"], ["blob", { outputFile: blobOutputFile }]]
       : ci
-        ? [["github"], ["json", { outputFile: "reports/playwright.json" }]]
+        ? [
+            ["github"],
+            ["json", { outputFile: "reports/playwright.json" }],
+            // Merged across shards into reports/playwright.json (see app.yml).
+            ["blob"],
+          ]
         : "list",
   use: {
     baseURL: `http://localhost:${port}`,
