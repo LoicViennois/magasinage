@@ -87,9 +87,6 @@ export default defineSchema({
     emoji: v.optional(v.string()),
     // Optional store this item belongs to.
     storeId: v.optional(v.id("stores")),
-    // Legacy store heading field, kept optional until existing production rows
-    // are migrated to the `stores` table and deleted.
-    kind: v.optional(v.literal("store")),
   }).index("by_groupId_and_completed_and_order", [
     "groupId",
     "completed",
