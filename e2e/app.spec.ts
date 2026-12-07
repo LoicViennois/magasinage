@@ -2292,6 +2292,106 @@ test("stores appear dynamically on drag, reorder with items, and remember item s
   await expectNoA11yViolations(admin);
 });
 
+test("dragging an item into a store keeps its first item inside the store list @MAG-001", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Glisser magasin");
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Glisser magasin" }),
+  ).toBeVisible();
+
+  await addItems(admin, "Brocoli", "Bananes", "Sarrasin");
+  await expect(itemsToDo(admin)).toHaveText(["Brocoli", "Bananes", "Sarrasin"]);
+
+  // Move "Brocoli" into a new store, then drag "Bananes" into it so the store
+  // has two items while "Sarrasin" stays unstored above it.
+  await dragToStoreDropZone(
+    admin,
+    admin.getByRole("button", { name: "Déplacer « Brocoli »" }),
+    "Nouveau magasin",
+  );
+  const newStoreDialog = admin.getByRole("dialog", { name: "Nouveau magasin" });
+  await expect(newStoreDialog).toBeVisible();
+  await newStoreDialog.getByLabel("Nom du magasin").fill("Biocoop");
+  await newStoreDialog.getByRole("button", { name: "Créer" }).click();
+  await expect(newStoreDialog).toBeHidden();
+
+  const storeSection = admin.getByRole("region", { name: "Biocoop" });
+  await expect(storeSection).toBeVisible();
+
+  await touchDrag(
+    admin,
+    admin.getByRole("button", { name: "Déplacer « Bananes »" }),
+    storeSection.getByRole("button", { name: "Déplacer « Brocoli »" }),
+  );
+  await expect(
+    storeSection.getByRole("heading", { level: 3, name: "Biocoop (2)" }),
+  ).toBeVisible();
+
+  // Hold and drag "Sarrasin" (unstored, above Biocoop) over the first item of Biocoop.
+  const source = admin.getByRole("button", { name: "Déplacer « Sarrasin »" });
+  const storeList = storeSection.locator("ul");
+  const firstRow = storeList.locator("li").first();
+  const brocoliRow = storeList.locator("li", { hasText: "Brocoli" });
+  const start = await source.boundingBox();
+  const target = await firstRow.boundingBox();
+  const initialBrocoliBox = await brocoliRow.boundingBox();
+  expect(start && target && initialBrocoliBox).toBeTruthy();
+  if (!start || !target || !initialBrocoliBox) return;
+
+  const x = start.x + start.width / 2;
+  const fromY = start.y + start.height / 2;
+  const toY = target.y + target.height / 2;
+  const cdp = await admin.context().newCDPSession(admin);
+  const touch = async (
+    type: "touchStart" | "touchMove" | "touchEnd",
+    curX: number,
+    curY: number,
+  ) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: type === "touchEnd" ? [] : [{ x: curX, y: curY }],
+    });
+
+  try {
+    await touch("touchStart", x, fromY);
+    await admin.waitForTimeout(400);
+    for (let step = 1; step <= 10; step++) {
+      await touch("touchMove", x, fromY + ((toY - fromY) * step) / 10);
+      await admin.waitForTimeout(16);
+    }
+    // Wait for any CSS transform transition on the store's items to settle.
+    await admin.waitForTimeout(300);
+
+    // Live multi-container preview: the dragged item opens a slot inside the
+    // destination store, shifting "Brocoli" down instead of clipping it under
+    // the store heading.
+    await expect(storeList.locator("li")).toHaveCount(3);
+    const listBox = await storeList.boundingBox();
+    const firstBox = await firstRow.boundingBox();
+    const brocoliBox = await brocoliRow.boundingBox();
+    expect(listBox && firstBox && brocoliBox).toBeTruthy();
+    if (!listBox || !firstBox || !brocoliBox) return;
+
+    expect(firstBox.y).toBeGreaterThanOrEqual(listBox.y - 1);
+    expect(brocoliBox.y).toBeGreaterThanOrEqual(listBox.y - 1);
+    expect(brocoliBox.y).toBeGreaterThan(initialBrocoliBox.y);
+
+    await touch("touchEnd", x, toY);
+  } finally {
+    await cdp.detach();
+  }
+
+  await expect(
+    storeSection.getByRole("heading", { level: 3, name: "Biocoop (3)" }),
+  ).toBeVisible();
+  await expect(
+    storeSection.getByRole("checkbox", { name: "Sarrasin" }),
+  ).toBeVisible();
+});
+
 test("interactive controls show consistent cursors on desktop @UI-012", async ({
   browser,
 }) => {

@@ -14,6 +14,7 @@ import {
 } from "@dnd-kit/core";
 import type {
   DragEndEvent,
+  DragOverEvent,
   DragStartEvent,
   Modifier,
   UniqueIdentifier,
@@ -455,6 +456,50 @@ function parseStoreDrop(
   };
 }
 
+const UNSTORED_KEY = "__unstored__" as const;
+type ContainerKey = Id<"stores"> | typeof UNSTORED_KEY;
+
+const CONTAINER_DROP_PREFIX = "container:";
+
+function containerDropId(key: ContainerKey) {
+  return `${CONTAINER_DROP_PREFIX}${key}`;
+}
+
+function parseContainerDrop(id: UniqueIdentifier): ContainerKey | null {
+  if (typeof id !== "string" || !id.startsWith(CONTAINER_DROP_PREFIX)) {
+    return null;
+  }
+  const key = id.slice(CONTAINER_DROP_PREFIX.length);
+  return key === UNSTORED_KEY ? UNSTORED_KEY : (key as Id<"stores">);
+}
+
+type DragPreview = {
+  itemId: Id<"items">;
+  sourceContainer: ContainerKey;
+  /** Snapshot of containers at drag start, updated live as the item moves across stores. */
+  containers: Record<string, Array<Id<"items">>>;
+  /** Keeps the unstored list mounted if it was visible at drag start, preventing layout jumps. */
+  hadUnstored: boolean;
+  /** Store IDs visible at drag start, kept mounted during the drag. */
+  visibleStoreIds: Array<Id<"stores">>;
+};
+
+function findContainer(
+  containers: Record<string, Array<Id<"items">>>,
+  id: UniqueIdentifier,
+): ContainerKey | null {
+  const parsedContainer = parseContainerDrop(id);
+  if (parsedContainer !== null && parsedContainer in containers) {
+    return parsedContainer;
+  }
+  for (const [key, list] of Object.entries(containers)) {
+    if (list.includes(id as Id<"items">)) {
+      return key === UNSTORED_KEY ? UNSTORED_KEY : (key as Id<"stores">);
+    }
+  }
+  return null;
+}
+
 /**
  * The items to do, grouped by store and ordered within each store.
  * Empty stores and a "New store" zone stay hidden at rest and appear
@@ -471,6 +516,7 @@ function ActiveItems({
 }) {
   const args = { groupId };
   const [activeDragId, setActiveDragId] = useState<Id<"items"> | null>(null);
+  const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
   const [collapsedStores, toggleStore] = useCollapsedStores();
   const [pendingNewStoreItem, setPendingNewStoreItem] = useState<{
     id: Id<"items">;
@@ -519,6 +565,7 @@ function ActiveItems({
   );
 
   const storeById = new Map(stores.map((s) => [s._id, s]));
+  const itemById = new Map(items.map((i) => [i._id, i]));
   const unstored = items.filter(
     (item) => !item.storeId || !storeById.has(item.storeId),
   );
@@ -527,17 +574,8 @@ function ActiveItems({
     items: items.filter((item) => item.storeId === store._id),
   }));
   const nonEmptyStores = storeGroups.filter((g) => g.items.length > 0);
-  const emptyStores = storeGroups.filter((g) => g.items.length === 0);
 
-  // Flat visual order of all active items across stores.
-  const orderedItems = [...unstored, ...nonEmptyStores.flatMap((g) => g.items)];
-  const ids = orderedItems.map((i) => i._id);
-  const draggedItem =
-    activeDragId !== null
-      ? orderedItems.find((i) => i._id === activeDragId)
-      : undefined;
-
-  // The item that follows each one in its store, to restore on undo.
+  // The item that follows each one in its store at rest, to restore on undo.
   const nextIds = new Map<Id<"items">, Id<"items"> | null>();
   for (const bucket of [unstored, ...nonEmptyStores.map((g) => g.items)]) {
     for (const [at, item] of bucket.entries()) {
@@ -545,8 +583,43 @@ function ActiveItems({
     }
   }
 
+  const resolvePreviewItems = (key: ContainerKey): Array<ListItem> =>
+    (dragPreview?.containers[key] ?? [])
+      .map((id) => itemById.get(id))
+      .filter((i): i is ListItem => i !== undefined);
+
+  const displayUnstored = dragPreview
+    ? resolvePreviewItems(UNSTORED_KEY)
+    : unstored;
+  const showUnstoredList = dragPreview
+    ? dragPreview.hadUnstored || displayUnstored.length > 0
+    : unstored.length > 0;
+  const displayStores = dragPreview
+    ? dragPreview.visibleStoreIds
+        .map((storeId) => storeById.get(storeId))
+        .filter((s): s is StoreEntry => s !== undefined)
+        .map((store) => ({ store, items: resolvePreviewItems(store._id) }))
+    : nonEmptyStores;
+  const emptyStores = dragPreview
+    ? stores
+        .filter((s) => !dragPreview.visibleStoreIds.includes(s._id))
+        .map((store) => ({ store, items: [] as Array<ListItem> }))
+    : storeGroups.filter((g) => g.items.length === 0);
+
+  // Flat visual order of all active items across stores.
+  const orderedItems = [
+    ...displayUnstored,
+    ...displayStores.flatMap((g) => g.items),
+  ];
+  const ids = orderedItems.map((i) => i._id);
+  const draggedItem =
+    activeDragId !== null ? itemById.get(activeDragId) : undefined;
+  const currentDragContainer = dragPreview
+    ? findContainer(dragPreview.containers, dragPreview.itemId)
+    : null;
+
   const textOf = (id: UniqueIdentifier) =>
-    orderedItems.find((i) => i._id === id)?.text ?? "";
+    itemById.get(id as Id<"items">)?.text ?? "";
   const positionOf = (id: UniqueIdentifier | undefined) =>
     id === undefined ? 0 : ids.indexOf(id as Id<"items">) + 1;
   const dropStoreName = (id: UniqueIdentifier) => {
@@ -563,25 +636,103 @@ function ActiveItems({
     return storeById.get(parsed.storeId)?.name ?? null;
   };
 
+  const storeIdOf = (item: ListItem) =>
+    item.storeId && storeById.has(item.storeId) ? item.storeId : undefined;
+
   const onDragStart = ({ active }: DragStartEvent) => {
     buzz();
-    setActiveDragId(active.id as Id<"items">);
+    const itemId = active.id as Id<"items">;
+    const item = itemById.get(itemId);
+    const sourceContainer: ContainerKey =
+      (item ? storeIdOf(item) : undefined) ?? UNSTORED_KEY;
+    const containers: Record<string, Array<Id<"items">>> = {
+      [UNSTORED_KEY]: unstored.map((i) => i._id),
+    };
+    for (const { store, items: storeItems } of nonEmptyStores) {
+      containers[store._id] = storeItems.map((i) => i._id);
+    }
+    setActiveDragId(itemId);
+    setDragPreview({
+      itemId,
+      sourceContainer,
+      containers,
+      hadUnstored: unstored.length > 0,
+      visibleStoreIds: nonEmptyStores.map((g) => g.store._id),
+    });
+  };
+
+  const onDragOver = ({ active, over }: DragOverEvent) => {
+    if (!over || parseStoreDrop(over.id)) {
+      return;
+    }
+    setDragPreview((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      const activeId = active.id as Id<"items">;
+      const activeContainer = findContainer(prev.containers, activeId);
+      const overContainer = findContainer(prev.containers, over.id);
+      if (
+        !activeContainer ||
+        !overContainer ||
+        activeContainer === overContainer
+      ) {
+        return prev;
+      }
+
+      const activeItems = prev.containers[activeContainer] ?? [];
+      const overItems = prev.containers[overContainer] ?? [];
+      const overItemIdx = overItems.indexOf(over.id as Id<"items">);
+
+      let newIndex: number;
+      if (overItemIdx === -1) {
+        newIndex = overItems.length;
+      } else {
+        const translated = active.rect.current.translated;
+        const activeCenterY = translated
+          ? translated.top + translated.height / 2
+          : null;
+        const overCenterY = over.rect.top + over.rect.height / 2;
+        const isBelowOverItem =
+          activeCenterY !== null && activeCenterY > overCenterY;
+        newIndex = overItemIdx + (isBelowOverItem ? 1 : 0);
+      }
+
+      const nextActiveItems = activeItems.filter((id) => id !== activeId);
+      const nextOverItems = [
+        ...overItems.slice(0, newIndex),
+        activeId,
+        ...overItems.slice(newIndex),
+      ];
+
+      return {
+        ...prev,
+        containers: {
+          ...prev.containers,
+          [activeContainer]: nextActiveItems,
+          [overContainer]: nextOverItems,
+        },
+      };
+    });
   };
 
   const onDragCancel = () => {
     setActiveDragId(null);
+    setDragPreview(null);
   };
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
+    const preview = dragPreview;
     setActiveDragId(null);
-    if (!over || active.id === over.id) {
+    setDragPreview(null);
+    if (!over) {
       return;
     }
     const itemId = active.id as Id<"items">;
     const dropTarget = parseStoreDrop(over.id);
     if (dropTarget) {
       if (dropTarget.kind === "new") {
-        const dragged = orderedItems.find((i) => i._id === itemId);
+        const dragged = itemById.get(itemId);
         if (dragged) {
           setPendingNewStoreItem({ id: dragged._id, text: dragged.text });
         }
@@ -595,67 +746,43 @@ function ActiveItems({
       return;
     }
 
-    const activeItem = orderedItems.find((i) => i._id === itemId);
-    const overItem = orderedItems.find((i) => i._id === over.id);
-    if (!activeItem || !overItem) {
+    if (!preview) {
       return;
     }
-    const activeStoreId =
-      activeItem.storeId && storeById.has(activeItem.storeId)
-        ? activeItem.storeId
-        : undefined;
-    const overStoreId =
-      overItem.storeId && storeById.has(overItem.storeId)
-        ? overItem.storeId
-        : undefined;
+    const currentContainer = findContainer(preview.containers, itemId);
+    if (!currentContainer) {
+      return;
+    }
+    const siblings = preview.containers[currentContainer] ?? [];
+    const activeIdx = siblings.indexOf(itemId);
+    const overIdx = siblings.indexOf(over.id as Id<"items">);
+    const reordered =
+      activeIdx !== -1 && overIdx !== -1 && activeIdx !== overIdx
+        ? arrayMove(siblings, activeIdx, overIdx)
+        : siblings;
+    const beforeItemId = reordered[reordered.indexOf(itemId) + 1] ?? null;
+    const targetStoreId =
+      currentContainer === UNSTORED_KEY ? null : currentContainer;
 
-    if (activeStoreId === overStoreId) {
-      const siblings = orderedItems
-        .filter((i) => {
-          const sid =
-            i.storeId && storeById.has(i.storeId) ? i.storeId : undefined;
-          return sid === overStoreId;
-        })
-        .map((i) => i._id);
-      const reordered = arrayMove(
-        siblings,
-        siblings.indexOf(itemId),
-        siblings.indexOf(overItem._id),
-      );
-      const beforeItemId = reordered[reordered.indexOf(itemId) + 1] ?? null;
-      void move({
-        itemId,
-        beforeItemId,
-        storeId: overStoreId ?? null,
-      }).catch(notifyError);
+    const originalItem = itemById.get(itemId);
+    const originalStoreId = originalItem
+      ? (storeIdOf(originalItem) ?? null)
+      : null;
+    const originalNextId = nextIds.get(itemId) ?? null;
+    if (targetStoreId === originalStoreId && beforeItemId === originalNextId) {
       return;
     }
 
-    // Moving across stores: place before or after `overItem` based on drag direction.
-    const activeFlatIdx = ids.indexOf(itemId);
-    const overFlatIdx = ids.indexOf(overItem._id);
-    const targetSiblings = orderedItems
-      .filter((i) => {
-        const sid =
-          i.storeId && storeById.has(i.storeId) ? i.storeId : undefined;
-        return sid === overStoreId;
-      })
-      .map((i) => i._id);
-    const overIdxInStore = targetSiblings.indexOf(overItem._id);
-    const beforeItemId =
-      activeFlatIdx < overFlatIdx
-        ? (targetSiblings[overIdxInStore + 1] ?? null)
-        : overItem._id;
     void move({
       itemId,
       beforeItemId,
-      storeId: overStoreId ?? null,
+      storeId: targetStoreId,
     }).catch(notifyError);
   };
 
   const showUnstoredDropZone =
     activeDragId !== null &&
-    unstored.length === 0 &&
+    !(dragPreview?.hadUnstored ?? unstored.length > 0) &&
     draggedItem?.storeId !== undefined;
 
   return (
@@ -666,6 +793,7 @@ function ActiveItems({
       autoScroll={verticalAutoScroll}
       measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
       onDragStart={onDragStart}
+      onDragOver={onDragOver}
       onDragCancel={onDragCancel}
       onDragEnd={onDragEnd}
       accessibility={{
@@ -701,108 +829,106 @@ function ActiveItems({
         },
       }}
     >
-      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <div className="flex flex-col gap-5">
-          {unstored.length > 0 && (
-            <ul className="divide-y divide-dashed overflow-hidden rounded-3xl border bg-card">
-              {unstored.map((item) => (
-                <SortableItemRow
-                  key={item._id}
-                  item={item}
-                  nextId={nextIds.get(item._id) ?? null}
-                />
-              ))}
-            </ul>
-          )}
+      <div className="flex flex-col gap-5">
+        {showUnstoredList && (
+          <DroppableSortableList
+            containerKey={UNSTORED_KEY}
+            items={displayUnstored}
+            highlighted={
+              dragPreview !== null &&
+              currentDragContainer === UNSTORED_KEY &&
+              dragPreview.sourceContainer !== UNSTORED_KEY
+            }
+            nextIds={nextIds}
+          />
+        )}
 
-          {nonEmptyStores.map(({ store, items: storeItems }) => {
-            const headingId = `store-heading-${store._id}`;
-            const listId = `store-items-${store._id}`;
-            const expanded = !collapsedStores.has(store._id);
-            return (
-              <section
-                key={store._id}
-                aria-labelledby={headingId}
-                className="space-y-2"
-              >
-                <div className="flex items-center gap-1 pr-[calc(0.25rem+1px)] pl-[calc(1rem+1px)]">
-                  <h3 id={headingId} className="min-w-0 flex-1">
-                    <button
-                      type="button"
-                      aria-expanded={expanded}
-                      aria-controls={listId}
-                      onClick={() => toggleStore(store._id)}
-                      className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg text-left outline-none hover:text-foreground/80 focus-visible:ring-3 focus-visible:ring-ring/50"
+        {displayStores.map(({ store, items: storeItems }) => {
+          const headingId = `store-heading-${store._id}`;
+          const listId = `store-items-${store._id}`;
+          const expanded = !collapsedStores.has(store._id);
+          return (
+            <section
+              key={store._id}
+              aria-labelledby={headingId}
+              className="space-y-2"
+            >
+              <div className="flex items-center gap-1 pr-[calc(0.25rem+1px)] pl-[calc(1rem+1px)]">
+                <h3 id={headingId} className="min-w-0 flex-1">
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-controls={listId}
+                    onClick={() => toggleStore(store._id)}
+                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg text-left outline-none hover:text-foreground/80 focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <StoreIconBadge className="size-5" />
+                      <span className="lettering truncate text-lg">
+                        {store.name} ({storeItems.length})
+                      </span>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="flex size-11 shrink-0 items-center justify-center text-muted-foreground"
                     >
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <StoreIconBadge className="size-5" />
-                        <span className="lettering truncate text-lg">
-                          {store.name} ({storeItems.length})
-                        </span>
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className="flex size-11 shrink-0 items-center justify-center text-muted-foreground"
-                      >
-                        <ChevronRight
-                          className={cn(
-                            "size-5 transition-transform",
-                            expanded && "rotate-90",
-                          )}
-                        />
-                      </span>
-                    </button>
-                  </h3>
-                </div>
-                <ul
-                  id={listId}
-                  hidden={!expanded}
-                  className="divide-y divide-dashed overflow-hidden rounded-3xl border bg-card"
-                >
-                  {storeItems.map((item) => (
-                    <SortableItemRow
-                      key={item._id}
-                      item={item}
-                      nextId={nextIds.get(item._id) ?? null}
-                    />
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-
-          {activeDragId !== null && (
-            <div className="flex flex-col gap-2.5 pt-1 animate-in fade-in-0 slide-in-from-bottom-2 duration-150">
-              {emptyStores.map(({ store }) => (
-                <EmptyStoreDropZone
-                  key={store._id}
-                  id={storeDropId(store._id)}
-                  name={store.name}
-                  hint={m.stores.dropHint}
-                />
-              ))}
-              {showUnstoredDropZone && (
-                <EmptyStoreDropZone
-                  id={UNSTORED_DROP_ID}
-                  name={m.stores.unsectioned}
-                  hint={m.stores.unsectionedDropHint}
-                />
-              )}
-              <EmptyStoreDropZone
-                id={NEW_STORE_DROP_ID}
-                name={m.stores.newStore}
-                icon={
-                  <Plus
-                    aria-hidden="true"
-                    className="size-5 shrink-0 text-primary"
-                  />
+                      <ChevronRight
+                        className={cn(
+                          "size-5 transition-transform",
+                          expanded && "rotate-90",
+                        )}
+                      />
+                    </span>
+                  </button>
+                </h3>
+              </div>
+              <DroppableSortableList
+                id={listId}
+                containerKey={store._id}
+                items={storeItems}
+                hidden={!expanded}
+                highlighted={
+                  dragPreview !== null &&
+                  currentDragContainer === store._id &&
+                  dragPreview.sourceContainer !== store._id
                 }
+                nextIds={nextIds}
+              />
+            </section>
+          );
+        })}
+
+        {activeDragId !== null && (
+          <div className="flex flex-col gap-2.5 pt-1 animate-in fade-in-0 slide-in-from-bottom-2 duration-150">
+            {emptyStores.map(({ store }) => (
+              <EmptyStoreDropZone
+                key={store._id}
+                id={storeDropId(store._id)}
+                name={store.name}
                 hint={m.stores.dropHint}
               />
-            </div>
-          )}
-        </div>
-      </SortableContext>
+            ))}
+            {showUnstoredDropZone && (
+              <EmptyStoreDropZone
+                id={UNSTORED_DROP_ID}
+                name={m.stores.unsectioned}
+                hint={m.stores.unsectionedDropHint}
+              />
+            )}
+            <EmptyStoreDropZone
+              id={NEW_STORE_DROP_ID}
+              name={m.stores.newStore}
+              icon={
+                <Plus
+                  aria-hidden="true"
+                  className="size-5 shrink-0 text-primary"
+                />
+              }
+              hint={m.stores.dropHint}
+            />
+          </div>
+        )}
+      </div>
       {createPortal(
         <DragOverlay dropAnimation={null}>
           {draggedItem ? <DraggedRow item={draggedItem} /> : null}
@@ -836,6 +962,54 @@ function ActiveItems({
         }}
       />
     </DndContext>
+  );
+}
+
+function DroppableSortableList({
+  id,
+  containerKey,
+  items,
+  hidden = false,
+  highlighted = false,
+  nextIds,
+}: {
+  id?: string;
+  containerKey: ContainerKey;
+  items: Array<ListItem>;
+  hidden?: boolean;
+  highlighted?: boolean;
+  nextIds: Map<Id<"items">, Id<"items"> | null>;
+}) {
+  // Only act as a droppable when temporarily empty during a drag, so items can
+  // be dragged back into the container without competing with item hit targets.
+  const { setNodeRef } = useDroppable({
+    id: containerDropId(containerKey),
+    disabled: items.length > 0,
+  });
+  return (
+    <SortableContext
+      id={containerKey}
+      items={items.map((i) => i._id)}
+      strategy={verticalListSortingStrategy}
+    >
+      <ul
+        ref={setNodeRef}
+        id={id}
+        hidden={hidden}
+        className={cn(
+          "min-h-11 divide-y divide-dashed overflow-hidden rounded-3xl border bg-card transition-colors",
+          highlighted && "border-primary ring-2 ring-primary/20",
+        )}
+      >
+        {items.map((item) => (
+          <SortableItemRow
+            key={item._id}
+            item={item}
+            nextId={nextIds.get(item._id) ?? null}
+          />
+        ))}
+      </ul>
+    </SortableContext>
   );
 }
 
