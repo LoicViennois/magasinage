@@ -150,6 +150,7 @@ export const en = {
     owner: "Owner",
     member: "Member",
     listTab: "List",
+    storesTab: "Stores",
     membersTab: "Members",
     views: "Group navigation",
     membersCount: (count: number) =>

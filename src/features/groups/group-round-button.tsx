@@ -31,7 +31,7 @@ export function GroupRoundButton({
   links,
 }: {
   group: Group;
-  tab: "list" | "members";
+  tab: "list" | "stores" | "members";
   links: InviteLinks;
 }) {
   const me = useCachedQuery(api.users.me);
@@ -54,8 +54,9 @@ export function GroupRoundButton({
         : shareable
           ? "share"
           : "copy";
-  const action: Action = tab === "list" ? "add" : membersAction;
-  const hidden = tab === "members" && isGuest;
+  const action: Action =
+    tab === "list" ? "add" : tab === "stores" ? "none" : membersAction;
+  const hidden = tab === "stores" || (tab === "members" && isGuest);
 
   const labels: Record<Action, string> = {
     add: m.items.addTitle,

@@ -32,7 +32,8 @@ import {
 import { api } from "#convex/_generated/api";
 import type { Id } from "#convex/_generated/dataModel";
 import { normalizeItemName } from "#convex/lib/itemText";
-import { useIsLive } from "#/features/offline/queries";
+import { useCachedQuery, useIsLive } from "#/features/offline/queries";
+import { RoutePending } from "#/components/app/route-status";
 import { Button } from "#/components/ui/button";
 import {
   Dialog,
@@ -40,7 +41,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "#/components/ui/dialog";
 import {
   Drawer,
@@ -49,7 +49,6 @@ import {
   DrawerDescription,
   DrawerHeader,
   DrawerTitle,
-  DrawerTrigger,
 } from "#/components/ui/drawer";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
@@ -81,83 +80,35 @@ export function StoreIconBadge({
 }
 
 /**
- * Trigger button + responsive Drawer/Dialog for creating, renaming,
- * reordering, and deleting stores on a group's shopping list.
+ * Full-page tab panel for creating, renaming, reordering, and deleting stores
+ * on a group's shopping list.
  */
-export function StoresManager({
-  groupId,
-  stores,
-}: {
-  groupId: Id<"groups">;
-  stores: Array<StoreEntry>;
-}) {
-  const [open, setOpen] = useState(false);
+export function StoresPanel({ groupId }: { groupId: Id<"groups"> }) {
+  const stores = useCachedQuery(api.stores.list, { groupId });
   const inputRef = useRef<HTMLInputElement>(null);
   const isPhone = useIsMobile();
-  const live = useIsLive();
 
-  const trigger = (
-    <Button
-      variant="outline"
-      size="sm"
-      disabled={!live}
-      className="h-9 gap-1.5 rounded-full px-3.5 text-sm"
-    >
-      <Store aria-hidden="true" className="size-4" />
-      <span>{m.stores.manage}</span>
-      {stores.length > 0 && (
-        <span className="text-xs text-muted-foreground">({stores.length})</span>
-      )}
-    </Button>
-  );
-
-  if (isPhone) {
-    return (
-      <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
-        <DrawerTrigger render={trigger} />
-        <DrawerContent className="pb-[env(safe-area-inset-bottom)]">
-          <DrawerHeader className="flex-row items-center justify-between gap-3 pb-2 text-left!">
-            <div className="min-w-0">
-              <DrawerTitle className="lettering text-2xl">
-                {m.stores.manageTitle}
-              </DrawerTitle>
-              <DrawerDescription className="mt-1">
-                {m.stores.manageHint}
-              </DrawerDescription>
-            </div>
-            <DrawerClose render={<Button variant="ghost" size="sm" />}>
-              {m.common.done}
-            </DrawerClose>
-          </DrawerHeader>
-          <div className="overflow-y-auto px-4 pt-2 pb-6">
-            <StoresManagerBody
-              groupId={groupId}
-              stores={stores}
-              inputRef={inputRef}
-            />
-          </div>
-        </DrawerContent>
-      </Drawer>
-    );
+  if (stores === undefined) {
+    return <RoutePending />;
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={trigger} />
-      <DialogContent initialFocus={inputRef} className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="lettering text-2xl">
-            {m.stores.manageTitle}
-          </DialogTitle>
-          <DialogDescription>{m.stores.manageHint}</DialogDescription>
-        </DialogHeader>
-        <StoresManagerBody
-          groupId={groupId}
-          stores={stores}
-          inputRef={inputRef}
-        />
-      </DialogContent>
-    </Dialog>
+    <section
+      aria-labelledby="stores-heading"
+      className={cn("flex flex-col gap-5", isPhone && "pb-8")}
+    >
+      <div className="space-y-1 pl-1">
+        <h2 id="stores-heading" className="lettering text-2xl">
+          {m.stores.manageTitle}
+        </h2>
+        <p className="text-sm text-muted-foreground">{m.stores.manageHint}</p>
+      </div>
+      <StoresManagerBody
+        groupId={groupId}
+        stores={stores}
+        inputRef={inputRef}
+      />
+    </section>
   );
 }
 
@@ -206,6 +157,7 @@ function StoresManagerBody({
     },
   );
   const removeStore = useMutation(api.stores.remove);
+  const live = useIsLive();
 
   const inputId = useId();
   const [name, setName] = useState("");
@@ -303,12 +255,13 @@ function StoresManagerBody({
             placeholder={m.stores.addPlaceholder}
             maxLength={80}
             autoComplete="off"
+            disabled={!live}
             aria-invalid={isDuplicate || undefined}
             className="h-11"
           />
           <Button
             type="submit"
-            disabled={pending || !name.trim() || isDuplicate}
+            disabled={!live || pending || !name.trim() || isDuplicate}
             onPointerDown={(event) => event.preventDefault()}
             onMouseDown={(event) => event.preventDefault()}
             className="h-11 shrink-0"
@@ -361,13 +314,14 @@ function StoresManagerBody({
             items={storeIds}
             strategy={verticalListSortingStrategy}
           >
-            <ul className="divide-y divide-dashed overflow-hidden rounded-2xl border bg-card">
+            <ul className="divide-y divide-dashed overflow-hidden rounded-3xl border bg-card">
               {stores.map((store) => (
                 <SortableStoreRow
                   key={store._id}
                   store={store}
+                  live={live}
                   showHandle={stores.length > 1}
-                  draggable={stores.length > 1 && editingId === null}
+                  draggable={live && stores.length > 1 && editingId === null}
                   editing={editingId === store._id}
                   editingName={editingName}
                   onEditingNameChange={setEditingName}
@@ -390,6 +344,7 @@ function StoresManagerBody({
 
 function SortableStoreRow({
   store,
+  live,
   showHandle,
   draggable,
   editing,
@@ -401,6 +356,7 @@ function SortableStoreRow({
   onRemove,
 }: {
   store: StoreEntry;
+  live: boolean;
   showHandle: boolean;
   draggable: boolean;
   editing: boolean;
@@ -475,9 +431,10 @@ function SortableStoreRow({
               <button
                 ref={setActivatorNodeRef}
                 type="button"
+                disabled={!live}
                 data-base-ui-swipe-ignore=""
                 aria-label={m.stores.move(store.name)}
-                className="-ml-1.5 inline-flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing"
+                className="-ml-1.5 inline-flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing disabled:pointer-events-none disabled:opacity-40"
                 {...attributes}
                 {...listeners}
               >
@@ -491,6 +448,7 @@ function SortableStoreRow({
             <Button
               variant="ghost"
               size="icon-sm"
+              disabled={!live}
               aria-label={m.stores.rename(store.name)}
               onClick={onStartEdit}
             >
@@ -499,6 +457,7 @@ function SortableStoreRow({
             <Button
               variant="ghost"
               size="icon-sm"
+              disabled={!live}
               aria-label={m.stores.remove(store.name)}
               className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
               onClick={onRemove}
