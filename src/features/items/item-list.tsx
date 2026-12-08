@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   DndContext,
@@ -57,8 +57,8 @@ import { m } from "#/i18n";
 import { notifyError, notifySuccess } from "#/lib/notify";
 import {
   CreateStoreForItemDialog,
+  StoreActionsDialog,
   StoreIconBadge,
-  StoresManager,
 } from "./store-manager";
 import type { StoreEntry } from "./store-manager";
 
@@ -70,7 +70,9 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
   const items = useCachedQuery(api.items.list, { groupId });
   const stores = useCachedQuery(api.stores.list, { groupId }) ?? [];
   const clearCompleted = useMutation(api.items.clearCompleted);
+  const createStore = useMutation(api.stores.create);
   const [showCompleted, setShowCompleted] = useShowCompleted();
+  const [emptyNewStoreOpen, setEmptyNewStoreOpen] = useState(false);
   const isPhone = useIsMobile();
   const live = useIsLive();
 
@@ -92,21 +94,49 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
   return (
     // On a phone, room under the list so the round button hides nothing.
     <div
-      className={isPhone ? "flex flex-col gap-6 pb-20" : "flex flex-col gap-6"}
+      className={isPhone ? "flex flex-col gap-4 pb-20" : "flex flex-col gap-6"}
     >
       {/* A phone adds from the group page's round button. */}
       {!isPhone && <AddItemForm groupId={groupId} />}
 
-      <div className="flex items-center justify-end">
-        <StoresManager groupId={groupId} stores={stores} />
-      </div>
-
       {items.active.length === 0 ? (
-        // One item tall, so checking the last item moves nothing below.
-        <p className="flex min-h-11 items-center gap-4 rounded-3xl border border-dashed border-input box-content pl-5 text-[1.0625rem] text-muted-foreground">
-          <ShoppingBasket aria-hidden="true" className="size-6 shrink-0" />
-          {m.items.empty}
-        </p>
+        <div className="flex flex-col gap-3">
+          {/* One item tall, so checking the last item moves nothing below. */}
+          <p className="flex min-h-11 items-center gap-4 rounded-3xl border border-dashed border-input box-content pl-5 text-[1.0625rem] text-muted-foreground">
+            <ShoppingBasket aria-hidden="true" className="size-6 shrink-0" />
+            {m.items.empty}
+          </p>
+          <button
+            type="button"
+            disabled={!live}
+            onClick={() => setEmptyNewStoreOpen(true)}
+            className="flex min-h-12 w-full items-center justify-between gap-3 rounded-3xl border border-dashed border-input bg-card/40 px-4 py-2.5 text-left text-muted-foreground transition-colors outline-none hover:border-primary/60 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
+          >
+            <span className="flex min-w-0 items-center gap-2.5">
+              <Plus
+                aria-hidden="true"
+                className="size-5 shrink-0 text-primary"
+              />
+              <span className="lettering truncate text-lg text-foreground">
+                {m.stores.newStore}
+              </span>
+            </span>
+          </button>
+          <CreateStoreForItemDialog
+            itemText={null}
+            existingNames={stores.map((s) => s.name)}
+            open={emptyNewStoreOpen}
+            onOpenChange={setEmptyNewStoreOpen}
+            onConfirm={async (storeName) => {
+              try {
+                await createStore({ groupId, name: storeName });
+                notifySuccess(m.stores.created(storeName));
+              } catch (error) {
+                notifyError(error);
+              }
+            }}
+          />
+        </div>
       ) : (
         <ActiveItems groupId={groupId} items={items.active} stores={stores} />
       )}
@@ -518,10 +548,11 @@ function ActiveItems({
   const [activeDragId, setActiveDragId] = useState<Id<"items"> | null>(null);
   const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
   const [collapsedStores, toggleStore] = useCollapsedStores();
-  const [pendingNewStoreItem, setPendingNewStoreItem] = useState<{
-    id: Id<"items">;
-    text: string;
-  } | null>(null);
+  const [editingStore, setEditingStore] = useState<StoreEntry | null>(null);
+  const [pendingNewStore, setPendingNewStore] = useState<
+    { kind: "empty" } | { kind: "item"; id: Id<"items">; text: string } | null
+  >(null);
+  const live = useIsLive();
   const createStore = useMutation(api.stores.create);
 
   const move = useMutation(api.items.move).withOptimisticUpdate(
@@ -734,7 +765,11 @@ function ActiveItems({
       if (dropTarget.kind === "new") {
         const dragged = itemById.get(itemId);
         if (dragged) {
-          setPendingNewStoreItem({ id: dragged._id, text: dragged.text });
+          setPendingNewStore({
+            kind: "item",
+            id: dragged._id,
+            text: dragged.text,
+          });
         }
         return;
       }
@@ -829,7 +864,7 @@ function ActiveItems({
         },
       }}
     >
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-2 sm:gap-3.5">
         {showUnstoredList && (
           <DroppableSortableList
             containerKey={UNSTORED_KEY}
@@ -851,37 +886,18 @@ function ActiveItems({
             <section
               key={store._id}
               aria-labelledby={headingId}
-              className="space-y-2"
+              className="space-y-1"
             >
-              <div className="flex items-center gap-1 pr-[calc(0.25rem+1px)] pl-[calc(1rem+1px)]">
-                <h3 id={headingId} className="min-w-0 flex-1">
-                  <button
-                    type="button"
-                    aria-expanded={expanded}
-                    aria-controls={listId}
-                    onClick={() => toggleStore(store._id)}
-                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg text-left outline-none hover:text-foreground/80 focus-visible:ring-3 focus-visible:ring-ring/50"
-                  >
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <StoreIconBadge className="size-5" />
-                      <span className="lettering truncate text-lg">
-                        {store.name} ({storeItems.length})
-                      </span>
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="flex size-11 shrink-0 items-center justify-center text-muted-foreground"
-                    >
-                      <ChevronRight
-                        className={cn(
-                          "size-5 transition-transform",
-                          expanded && "rotate-90",
-                        )}
-                      />
-                    </span>
-                  </button>
-                </h3>
-              </div>
+              <StoreSectionHeader
+                store={store}
+                itemCount={storeItems.length}
+                headingId={headingId}
+                listId={listId}
+                expanded={expanded}
+                live={live}
+                onToggle={() => toggleStore(store._id)}
+                onOpenActions={() => setEditingStore(store)}
+              />
               <DroppableSortableList
                 id={listId}
                 containerKey={store._id}
@@ -898,36 +914,32 @@ function ActiveItems({
           );
         })}
 
-        {activeDragId !== null && (
-          <div className="flex flex-col gap-2.5 pt-1 animate-in fade-in-0 slide-in-from-bottom-2 duration-150">
-            {emptyStores.map(({ store }) => (
-              <EmptyStoreDropZone
-                key={store._id}
-                id={storeDropId(store._id)}
-                name={store.name}
-                hint={m.stores.dropHint}
-              />
-            ))}
-            {showUnstoredDropZone && (
-              <EmptyStoreDropZone
-                id={UNSTORED_DROP_ID}
-                name={m.stores.unsectioned}
-                hint={m.stores.unsectionedDropHint}
-              />
-            )}
-            <EmptyStoreDropZone
-              id={NEW_STORE_DROP_ID}
-              name={m.stores.newStore}
-              icon={
-                <Plus
-                  aria-hidden="true"
-                  className="size-5 shrink-0 text-primary"
+        <div className="flex flex-col gap-2.5 pt-1">
+          {activeDragId !== null && (
+            <>
+              {emptyStores.map(({ store }) => (
+                <EmptyStoreDropZone
+                  key={store._id}
+                  id={storeDropId(store._id)}
+                  name={store.name}
+                  hint={m.stores.dropHint}
                 />
-              }
-              hint={m.stores.dropHint}
-            />
-          </div>
-        )}
+              ))}
+              {showUnstoredDropZone && (
+                <EmptyStoreDropZone
+                  id={UNSTORED_DROP_ID}
+                  name={m.stores.unsectioned}
+                  hint={m.stores.unsectionedDropHint}
+                />
+              )}
+            </>
+          )}
+          <NewStoreTarget
+            dragging={activeDragId !== null}
+            disabled={!live}
+            onClick={() => setPendingNewStore({ kind: "empty" })}
+          />
+        </div>
       </div>
       {createPortal(
         <DragOverlay dropAnimation={null}>
@@ -935,26 +947,37 @@ function ActiveItems({
         </DragOverlay>,
         document.body,
       )}
+      <StoreActionsDialog
+        groupId={groupId}
+        store={editingStore}
+        stores={stores}
+        visibleStoreIds={displayStores.map((s) => s.store._id)}
+        onClose={() => setEditingStore(null)}
+      />
       <CreateStoreForItemDialog
-        itemText={pendingNewStoreItem?.text ?? ""}
+        itemText={
+          pendingNewStore?.kind === "item" ? pendingNewStore.text : null
+        }
         existingNames={stores.map((s) => s.name)}
-        open={pendingNewStoreItem !== null}
+        open={pendingNewStore !== null}
         onOpenChange={(open) => {
           if (!open) {
-            setPendingNewStoreItem(null);
+            setPendingNewStore(null);
           }
         }}
         onConfirm={async (storeName) => {
-          if (!pendingNewStoreItem) {
+          if (!pendingNewStore) {
             return;
           }
           try {
             const storeId = await createStore({ groupId, name: storeName });
-            await move({
-              itemId: pendingNewStoreItem.id,
-              beforeItemId: null,
-              storeId,
-            });
+            if (pendingNewStore.kind === "item") {
+              await move({
+                itemId: pendingNewStore.id,
+                beforeItemId: null,
+                storeId,
+              });
+            }
             notifySuccess(m.stores.created(storeName));
           } catch (error) {
             notifyError(error);
@@ -1010,6 +1033,175 @@ function DroppableSortableList({
         ))}
       </ul>
     </SortableContext>
+  );
+}
+
+const LONG_PRESS_MS = 450;
+const LONG_PRESS_MOVE_PX = 8;
+
+function StoreSectionHeader({
+  store,
+  itemCount,
+  headingId,
+  listId,
+  expanded,
+  live,
+  onToggle,
+  onOpenActions,
+}: {
+  store: StoreEntry;
+  itemCount: number;
+  headingId: string;
+  listId: string;
+  expanded: boolean;
+  live: boolean;
+  onToggle: () => void;
+  onOpenActions: () => void;
+}) {
+  const timerRef = useRef<number | null>(null);
+  const startRef = useRef<{ x: number; y: number } | null>(null);
+  const longPressedRef = useRef(false);
+
+  const cancelLongPress = () => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    startRef.current = null;
+  };
+
+  useEffect(() => cancelLongPress, []);
+
+  return (
+    <div className="flex items-center gap-1 pr-[calc(0.25rem+1px)] pl-[calc(1rem+1px)]">
+      <h3 id={headingId} className="min-w-0 flex-1">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={listId}
+          onPointerDown={(event) => {
+            if (!live || event.button !== 0) {
+              return;
+            }
+            longPressedRef.current = false;
+            startRef.current = { x: event.clientX, y: event.clientY };
+            cancelLongPress();
+            startRef.current = { x: event.clientX, y: event.clientY };
+            timerRef.current = window.setTimeout(() => {
+              timerRef.current = null;
+              longPressedRef.current = true;
+              if ("vibrate" in navigator) {
+                navigator.vibrate(10);
+              }
+              onOpenActions();
+            }, LONG_PRESS_MS);
+          }}
+          onPointerMove={(event) => {
+            if (!startRef.current) {
+              return;
+            }
+            const dx = event.clientX - startRef.current.x;
+            const dy = event.clientY - startRef.current.y;
+            if (Math.hypot(dx, dy) > LONG_PRESS_MOVE_PX) {
+              cancelLongPress();
+            }
+          }}
+          onPointerUp={cancelLongPress}
+          onPointerCancel={cancelLongPress}
+          onPointerLeave={cancelLongPress}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            cancelLongPress();
+            if (live) {
+              longPressedRef.current = true;
+              onOpenActions();
+            }
+          }}
+          onClick={() => {
+            if (longPressedRef.current) {
+              longPressedRef.current = false;
+              return;
+            }
+            onToggle();
+          }}
+          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg text-left select-none [-webkit-touch-callout:none] outline-none hover:text-foreground/80 focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <span className="flex min-w-0 items-center gap-2.5">
+            <StoreIconBadge className="size-5" />
+            <span className="lettering truncate text-lg">
+              {store.name} ({itemCount})
+            </span>
+          </span>
+          <span
+            aria-hidden="true"
+            className="flex size-11 shrink-0 items-center justify-center text-muted-foreground"
+          >
+            <ChevronRight
+              className={cn(
+                "size-5 transition-transform",
+                expanded && "rotate-90",
+              )}
+            />
+          </span>
+        </button>
+      </h3>
+      <button
+        type="button"
+        disabled={!live}
+        aria-label={m.stores.actionsFor(store.name)}
+        onClick={onOpenActions}
+        className="sr-only focus:not-sr-only focus:inline-flex focus:h-9 focus:shrink-0 focus:items-center focus:rounded-full focus:bg-muted focus:px-3 focus:text-xs focus:font-medium focus:text-foreground focus:ring-3 focus:ring-ring/50 focus:outline-none"
+      >
+        {m.stores.actionsFor(store.name)}
+      </button>
+    </div>
+  );
+}
+
+function NewStoreTarget({
+  dragging,
+  disabled,
+  onClick,
+}: {
+  dragging: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: NEW_STORE_DROP_ID });
+  return (
+    <button
+      ref={setNodeRef}
+      type="button"
+      disabled={disabled}
+      data-empty-store-drop={m.stores.newStore}
+      onClick={onClick}
+      className={cn(
+        "flex w-full items-center justify-between gap-3 rounded-3xl border-dashed px-4 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
+        dragging ? "min-h-14 border-2 py-3" : "min-h-12 border py-2.5",
+        isOver
+          ? "border-primary bg-primary/10 text-foreground"
+          : dragging
+            ? "border-input bg-card/60 text-muted-foreground"
+            : "border-input bg-card/40 text-muted-foreground hover:border-primary/60 hover:text-foreground",
+      )}
+    >
+      <span className="flex min-w-0 items-center gap-2.5">
+        <Plus aria-hidden="true" className="size-5 shrink-0 text-primary" />
+        <span
+          className={cn(
+            "lettering truncate text-foreground",
+            dragging ? "text-xl" : "text-lg",
+          )}
+        >
+          {m.stores.newStore}
+        </span>
+      </span>
+      {dragging && (
+        <span className="shrink-0 text-xs font-medium">
+          {m.stores.dropHint}
+        </span>
+      )}
+    </button>
   );
 }
 

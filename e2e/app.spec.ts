@@ -2173,6 +2173,28 @@ async function dragToStoreDropZone(
   await cdp.detach();
 }
 
+/** Holds a finger on `target` long enough to open the store actions drawer. */
+async function touchLongPress(page: Page, target: Locator) {
+  await target.scrollIntoViewIfNeeded();
+  const box = await target.boundingBox();
+  if (!box) {
+    throw new Error("Long-press target has no bounding box");
+  }
+  const x = Math.round(box.x + box.width / 2);
+  const y = Math.round(box.y + box.height / 2);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x, y }],
+  });
+  await page.waitForTimeout(550);
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await cdp.detach();
+}
+
 test("stores appear dynamically on drag, reorder with items, and remember item stores @MAG-001 @MAG-002 @MAG-003 @MAG-004 @UI-002", async ({
   browser,
 }) => {
@@ -2187,16 +2209,16 @@ test("stores appear dynamically on drag, reorder with items, and remember item s
   await addItems(admin, "Baguette", "Croissants");
   await expect(itemsToDo(admin)).toHaveText(["Baguette", "Croissants"]);
 
-  // Create a store in the "Magasins" drawer.
-  await admin.getByRole("button", { name: /Magasins/ }).click();
-  const manager = admin.getByRole("dialog", { name: "Magasins" });
-  await expect(manager).toBeVisible();
-  await manager.getByLabel("Nom du magasin").fill(storeName);
-  await manager.getByRole("button", { name: "Ajouter" }).click();
-  await expect(manager.getByText(storeName)).toBeVisible();
+  // The "Nouveau magasin" target is always visible at the bottom of the list.
+  const newStoreButton = admin.getByRole("button", { name: "Nouveau magasin" });
+  await expect(newStoreButton).toBeVisible();
+  await newStoreButton.click();
+  const newStoreDialog = admin.getByRole("dialog", { name: "Nouveau magasin" });
+  await expect(newStoreDialog).toBeVisible();
+  await newStoreDialog.getByLabel("Nom du magasin").fill(storeName);
+  await newStoreDialog.getByRole("button", { name: "Créer" }).click();
+  await expect(newStoreDialog).toBeHidden();
   await expectNoA11yViolations(admin);
-  await manager.getByRole("button", { name: "Terminé" }).click();
-  await expect(manager).toBeHidden();
 
   // Empty store stays hidden at rest.
   await expect(
@@ -2226,7 +2248,6 @@ test("stores appear dynamically on drag, reorder with items, and remember item s
     "Nouveau magasin",
   );
 
-  const newStoreDialog = admin.getByRole("dialog", { name: "Nouveau magasin" });
   await expect(newStoreDialog).toBeVisible();
   await newStoreDialog.getByLabel("Nom du magasin").fill(newStoreName);
   await newStoreDialog.getByRole("button", { name: "Créer" }).click();
@@ -2237,31 +2258,33 @@ test("stores appear dynamically on drag, reorder with items, and remember item s
     newStoreSection.getByRole("checkbox", { name: "Croissants" }),
   ).toBeVisible();
 
-  // Reorder stores in the "Magasins" drawer by dragging the grip handle.
-  await admin.getByRole("button", { name: /Magasins/ }).click();
-  await expect(manager).toBeVisible();
-  const fromHandle = manager.getByRole("button", {
-    name: `Déplacer « ${newStoreName} »`,
+  // Long-press the second store header to open its actions drawer and move it up.
+  const newStoreToggle = newStoreSection.getByRole("button", {
+    name: `${newStoreName} (1)`,
   });
-  const toHandle = manager.getByRole("button", {
-    name: `Déplacer « ${storeName} »`,
+  await touchLongPress(admin, newStoreToggle);
+  const actionsDrawer = admin.getByRole("dialog", {
+    name: newStoreName,
+    exact: true,
   });
-  // Wait for the drawer slide-in animation to settle before reading coordinates.
-  await expect
-    .poll(async () => {
-      const a = await fromHandle.boundingBox();
-      await admin.waitForTimeout(50);
-      const b = await fromHandle.boundingBox();
-      return Boolean(a && b && Math.abs(a.y - b.y) < 1);
-    })
-    .toBe(true);
-  await touchDrag(admin, fromHandle, toHandle);
-  await expect(manager.locator("li")).toHaveText([newStoreName, storeName]);
+  await expect(actionsDrawer).toBeVisible();
   await expectNoA11yViolations(admin);
-  await manager.getByRole("button", { name: "Terminé" }).click();
-  await expect(manager).toBeHidden();
+  await actionsDrawer.getByRole("button", { name: "Monter" }).click();
+  await expect(
+    actionsDrawer.getByRole("button", { name: "Monter" }),
+  ).toBeDisabled();
   await expect(admin.locator('h3[id^="store-heading-"]')).toHaveText([
     `${newStoreName} (1)`,
+    `${storeName} (1)`,
+  ]);
+
+  // Rename the store from the same actions drawer.
+  const renamedStore = `Crémerie ${Date.now()}`;
+  await actionsDrawer.getByLabel("Nouveau nom du magasin").fill(renamedStore);
+  await actionsDrawer.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(actionsDrawer).toBeHidden();
+  await expect(admin.locator('h3[id^="store-heading-"]')).toHaveText([
+    `${renamedStore} (1)`,
     `${storeName} (1)`,
   ]);
 

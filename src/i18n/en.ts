@@ -246,7 +246,13 @@ export const en = {
     duplicate: "A store with this name already exists.",
     rename: (name: string) => `Rename “${name}”`,
     renameLabel: "New store name",
+    renamed: (name: string) => `Store renamed to “${name}”`,
     remove: (name: string) => `Delete store “${name}”`,
+    deleteAction: "Delete store",
+    deleteHint: "Items will be kept without a store.",
+    actionsFor: (name: string) => `Options for “${name}”`,
+    moveUp: "Move up",
+    moveDown: "Move down",
     move: (name: string) => `Move “${name}”`,
     moveInstructions:
       "To reorder a store, press Space or Enter, then the up and down arrows. Press Space or Enter again to drop it, or Escape to cancel.",
@@ -254,6 +260,8 @@ export const en = {
     unsectioned: "Without a store",
     unsectionedDropHint: "Remove from store",
     newStore: "New store",
+    newStoreEmptyPrompt:
+      "Create a store to group your items. It will appear at the bottom of the list as soon as you drag an item.",
     newStorePrompt: (item: string) =>
       `Enter a store name to move “${item}” into.`,
     createAndMove: "Create",

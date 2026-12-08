@@ -85,7 +85,11 @@ function GroupPage() {
         <GroupRoundButton group={group} tab={tab} links={inviteLinks} />
       )}
       {tabs.map(({ value }) => (
-        <TabsContent key={value} value={value} className="pt-5">
+        <TabsContent
+          key={value}
+          value={value}
+          className={isPhone ? undefined : "pt-5"}
+        >
           {pageOf(value)}
         </TabsContent>
       ))}

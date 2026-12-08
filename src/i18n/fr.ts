@@ -252,7 +252,13 @@ export const fr: Messages = {
     duplicate: "Un magasin porte déjà ce nom.",
     rename: (name: string) => `Renommer « ${name} »`,
     renameLabel: "Nouveau nom du magasin",
+    renamed: (name: string) => `Magasin renommé en « ${name} »`,
     remove: (name: string) => `Supprimer le magasin « ${name} »`,
+    deleteAction: "Supprimer le magasin",
+    deleteHint: "Les articles seront conservés sans magasin.",
+    actionsFor: (name: string) => `Options pour « ${name} »`,
+    moveUp: "Monter",
+    moveDown: "Descendre",
     move: (name: string) => `Déplacer « ${name} »`,
     moveInstructions:
       "Pour réordonner un magasin, appuyez sur Espace ou Entrée, puis sur les flèches haut et bas. Appuyez de nouveau sur Espace ou Entrée pour le déposer, ou sur Échap pour annuler.",
@@ -260,6 +266,8 @@ export const fr: Messages = {
     unsectioned: "Sans magasin",
     unsectionedDropHint: "Retirer du magasin",
     newStore: "Nouveau magasin",
+    newStoreEmptyPrompt:
+      "Créez un magasin pour classer vos articles. Il apparaîtra en bas de la liste dès que vous déplacerez un article.",
     newStorePrompt: (item: string) =>
       `Indiquez le nom du magasin dans lequel ranger « ${item} ».`,
     createAndMove: "Créer",

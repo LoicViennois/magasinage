@@ -170,9 +170,10 @@ Scénario: Gus range le pain à la boulangerie
 
 ## MAG-002 — Réordonner les 🏪 _magasins_ avec leurs 🛒 _éléments_
 
-Un 🧑‍🤝‍🧑 _membre_ peut réordonner les 🏪 _magasins_ en les faisant glisser dans
-la gestion des 🏪 _magasins_. Chaque 🏪 _magasin_ garde ses 🛒 _éléments_ dans
-leur ordre, et le nouvel ordre est partagé en temps réel avec le 👥 _groupe_.
+Un 🧑‍🤝‍🧑 _membre_ peut réordonner les 🏪 _magasins_ depuis les actions d'un
+🏪 _magasin_ (appui long sur son en-tête ou menu contextuel). Chaque
+🏪 _magasin_ garde ses 🛒 _éléments_ dans leur ordre, et le nouvel ordre est
+partagé en temps réel avec le 👥 _groupe_.
 
 ```gherkin
 Scénario: L'👑 admin passe au marché avant la boulangerie
@@ -204,10 +205,11 @@ Scénario: Un 🛒 élément retiré puis rajouté retrouve son 🏪 magasin et 
 
 ## MAG-004 — Ranger un 🛒 _élément_ dans un 🏪 _magasin_ existant ou nouveau
 
-Un 🏪 _magasin_ vide reste masqué dans la 📝 _liste_ au repos. Dès qu'un
-🧑‍🤝‍🧑 _membre_ déplace un 🛒 _élément_ à faire, les 🏪 _magasins_ vides et une
-zone « Nouveau magasin » apparaissent en bas de la 📝 _liste_ pour y déposer
-l'🛒 _élément_ (en nommant le nouveau 🏪 _magasin_ au dépôt).
+Une zone « Nouveau magasin » reste visible en bas de la 📝 _liste_ : un clic
+crée un 🏪 _magasin_, et y déposer un 🛒 _élément_ crée le 🏪 _magasin_ en y
+rangeant cet 🛒 _élément_. Un 🏪 _magasin_ vide reste masqué dans la 📝 _liste_
+au repos, et apparaît en bas de la 📝 _liste_ dès qu'un 🧑‍🤝‍🧑 _membre_ déplace
+un 🛒 _élément_ à faire pour pouvoir l'y déposer.
 
 - Le 🏪 _magasin_ créé ainsi suit les mêmes règles (50 au plus, noms uniques).
 

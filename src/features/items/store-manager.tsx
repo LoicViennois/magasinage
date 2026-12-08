@@ -1,34 +1,6 @@
-import { useId, useRef, useState } from "react";
-import {
-  DndContext,
-  KeyboardSensor,
-  MeasuringStrategy,
-  MouseSensor,
-  TouchSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import type { DragEndEvent, Modifier, UniqueIdentifier } from "@dnd-kit/core";
-import {
-  SortableContext,
-  arrayMove,
-  sortableKeyboardCoordinates,
-  useSortable,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import { cn } from "cn";
+import { useEffect, useId, useRef, useState } from "react";
 import { useMutation } from "convex/react";
-import {
-  Check,
-  GripVertical,
-  Pencil,
-  Plus,
-  Store,
-  Trash2,
-  X,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Plus, Store, Trash2 } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import type { Id } from "#convex/_generated/dataModel";
 import { normalizeItemName } from "#convex/lib/itemText";
@@ -40,7 +12,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "#/components/ui/dialog";
 import {
   Drawer,
@@ -49,7 +20,6 @@ import {
   DrawerDescription,
   DrawerHeader,
   DrawerTitle,
-  DrawerTrigger,
 } from "#/components/ui/drawer";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
@@ -81,100 +51,60 @@ export function StoreIconBadge({
 }
 
 /**
- * Trigger button + responsive Drawer/Dialog for creating, renaming,
- * reordering, and deleting stores on a group's shopping list.
+ * Computes the new full store ID order when moving `storeId` up or down by one
+ * slot among the currently visible (non-empty) store sections.
  */
-export function StoresManager({
-  groupId,
-  stores,
-}: {
-  groupId: Id<"groups">;
-  stores: Array<StoreEntry>;
-}) {
-  const [open, setOpen] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const isPhone = useIsMobile();
-  const live = useIsLive();
-
-  const trigger = (
-    <Button
-      variant="outline"
-      size="sm"
-      disabled={!live}
-      className="h-9 gap-1.5 rounded-full px-3.5 text-sm"
-    >
-      <Store aria-hidden="true" className="size-4" />
-      <span>{m.stores.manage}</span>
-      {stores.length > 0 && (
-        <span className="text-xs text-muted-foreground">({stores.length})</span>
-      )}
-    </Button>
-  );
-
-  if (isPhone) {
-    return (
-      <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
-        <DrawerTrigger render={trigger} />
-        <DrawerContent className="pb-[env(safe-area-inset-bottom)]">
-          <DrawerHeader className="flex-row items-center justify-between gap-3 pb-2 text-left!">
-            <div className="min-w-0">
-              <DrawerTitle className="lettering text-2xl">
-                {m.stores.manageTitle}
-              </DrawerTitle>
-              <DrawerDescription className="mt-1">
-                {m.stores.manageHint}
-              </DrawerDescription>
-            </div>
-            <DrawerClose render={<Button variant="ghost" size="sm" />}>
-              {m.common.done}
-            </DrawerClose>
-          </DrawerHeader>
-          <div className="overflow-y-auto px-4 pt-2 pb-6">
-            <StoresManagerBody
-              groupId={groupId}
-              stores={stores}
-              inputRef={inputRef}
-            />
-          </div>
-        </DrawerContent>
-      </Drawer>
-    );
+function reorderVisibleStore(
+  allStoreIds: Array<Id<"stores">>,
+  visibleStoreIds: Array<Id<"stores">>,
+  storeId: Id<"stores">,
+  direction: "up" | "down",
+): Array<Id<"stores">> | null {
+  const visibleIndex = visibleStoreIds.indexOf(storeId);
+  if (visibleIndex === -1) {
+    return null;
   }
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={trigger} />
-      <DialogContent initialFocus={inputRef} className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="lettering text-2xl">
-            {m.stores.manageTitle}
-          </DialogTitle>
-          <DialogDescription>{m.stores.manageHint}</DialogDescription>
-        </DialogHeader>
-        <StoresManagerBody
-          groupId={groupId}
-          stores={stores}
-          inputRef={inputRef}
-        />
-      </DialogContent>
-    </Dialog>
-  );
+  const targetVisibleIndex =
+    direction === "up" ? visibleIndex - 1 : visibleIndex + 1;
+  if (targetVisibleIndex < 0 || targetVisibleIndex >= visibleStoreIds.length) {
+    return null;
+  }
+  const targetId = visibleStoreIds[targetVisibleIndex];
+  const withoutCurrent = allStoreIds.filter((id) => id !== storeId);
+  const targetIndex = withoutCurrent.indexOf(targetId);
+  if (targetIndex === -1) {
+    return null;
+  }
+  const insertAt = direction === "up" ? targetIndex : targetIndex + 1;
+  return [
+    ...withoutCurrent.slice(0, insertAt),
+    storeId,
+    ...withoutCurrent.slice(insertAt),
+  ];
 }
 
-/** Drags follow the pointer up and down only. */
-const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
-
-function StoresManagerBody({
+/**
+ * Responsive Drawer (mobile) / Dialog (desktop) opened via long-press,
+ * right-click, or keyboard action on a store header to rename, move, or delete
+ * the store.
+ */
+export function StoreActionsDialog({
   groupId,
+  store,
   stores,
-  inputRef,
+  visibleStoreIds,
+  onClose,
 }: {
   groupId: Id<"groups">;
+  store: StoreEntry | null;
   stores: Array<StoreEntry>;
-  inputRef: React.RefObject<HTMLInputElement | null>;
+  visibleStoreIds: Array<Id<"stores">>;
+  onClose: () => void;
 }) {
-  const createStore = useMutation(api.stores.create);
+  const isPhone = useIsMobile();
+  const live = useIsLive();
   const renameStore = useMutation(api.stores.rename);
+  const removeStore = useMutation(api.stores.remove);
   const reorderStores = useMutation(api.stores.reorder).withOptimisticUpdate(
     (localStore, { groupId: targetGroupId, storeIds }) => {
       const current = localStore.getQuery(api.stores.list, {
@@ -187,15 +117,15 @@ function StoresManagerBody({
       const seen = new Set<Id<"stores">>();
       const reordered: Array<StoreEntry> = [];
       for (const id of storeIds) {
-        const store = byId.get(id);
-        if (store && !seen.has(id)) {
+        const entry = byId.get(id);
+        if (entry && !seen.has(id)) {
           seen.add(id);
-          reordered.push({ ...store, order: reordered.length });
+          reordered.push({ ...entry, order: reordered.length });
         }
       }
-      for (const store of current) {
-        if (!seen.has(store._id)) {
-          reordered.push({ ...store, order: reordered.length });
+      for (const entry of current) {
+        if (!seen.has(entry._id)) {
+          reordered.push({ ...entry, order: reordered.length });
         }
       }
       localStore.setQuery(
@@ -205,46 +135,55 @@ function StoresManagerBody({
       );
     },
   );
-  const removeStore = useMutation(api.stores.remove);
 
   const inputId = useId();
-  const [name, setName] = useState("");
-  const [pending, setPending] = useState(false);
-  const [editingId, setEditingId] = useState<Id<"stores"> | null>(null);
   const [editingName, setEditingName] = useState("");
+  const [pending, setPending] = useState(false);
 
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(TouchSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
-  );
+  const activeStore = store
+    ? (stores.find((s) => s._id === store._id) ?? store)
+    : null;
 
-  const storeIds = stores.map((s) => s._id);
-  const nameOf = (id: UniqueIdentifier) =>
-    stores.find((s) => s._id === id)?.name ?? "";
-  const positionOf = (id: UniqueIdentifier | undefined) =>
-    id === undefined ? 0 : storeIds.indexOf(id as Id<"stores">) + 1;
+  useEffect(() => {
+    if (activeStore) {
+      setEditingName(activeStore.name);
+    }
+  }, [activeStore?._id, activeStore?.name]);
 
-  const normalizedInput = normalizeItemName(name);
+  const normalized = normalizeItemName(editingName);
   const isDuplicate =
+    activeStore !== null &&
+    normalized.length > 0 &&
+    stores.some(
+      (s) =>
+        s._id !== activeStore._id && normalizeItemName(s.name) === normalized,
+    );
+  const trimmed = editingName.trim();
+  const canRename =
+    live &&
     !pending &&
-    normalizedInput.length > 0 &&
-    stores.some((s) => normalizeItemName(s.name) === normalizedInput);
+    activeStore !== null &&
+    trimmed.length > 0 &&
+    trimmed !== activeStore.name &&
+    !isDuplicate;
 
-  const onCreate = async (event: React.FormEvent) => {
+  const visibleIndex = activeStore
+    ? visibleStoreIds.indexOf(activeStore._id)
+    : -1;
+  const canMoveUp = live && visibleIndex > 0;
+  const canMoveDown =
+    live && visibleIndex !== -1 && visibleIndex < visibleStoreIds.length - 1;
+
+  const onRename = async (event: React.FormEvent) => {
     event.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed || isDuplicate) {
+    if (!activeStore || !canRename) {
       return;
     }
     setPending(true);
     try {
-      await createStore({ groupId, name: trimmed });
-      setName("");
-      notifySuccess(m.stores.created(trimmed));
-      inputRef.current?.focus();
+      await renameStore({ storeId: activeStore._id, name: trimmed });
+      notifySuccess(m.stores.renamed(trimmed));
+      onClose();
     } catch (error) {
       notifyError(error);
     } finally {
@@ -252,69 +191,58 @@ function StoresManagerBody({
     }
   };
 
-  const onRename = async (storeId: Id<"stores">) => {
-    const trimmed = editingName.trim();
-    if (!trimmed) {
+  const onMove = (direction: "up" | "down") => {
+    if (!activeStore || !live) {
       return;
     }
-    try {
-      await renameStore({ storeId, name: trimmed });
-      setEditingId(null);
-      setEditingName("");
-    } catch (error) {
-      notifyError(error);
-    }
-  };
-
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (!over || active.id === over.id) {
+    const nextIds = reorderVisibleStore(
+      stores.map((s) => s._id),
+      visibleStoreIds,
+      activeStore._id,
+      direction,
+    );
+    if (!nextIds) {
       return;
     }
-    const oldIndex = storeIds.indexOf(active.id as Id<"stores">);
-    const newIndex = storeIds.indexOf(over.id as Id<"stores">);
-    if (oldIndex === -1 || newIndex === -1) {
-      return;
-    }
-    const nextIds = arrayMove(storeIds, oldIndex, newIndex);
     void reorderStores({ groupId, storeIds: nextIds }).catch(notifyError);
   };
 
-  const onRemove = async (store: StoreEntry) => {
+  const onRemove = async () => {
+    if (!activeStore || !live) {
+      return;
+    }
+    setPending(true);
     try {
-      await removeStore({ storeId: store._id });
-      notifySuccess(m.stores.deleted(store.name));
+      await removeStore({ storeId: activeStore._id });
+      notifySuccess(m.stores.deleted(activeStore.name));
+      onClose();
     } catch (error) {
       notifyError(error);
+    } finally {
+      setPending(false);
     }
   };
 
-  return (
-    <div className="flex flex-col gap-5">
+  const body = activeStore && (
+    <div className="flex flex-col gap-4">
       <div className="space-y-1.5">
-        <form onSubmit={(event) => void onCreate(event)} className="flex gap-2">
+        <form onSubmit={(event) => void onRename(event)} className="flex gap-2">
           <Label htmlFor={inputId} className="sr-only">
-            {m.stores.addLabel}
+            {m.stores.renameLabel}
           </Label>
           <Input
-            ref={inputRef}
             id={inputId}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder={m.stores.addPlaceholder}
+            value={editingName}
+            onChange={(event) => setEditingName(event.target.value)}
             maxLength={80}
             autoComplete="off"
+            disabled={!live}
             aria-invalid={isDuplicate || undefined}
             className="h-11"
           />
-          <Button
-            type="submit"
-            disabled={pending || !name.trim() || isDuplicate}
-            onPointerDown={(event) => event.preventDefault()}
-            onMouseDown={(event) => event.preventDefault()}
-            className="h-11 shrink-0"
-          >
-            <Plus aria-hidden="true" />
-            {m.stores.add}
+          <Button type="submit" disabled={!canRename} className="h-11 shrink-0">
+            <Check aria-hidden="true" />
+            {m.common.save}
           </Button>
         </form>
         {isDuplicate && (
@@ -322,199 +250,105 @@ function StoresManagerBody({
         )}
       </div>
 
-      {stores.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{m.stores.empty}</p>
-      ) : (
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          modifiers={[verticalOnly]}
-          measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
-          onDragEnd={onDragEnd}
-          accessibility={{
-            screenReaderInstructions: { draggable: m.stores.moveInstructions },
-            announcements: {
-              onDragStart: ({ active }) =>
-                m.items.movePickedUp(nameOf(active.id)),
-              onDragOver: ({ active, over }) =>
-                over
-                  ? m.items.moveOver(
-                      nameOf(active.id),
-                      positionOf(over.id),
-                      storeIds.length,
-                    )
-                  : undefined,
-              onDragEnd: ({ active, over }) =>
-                over
-                  ? m.items.moveDropped(
-                      nameOf(active.id),
-                      positionOf(over.id),
-                      storeIds.length,
-                    )
-                  : m.items.moveCancelled(nameOf(active.id)),
-              onDragCancel: ({ active }) =>
-                m.items.moveCancelled(nameOf(active.id)),
-            },
-          }}
-        >
-          <SortableContext
-            items={storeIds}
-            strategy={verticalListSortingStrategy}
-          >
-            <ul className="divide-y divide-dashed overflow-hidden rounded-2xl border bg-card">
-              {stores.map((store) => (
-                <SortableStoreRow
-                  key={store._id}
-                  store={store}
-                  showHandle={stores.length > 1}
-                  draggable={stores.length > 1 && editingId === null}
-                  editing={editingId === store._id}
-                  editingName={editingName}
-                  onEditingNameChange={setEditingName}
-                  onStartEdit={() => {
-                    setEditingId(store._id);
-                    setEditingName(store.name);
-                  }}
-                  onCancelEdit={() => setEditingId(null)}
-                  onSaveEdit={() => void onRename(store._id)}
-                  onRemove={() => void onRemove(store)}
-                />
-              ))}
-            </ul>
-          </SortableContext>
-        </DndContext>
-      )}
-    </div>
-  );
-}
-
-function SortableStoreRow({
-  store,
-  showHandle,
-  draggable,
-  editing,
-  editingName,
-  onEditingNameChange,
-  onStartEdit,
-  onCancelEdit,
-  onSaveEdit,
-  onRemove,
-}: {
-  store: StoreEntry;
-  showHandle: boolean;
-  draggable: boolean;
-  editing: boolean;
-  editingName: string;
-  onEditingNameChange: (value: string) => void;
-  onStartEdit: () => void;
-  onCancelEdit: () => void;
-  onSaveEdit: () => void;
-  onRemove: () => void;
-}) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: store._id, disabled: !draggable });
-
-  return (
-    <li
-      ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn(
-        "flex items-center justify-between gap-2 bg-card px-3.5 py-2.5 text-sm",
-        isDragging && "relative z-10 shadow-md",
-      )}
-    >
-      {editing ? (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSaveEdit();
-          }}
-          className="flex min-w-0 flex-1 items-center gap-1.5"
-        >
-          <Label htmlFor={`rename-${store._id}`} className="sr-only">
-            {m.stores.renameLabel}
-          </Label>
-          <Input
-            id={`rename-${store._id}`}
-            value={editingName}
-            onChange={(event) => onEditingNameChange(event.target.value)}
-            maxLength={80}
-            autoFocus
-            className="h-9"
-          />
+      {visibleStoreIds.length > 1 && (
+        <div className="grid grid-cols-2 gap-2">
           <Button
-            type="submit"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={m.common.save}
-            disabled={!editingName.trim()}
+            type="button"
+            variant="outline"
+            disabled={!canMoveUp}
+            onClick={() => onMove("up")}
+            className="h-11"
           >
-            <Check aria-hidden="true" />
+            <ArrowUp aria-hidden="true" />
+            {m.stores.moveUp}
           </Button>
           <Button
             type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={m.common.cancel}
-            onClick={onCancelEdit}
+            variant="outline"
+            disabled={!canMoveDown}
+            onClick={() => onMove("down")}
+            className="h-11"
           >
-            <X aria-hidden="true" />
+            <ArrowDown aria-hidden="true" />
+            {m.stores.moveDown}
           </Button>
-        </form>
-      ) : (
-        <>
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            {showHandle && (
-              <button
-                ref={setActivatorNodeRef}
-                type="button"
-                data-base-ui-swipe-ignore=""
-                aria-label={m.stores.move(store.name)}
-                className="-ml-1.5 inline-flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing"
-                {...attributes}
-                {...listeners}
-              >
-                <GripVertical aria-hidden="true" className="size-4" />
-              </button>
-            )}
-            <StoreIconBadge />
-            <span className="truncate font-medium">{store.name}</span>
-          </div>
-          <div className="flex shrink-0 items-center gap-0.5">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={m.stores.rename(store.name)}
-              onClick={onStartEdit}
-            >
-              <Pencil aria-hidden="true" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={m.stores.remove(store.name)}
-              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-              onClick={onRemove}
-            >
-              <Trash2 aria-hidden="true" />
-            </Button>
-          </div>
-        </>
+        </div>
       )}
-    </li>
+
+      <div className="space-y-1.5 pt-1">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!live || pending}
+          onClick={() => void onRemove()}
+          className="h-11 w-full text-destructive hover:bg-destructive/10 hover:text-destructive"
+        >
+          <Trash2 aria-hidden="true" />
+          {m.stores.deleteAction}
+        </Button>
+        <p className="text-center text-xs text-muted-foreground">
+          {m.stores.deleteHint}
+        </p>
+      </div>
+    </div>
+  );
+
+  const open = activeStore !== null;
+  const title = activeStore?.name ?? m.stores.manageTitle;
+
+  if (isPhone) {
+    return (
+      <Drawer
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) onClose();
+        }}
+        showSwipeHandle
+      >
+        <DrawerContent className="pb-[env(safe-area-inset-bottom)]">
+          <DrawerHeader className="flex-row items-center justify-between gap-3 pb-2 text-left!">
+            <div className="flex min-w-0 items-center gap-2">
+              <StoreIconBadge className="size-5" />
+              <DrawerTitle className="lettering truncate text-2xl">
+                {title}
+              </DrawerTitle>
+            </div>
+            <DrawerClose render={<Button variant="ghost" size="sm" />}>
+              {m.common.done}
+            </DrawerClose>
+          </DrawerHeader>
+          <div className="px-4 pt-2 pb-6">{body}</div>
+        </DrawerContent>
+      </Drawer>
+    );
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 lettering text-2xl">
+            <StoreIconBadge className="size-5" />
+            <span className="truncate">{title}</span>
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            {m.stores.actionsFor(title)}
+          </DialogDescription>
+        </DialogHeader>
+        {body}
+      </DialogContent>
+    </Dialog>
   );
 }
 
 /**
- * Responsive Drawer (mobile) / Dialog (desktop) opened when a member drops an
- * item onto the dynamic "New store" drop zone at the bottom of the list.
+ * Responsive Drawer (mobile) / Dialog (desktop) opened when a member taps the
+ * "New store" target at the bottom of the list or drops an item onto it.
  */
 export function CreateStoreForItemDialog({
   itemText,
@@ -523,7 +357,7 @@ export function CreateStoreForItemDialog({
   onOpenChange,
   onConfirm,
 }: {
-  itemText: string;
+  itemText: string | null;
   existingNames: Array<string>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -563,6 +397,10 @@ export function CreateStoreForItemDialog({
       setPending(false);
     }
   };
+
+  const description = itemText
+    ? m.stores.newStorePrompt(itemText)
+    : m.stores.newStoreEmptyPrompt;
 
   const form = (
     <div className="space-y-1.5">
@@ -607,7 +445,7 @@ export function CreateStoreForItemDialog({
                 {m.stores.newStore}
               </DrawerTitle>
               <DrawerDescription className="mt-1">
-                {m.stores.newStorePrompt(itemText)}
+                {description}
               </DrawerDescription>
             </div>
             <DrawerClose render={<Button variant="ghost" size="sm" />}>
@@ -627,9 +465,7 @@ export function CreateStoreForItemDialog({
           <DialogTitle className="lettering text-2xl">
             {m.stores.newStore}
           </DialogTitle>
-          <DialogDescription>
-            {m.stores.newStorePrompt(itemText)}
-          </DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         {form}
       </DialogContent>
