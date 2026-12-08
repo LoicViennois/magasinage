@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ListChecks, Users } from "lucide-react";
+import { ListChecks, Store, Users } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import { useCachedQuery } from "#/features/offline/queries";
 import type { Id } from "#convex/_generated/dataModel";
@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { GroupRoundButton } from "#/features/groups/group-round-button";
 import { MembersPanel, useInviteLinks } from "#/features/groups/members-panel";
 import { ItemList } from "#/features/items/item-list";
+import { StoresPanel } from "#/features/items/store-manager";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
 
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/_authed/groups/$groupId")({
   component: GroupPage,
 });
 
-type Tab = "list" | "members";
+type Tab = "list" | "stores" | "members";
 
 /**
  * The group's views, in the order of the navigation bar. A new view is one
@@ -29,6 +30,7 @@ type Tab = "list" | "members";
  */
 const viewsOf = (): ReadonlyArray<BottomTab<Tab>> => [
   { value: "list", label: m.groups.listTab, icon: ListChecks },
+  { value: "stores", label: m.groups.storesTab, icon: Store },
   { value: "members", label: m.groups.membersTab, icon: Users },
 ];
 
@@ -49,12 +51,15 @@ function GroupPage() {
     return <RoutePending />;
   }
 
-  const pageOf = (value: Tab): ReactNode =>
-    value === "list" ? (
-      <ItemList groupId={group._id} />
-    ) : (
-      <MembersPanel group={group} links={inviteLinks} />
-    );
+  const pageOf = (value: Tab): ReactNode => {
+    if (value === "list") {
+      return <ItemList groupId={group._id} />;
+    }
+    if (value === "stores") {
+      return <StoresPanel groupId={group._id} />;
+    }
+    return <MembersPanel group={group} links={inviteLinks} />;
+  };
 
   const select = (value: Tab) => {
     setTab(value);
@@ -85,7 +90,11 @@ function GroupPage() {
         <GroupRoundButton group={group} tab={tab} links={inviteLinks} />
       )}
       {tabs.map(({ value }) => (
-        <TabsContent key={value} value={value} className="pt-5">
+        <TabsContent
+          key={value}
+          value={value}
+          className={isPhone ? undefined : "pt-5"}
+        >
           {pageOf(value)}
         </TabsContent>
       ))}

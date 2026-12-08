@@ -55,11 +55,7 @@ import { toast } from "#/components/ui/toast";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
 import { notifyError, notifySuccess } from "#/lib/notify";
-import {
-  CreateStoreForItemDialog,
-  StoreIconBadge,
-  StoresManager,
-} from "./store-manager";
+import { CreateStoreForItemDialog, StoreIconBadge } from "./store-manager";
 import type { StoreEntry } from "./store-manager";
 
 /**
@@ -92,14 +88,10 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
   return (
     // On a phone, room under the list so the round button hides nothing.
     <div
-      className={isPhone ? "flex flex-col gap-6 pb-20" : "flex flex-col gap-6"}
+      className={isPhone ? "flex flex-col gap-4 pb-20" : "flex flex-col gap-6"}
     >
       {/* A phone adds from the group page's round button. */}
       {!isPhone && <AddItemForm groupId={groupId} />}
-
-      <div className="flex items-center justify-end">
-        <StoresManager groupId={groupId} stores={stores} />
-      </div>
 
       {items.active.length === 0 ? (
         // One item tall, so checking the last item moves nothing below.
@@ -829,7 +821,7 @@ function ActiveItems({
         },
       }}
     >
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-2 sm:gap-3.5">
         {showUnstoredList && (
           <DroppableSortableList
             containerKey={UNSTORED_KEY}
@@ -851,7 +843,7 @@ function ActiveItems({
             <section
               key={store._id}
               aria-labelledby={headingId}
-              className="space-y-2"
+              className="space-y-1"
             >
               <div className="flex items-center gap-1 pr-[calc(0.25rem+1px)] pl-[calc(1rem+1px)]">
                 <h3 id={headingId} className="min-w-0 flex-1">

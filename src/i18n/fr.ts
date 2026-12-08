@@ -154,6 +154,7 @@ export const fr: Messages = {
     owner: "Propriétaire",
     member: "Membre",
     listTab: "Liste",
+    storesTab: "Magasins",
     membersTab: "Membres",
     views: "Navigation du groupe",
     membersCount: (count: number) =>
