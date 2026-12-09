@@ -257,6 +257,7 @@ function StoresManagerBody({
             id={inputId}
             value={name}
             onChange={(event) => setName(event.target.value)}
+            placeholder={m.stores.addLabel}
             maxLength={80}
             autoComplete="off"
             disabled={!live}
@@ -533,6 +534,7 @@ export function CreateStoreForItemDialog({
           id={inputId}
           value={name}
           onChange={(event) => setName(event.target.value)}
+          placeholder={m.stores.addLabel}
           maxLength={80}
           autoComplete="off"
           autoFocus
