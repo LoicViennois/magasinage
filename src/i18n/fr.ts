@@ -242,10 +242,8 @@ export const fr: Messages = {
   stores: {
     manage: "Magasins",
     manageTitle: "Magasins",
-    manageHint:
-      "Créez des magasins pour classer vos articles. Les magasins vides apparaissent en bas de la liste dès que vous déplacez un article.",
+    manageHint: "Créez des magasins pour classer vos articles.",
     addLabel: "Nom du magasin",
-    addPlaceholder: "Carrefour, Boulangerie, Pharmacie…",
     add: "Ajouter",
     empty: "Aucun magasin pour l’instant.",
     created: (name: string) => `Magasin « ${name} » ajouté`,
