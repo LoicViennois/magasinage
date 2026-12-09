@@ -96,7 +96,7 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
 
       {items.active.length === 0 ? (
         // One item tall, so checking the last item moves nothing below.
-        <p className="flex min-h-11 items-center gap-4 rounded-3xl border border-dashed border-input box-content pl-5 text-[1.0625rem] text-muted-foreground">
+        <p className="flex min-h-14 items-center gap-4 rounded-3xl border border-dashed border-input box-content pl-5 text-[1.0625rem] text-muted-foreground">
           <ShoppingBasket aria-hidden="true" className="size-6 shrink-0" />
           {m.items.empty}
         </p>
@@ -990,7 +990,7 @@ function DroppableSortableList({
         id={id}
         hidden={hidden}
         className={cn(
-          "min-h-11 divide-y divide-dashed overflow-hidden rounded-3xl border bg-card transition-colors",
+          "min-h-14 divide-y divide-dashed overflow-hidden rounded-3xl border bg-card transition-colors",
           highlighted && "border-primary ring-2 ring-primary/20",
         )}
       >
@@ -1084,7 +1084,7 @@ function SortableItemRow({
 /** What follows the finger during a drag: a picture of the row, not a control. */
 function DraggedRow({ item }: { item: ListItem }) {
   return (
-    <div className="flex min-h-11 items-center gap-3 rounded-3xl border bg-card pr-4 pl-4 shadow-lg">
+    <div className="flex min-h-14 items-center gap-3 rounded-3xl border bg-card py-2 pr-4 pl-4 shadow-lg">
       <span
         aria-hidden="true"
         data-emoji={item.emoji}
@@ -1252,7 +1252,7 @@ function ItemRow({
       <div
         {...dragZone}
         className={cn(
-          "flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg py-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+          "flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-lg py-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
           dragZone?.className,
         )}
       >
@@ -1273,12 +1273,12 @@ function ItemRow({
       </div>
       <label
         className={cn(
-          "flex size-11 shrink-0 items-center justify-center",
+          "flex size-12 shrink-0 items-center justify-center",
           live && "cursor-pointer",
         )}
       >
         <Checkbox
-          className="size-5 rounded-full border-2"
+          className="size-6 rounded-full border-2"
           aria-label={item.text}
           checked={item.completed || crossing}
           disabled={!live}

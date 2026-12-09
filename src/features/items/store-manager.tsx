@@ -387,7 +387,7 @@ function SortableStoreRow({
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(isDragging && "relative z-10 shadow-md")}
-      innerClassName="justify-between gap-2 px-3.5 py-2.5 text-sm"
+      innerClassName="min-h-14 justify-between gap-2 py-2 pr-2 pl-4"
       surface="bg-card"
       dragging={isDragging}
       disabled={editing}
@@ -435,9 +435,9 @@ function SortableStoreRow({
         </form>
       ) : (
         <>
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <StoreIconBadge />
-            <span className="truncate font-medium">{store.name}</span>
+            <span className="truncate text-[1.0625rem]">{store.name}</span>
           </div>
           <div className="flex shrink-0 items-center gap-0.5">
             <Button
