@@ -62,14 +62,14 @@ export function AddSheet({
   return (
     <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
       {trigger}
-      <DrawerContent className="pb-[env(safe-area-inset-bottom)]">
+      <DrawerContent className="max-h-[90svh] pb-[env(safe-area-inset-bottom)]">
         <DrawerHeader className="flex-row items-center justify-between gap-3 pb-2 text-left!">
           <DrawerTitle className="lettering text-2xl">{label}</DrawerTitle>
           <DrawerClose render={<Button variant="ghost" size="sm" />}>
             {m.common.done}
           </DrawerClose>
         </DrawerHeader>
-        <div className="px-4 pt-2 pb-5">{children}</div>
+        <div className="overflow-y-auto px-4 pt-2 pb-5">{children}</div>
       </DrawerContent>
     </Drawer>
   );

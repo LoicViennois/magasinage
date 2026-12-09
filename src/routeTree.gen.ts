@@ -23,6 +23,7 @@ import { Route as InviteTokenRouteImport } from './routes/invite/$token'
 import { Route as SignupTokenRouteImport } from './routes/signup/$token'
 import { Route as AuthedGroupsGroupIdRouteImport } from './routes/_authed/groups/$groupId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as AuthedGroupsGroupIdExpensesSettingsRouteImport } from './routes/_authed/groups/$groupId_.expenses-settings'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -93,6 +94,12 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthedGroupsGroupIdExpensesSettingsRoute =
+  AuthedGroupsGroupIdExpensesSettingsRouteImport.update({
+    id: '/groups/$groupId_/expenses-settings',
+    path: '/groups/$groupId/expenses-settings',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
@@ -108,6 +115,7 @@ export interface FileRoutesByFullPath {
   '/signup/$token': typeof SignupTokenRoute
   '/groups/$groupId': typeof AuthedGroupsGroupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/groups/$groupId/expenses-settings': typeof AuthedGroupsGroupIdExpensesSettingsRoute
 }
 export interface FileRoutesByTo {
   '/app-shell': typeof AppShellRoute
@@ -123,6 +131,7 @@ export interface FileRoutesByTo {
   '/': typeof AuthedIndexRoute
   '/groups/$groupId': typeof AuthedGroupsGroupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/groups/$groupId/expenses-settings': typeof AuthedGroupsGroupIdExpensesSettingsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -140,6 +149,7 @@ export interface FileRoutesById {
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/groups/$groupId': typeof AuthedGroupsGroupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/_authed/groups/$groupId_/expenses-settings': typeof AuthedGroupsGroupIdExpensesSettingsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -157,6 +167,7 @@ export interface FileRouteTypes {
     | '/signup/$token'
     | '/groups/$groupId'
     | '/api/auth/$'
+    | '/groups/$groupId/expenses-settings'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/app-shell'
@@ -172,6 +183,7 @@ export interface FileRouteTypes {
     | '/'
     | '/groups/$groupId'
     | '/api/auth/$'
+    | '/groups/$groupId/expenses-settings'
   id:
     | '__root__'
     | '/_authed'
@@ -188,6 +200,7 @@ export interface FileRouteTypes {
     | '/_authed/'
     | '/_authed/groups/$groupId'
     | '/api/auth/$'
+    | '/_authed/groups/$groupId_/expenses-settings'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -304,6 +317,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authed/groups/$groupId_/expenses-settings': {
+      id: '/_authed/groups/$groupId_/expenses-settings'
+      path: '/groups/$groupId/expenses-settings'
+      fullPath: '/groups/$groupId/expenses-settings'
+      preLoaderRoute: typeof AuthedGroupsGroupIdExpensesSettingsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
   }
 }
 
@@ -311,12 +331,15 @@ interface AuthedRouteChildren {
   AuthedAccountRoute: typeof AuthedAccountRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
   AuthedGroupsGroupIdRoute: typeof AuthedGroupsGroupIdRoute
+  AuthedGroupsGroupIdExpensesSettingsRoute: typeof AuthedGroupsGroupIdExpensesSettingsRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedAccountRoute: AuthedAccountRoute,
   AuthedIndexRoute: AuthedIndexRoute,
   AuthedGroupsGroupIdRoute: AuthedGroupsGroupIdRoute,
+  AuthedGroupsGroupIdExpensesSettingsRoute:
+    AuthedGroupsGroupIdExpensesSettingsRoute,
 }
 
 const AuthedRouteWithChildren =

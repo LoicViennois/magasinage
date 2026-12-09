@@ -18,6 +18,7 @@ import {
   resolveDisplayEmoji,
   resolveItemEmojiForAdd,
 } from "./emojiCatalog";
+import { recordLastCheckedStore } from "./expenses";
 import { cleanText } from "./lib/validation";
 
 // Bounds per group, so every read stays small.
@@ -834,8 +835,11 @@ export const setCompleted = authedMutation({
   args: { itemId: v.id("items"), completed: v.boolean() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    await getItemForMember(ctx, args.itemId, ctx.user);
+    const item = await getItemForMember(ctx, args.itemId, ctx.user);
     await ctx.db.patch("items", args.itemId, { completed: args.completed });
+    if (args.completed) {
+      await recordLastCheckedStore(ctx, item.groupId, item.storeId);
+    }
     return null;
   },
 });

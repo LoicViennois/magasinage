@@ -349,6 +349,29 @@ export const deleteGroupData = internalMutation({
     for (const doc of itemCooccurrences) {
       await ctx.db.delete("itemCooccurrences", doc._id);
     }
+    const expenseSettings = await ctx.db
+      .query("expenseSettings")
+      .withIndex("by_groupId", (q) => q.eq("groupId", args.groupId))
+      .take(CLEANUP_BATCH_SIZE);
+    for (const doc of expenseSettings) {
+      await ctx.db.delete("expenseSettings", doc._id);
+    }
+    const expenses = await ctx.db
+      .query("expenses")
+      .withIndex("by_groupId_and_paidAt", (q) => q.eq("groupId", args.groupId))
+      .take(CLEANUP_BATCH_SIZE);
+    for (const doc of expenses) {
+      await ctx.db.delete("expenses", doc._id);
+    }
+    const expenseLabelStats = await ctx.db
+      .query("expenseLabelStats")
+      .withIndex("by_groupId_and_normalizedLabel", (q) =>
+        q.eq("groupId", args.groupId),
+      )
+      .take(CLEANUP_BATCH_SIZE);
+    for (const doc of expenseLabelStats) {
+      await ctx.db.delete("expenseLabelStats", doc._id);
+    }
     if (
       memberships.length === CLEANUP_BATCH_SIZE ||
       invitations.length === CLEANUP_BATCH_SIZE ||
@@ -356,7 +379,10 @@ export const deleteGroupData = internalMutation({
       items.length === CLEANUP_BATCH_SIZE ||
       itemOrders.length === CLEANUP_BATCH_SIZE ||
       itemStats.length === CLEANUP_BATCH_SIZE ||
-      itemCooccurrences.length === CLEANUP_BATCH_SIZE
+      itemCooccurrences.length === CLEANUP_BATCH_SIZE ||
+      expenseSettings.length === CLEANUP_BATCH_SIZE ||
+      expenses.length === CLEANUP_BATCH_SIZE ||
+      expenseLabelStats.length === CLEANUP_BATCH_SIZE
     ) {
       await ctx.scheduler.runAfter(0, internal.groups.deleteGroupData, args);
     }

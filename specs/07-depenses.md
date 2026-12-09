@@ -1,0 +1,145 @@
+# Dépenses partagées
+
+Chaque 👥 _groupe_ dispose d'un onglet « `Comptes` », placé entre la 📝 _liste_
+et les 🏪 _magasins_, pour suivre ses 🧾 _dépenses_ communes, voir les soldes
+et équilibrer les 🤝 _remboursements_ entre 🧑‍🤝‍🧑 _membres_.
+
+## EXP-001 — Ajouter, modifier et supprimer une 🧾 _dépense_
+
+Un 🧑‍🤝‍🧑 _membre_ du 👥 _groupe_ peut ajouter une 🧾 _dépense_ avec un libellé, un
+montant strictement positif, un payeur parmi les 🧑‍🤝‍🧑 _membres_ (lui-même par
+défaut) et une ⚖️ _répartition_.
+
+- Toutes les 🧾 _dépenses_ s'affichent avec une icône unique.
+- Les ajouts, modifications et suppressions sont partagés en temps réel avec
+  tous les 🧑‍🤝‍🧑 _membres_ du 👥 _groupe_.
+- Une personne qui n'est pas 🧑‍🤝‍🧑 _membre_ du 👥 _groupe_ ne peut ni consulter
+  ni modifier les 🧾 _dépenses_ (`NOT_FOUND`).
+- Un 👥 _groupe_ comporte au plus 1 000 🧾 _dépenses_ et 🤝 _remboursements_.
+
+```gherkin
+Scénario: L'👑 admin ajoute une 🧾 dépense et Gus la voit en temps réel
+  Étant donné que l'👑 admin et Gus sont dans le 👥 groupe "Coloc"
+  Quand l'👑 admin ouvre l'onglet "Comptes"
+  Et ajoute une 🧾 dépense "Courses" de 40,00 €
+  Alors Gus voit "Courses" et 40,00 € dans l'onglet "Comptes" sans recharger la page
+```
+
+## EXP-002 — Choisir la devise et la ⚖️ _répartition_ par défaut
+
+Une page de paramètres dédiée permet à tout 🧑‍🤝‍🧑 _membre_ du 👥 _groupe_ de
+configurer :
+
+- la devise du 👥 _groupe_ (`EUR`, `CAD`, `USD`, `CHF` ou `GBP` ; `EUR` par
+  défaut) ;
+- la ⚖️ _répartition_ par défaut entre les 🧑‍🤝‍🧑 _membres_ : parts égales (par
+  défaut) ou pourcentages personnalisés totalisant 100 % (par exemple 50/50 ou
+  60/40).
+
+Les paramètres enregistrés s'appliquent en temps réel à tout le 👥 _groupe_.
+
+```gherkin
+Scénario: L'👑 admin choisit le dollar canadien et une ⚖️ répartition 60/40
+  Étant donné que l'👑 admin et Gus sont dans le 👥 groupe "Coloc"
+  Quand l'👑 admin ouvre les paramètres des 🧾 dépenses
+  Et choisit la devise "CAD" et une ⚖️ répartition 60 % / 40 %
+  Et enregistre les paramètres
+  Alors les montants du 👥 groupe s'affichent en dollar canadien
+  Et une nouvelle 🧾 dépense propose la ⚖️ répartition 60 % / 40 % par défaut
+```
+
+## EXP-003 — Appliquer ou personnaliser la ⚖️ _répartition_ d'une 🧾 _dépense_
+
+Lors de l'ajout d'une 🧾 _dépense_, la ⚖️ _répartition_ par défaut du
+👥 _groupe_ est pré-sélectionnée. Le 🧑‍🤝‍🧑 _membre_ peut la conserver ou la
+modifier pour cette seule 🧾 _dépense_ (parts égales entre les participants
+choisis ou pourcentages personnalisés totalisant 100 %), sans changer la
+⚖️ _répartition_ par défaut du 👥 _groupe_.
+
+Le partage en centimes utilise la méthode du plus fort reste : la somme des
+parts individuelles vaut toujours exactement le montant de la 🧾 _dépense_.
+
+Les tests lisent ce tableau : ajouter une ligne ajoute un cas de test.
+
+| Montant (centimes) | Poids   | Parts attendues (centimes) |
+| ------------------ | ------- | -------------------------- |
+| `4000`             | `50,50` | `2000,2000`                |
+| `10000`            | `60,40` | `6000,4000`                |
+| `1000`             | `1,1,1` | `334,333,333`              |
+| `1001`             | `50,50` | `501,500`                  |
+| `1500`             | `70,30` | `1050,450`                 |
+| `2500`             | `100,0` | `2500,0`                   |
+
+## EXP-004 — Pré-remplir le libellé avec le dernier 🏪 _magasin_ coché
+
+Quand un 🧑‍🤝‍🧑 _membre_ coche un 🛒 _élément_ rattaché à un 🏪 _magasin_ dans la
+📝 _liste_, le formulaire d'ajout de 🧾 _dépense_ propose par défaut le nom de
+ce 🏪 _magasin_ comme libellé.
+
+- Si le dernier 🛒 _élément_ coché n'est rattaché à aucun 🏪 _magasin_, ou si
+  ce 🏪 _magasin_ a été supprimé, le libellé par défaut est vide.
+- Le 🧑‍🤝‍🧑 _membre_ peut modifier ce libellé avant d'enregistrer la 🧾 _dépense_.
+
+```gherkin
+Scénario: Cocher un 🛒 élément à la boulangerie pré-remplit la 🧾 dépense
+  Étant donné que la 📝 liste contient "Baguette" dans le 🏪 magasin "Boulangerie"
+  Quand l'👑 admin coche "Baguette"
+  Et ouvre le formulaire d'ajout de 🧾 dépense
+  Alors le libellé est pré-rempli avec "Boulangerie"
+```
+
+## EXP-005 — Proposer les libellés de 🧾 _dépenses_ courants
+
+Lors de l'ajout d'une 🧾 _dépense_, l'app propose des libellés courants : les
+libellés les plus utilisés dans le 👥 _groupe_, complétés par les 🏪 _magasins_
+du 👥 _groupe_ et par des libellés du quotidien (Courses, Boulangerie,
+Supermarché, Marché, Pharmacie, Restaurant…).
+
+- Dès qu'un 🧑‍🤝‍🧑 _membre_ saisit un libellé, les propositions se filtrent sans
+  tenir compte des majuscules ni des accents.
+- Toucher une proposition remplit aussitôt le champ libellé.
+
+## EXP-006 — Calculer les 🧾 _dépenses_ totales, les soldes et les 🤝 _remboursements_ optimaux
+
+L'onglet « `Comptes` » affiche :
+
+- le total des 🧾 _dépenses_ du 👥 _groupe_ (hors 🤝 _remboursements_) ;
+- le solde de chaque 🧑‍🤝‍🧑 _membre_ ;
+- les 🤝 _remboursements_ optimaux entre 🧑‍🤝‍🧑 _membres_ pour ramener tous les
+  soldes à zéro avec un nombre minimal de virements.
+
+Invariants :
+
+- La somme des soldes de tous les 🧑‍🤝‍🧑 _membres_ vaut toujours `0`.
+- Appliquer tous les 🤝 _remboursements_ proposés ramène chaque solde à `0`.
+- Avec `N` personnes dont le solde est non nul, il y a au plus `N - 1`
+  🤝 _remboursements_ proposés.
+
+Les tests lisent ce tableau : ajouter une ligne ajoute un cas de test.
+
+| Soldes (centimes)               | Virements attendus    |
+| ------------------------------- | --------------------- |
+| `A:2000,B:-2000`                | `B->A:2000`           |
+| `A:3000,B:-1000,C:-2000`        | `C->A:2000,B->A:1000` |
+| `A:1500,B:1000,C:-1500,D:-1000` | `C->A:1500,D->B:1000` |
+| `A:0,B:0`                       | ``                    |
+
+## EXP-007 — Valider un 🤝 _remboursement_ effectué
+
+Chaque proposition de 🤝 _remboursement_ comporte un bouton permettant de
+valider qu'il a été effectué.
+
+- Valider enregistre un 🤝 _remboursement_ dans le 👥 _groupe_, met à jour les
+  soldes en temps réel et fait disparaître la proposition réglée.
+- Un 🤝 _remboursement_ n'augmente pas le total des 🧾 _dépenses_ du
+  👥 _groupe_.
+- Un 🤝 _remboursement_ peut être supprimé pour revenir aux soldes précédents.
+
+```gherkin
+Scénario: Valider un 🤝 remboursement équilibre les soldes
+  Étant donné que l'👑 admin et Gus sont dans le 👥 groupe "Coloc"
+  Et que l'👑 admin a payé une 🧾 dépense "Courses" de 40,00 € partagée à 50/50
+  Quand l'👑 admin valide le 🤝 remboursement proposé de Gus vers l'👑 admin de 20,00 €
+  Alors tous les soldes valent 0,00 €
+  Et le total des 🧾 dépenses reste 40,00 €
+```

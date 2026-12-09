@@ -7,6 +7,7 @@ import { authedMutation, authedQuery } from "./lib/functions";
 import { normalizeItemName } from "./lib/itemText";
 import { enforceRateLimit } from "./lib/rateLimit";
 import { cleanText } from "./lib/validation";
+import { clearLastCheckedStoreIfMatches } from "./expenses";
 
 const MAX_STORES_PER_GROUP = 50;
 const MAX_ITEMS_SCAN = 1000;
@@ -173,6 +174,7 @@ export const remove = authedMutation({
       }
     }
 
+    await clearLastCheckedStoreIfMatches(ctx, store.groupId, store._id);
     await ctx.db.delete("stores", store._id);
     return null;
   },

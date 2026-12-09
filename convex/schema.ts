@@ -1,6 +1,13 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { roleValidator } from "./lib/access";
+import {
+  currencyValidator,
+  expenseKindValidator,
+  expenseSplitValidator,
+  sharePercentageValidator,
+  splitModeValidator,
+} from "./lib/expenseValidators";
 import { userKindValidator } from "./lib/profiles";
 
 export default defineSchema({
@@ -144,4 +151,38 @@ export default defineSchema({
   })
     .index("by_groupId_and_itemA_and_itemB", ["groupId", "itemA", "itemB"])
     .index("by_groupId_and_itemB", ["groupId", "itemB"]),
+
+  // Per-group settings for shared expenses: currency, default member split,
+  // and the store of the most recently checked shopping list item.
+  expenseSettings: defineTable({
+    groupId: v.id("groups"),
+    currency: currencyValidator,
+    splitMode: splitModeValidator,
+    defaultShares: v.array(sharePercentageValidator),
+    lastCheckedStoreId: v.optional(v.id("stores")),
+  }).index("by_groupId", ["groupId"]),
+
+  // Shared expenses and validated reimbursements for a group.
+  expenses: defineTable({
+    groupId: v.id("groups"),
+    kind: expenseKindValidator,
+    label: v.string(),
+    amountMinor: v.number(),
+    paidBy: v.id("users"),
+    splitMode: splitModeValidator,
+    splits: v.array(expenseSplitValidator),
+    paidAt: v.number(),
+    createdBy: v.id("users"),
+  }).index("by_groupId_and_paidAt", ["groupId", "paidAt"]),
+
+  // Per-group frequency of expense labels, powering common-label suggestions.
+  expenseLabelStats: defineTable({
+    groupId: v.id("groups"),
+    normalizedLabel: v.string(),
+    label: v.string(),
+    count: v.number(),
+    lastUsedAt: v.number(),
+  })
+    .index("by_groupId_and_normalizedLabel", ["groupId", "normalizedLabel"])
+    .index("by_groupId_and_count", ["groupId", "count"]),
 });
