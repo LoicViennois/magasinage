@@ -26,6 +26,11 @@ import { getFunctionName } from "convex/server";
 import type { FunctionReference, FunctionReturnType } from "convex/server";
 import type { Value } from "convex/values";
 import { keepReconnecting, watchConnectionLoss } from "./connection";
+import {
+  getNetworkConnection,
+  subscribeToResumeSignals,
+  watchOfflineState,
+} from "./recovery";
 import { queryKey, readQuery, writeQuery } from "./storage";
 
 type Query = FunctionReference<"query">;
@@ -35,22 +40,23 @@ function useHasSession() {
   return useConvexAuth().isAuthenticated;
 }
 
-function subscribeToNetwork(onChange: () => void) {
-  window.addEventListener("online", onChange);
-  window.addEventListener("offline", onChange);
-  return () => {
-    window.removeEventListener("online", onChange);
-    window.removeEventListener("offline", onChange);
-  };
-}
-
-/** False while the phone says it has no network (airplane mode). */
-function useOnline() {
-  return useSyncExternalStore(
-    subscribeToNetwork,
-    () => navigator.onLine,
-    () => true,
-  );
+/**
+ * False while the phone says it has no network (airplane mode). Drops from
+ * online to offline are debounced so a sub-second Wi-Fi/cellular handoff does
+ * not flash the banner or lock the list; opening already offline reports false
+ * right away, and coming back online reports true right away.
+ */
+export function useOnline() {
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    setOnline(navigator.onLine);
+    return watchOfflineState({
+      win: window,
+      isOnline: () => navigator.onLine,
+      onChange: setOnline,
+    });
+  }, []);
+  return online;
 }
 
 /**
@@ -95,19 +101,31 @@ function useReachable() {
  */
 export function useReconnectOnReturn() {
   const convex = useConvex();
-  useEffect(
-    () =>
-      keepReconnecting(
-        document,
-        () => !convex.connectionState().isWebSocketConnected,
-        () => {
-          if (navigator.onLine) {
-            window.dispatchEvent(new Event("online"));
-          }
-        },
-      ),
-    [convex],
-  );
+  useEffect(() => {
+    const nudge = () => {
+      if (!convex.connectionState().isWebSocketConnected && navigator.onLine) {
+        window.dispatchEvent(new Event("online"));
+      }
+    };
+    const stopLoop = keepReconnecting(
+      document,
+      () => !convex.connectionState().isWebSocketConnected,
+      nudge,
+    );
+    // Also nudge on bfcache restores and Android Wi-Fi <-> cellular handoffs.
+    const stopResume = subscribeToResumeSignals(
+      {
+        doc: document,
+        win: window,
+        connection: getNetworkConnection(),
+      },
+      nudge,
+    );
+    return () => {
+      stopLoop();
+      stopResume();
+    };
+  }, [convex]);
 }
 
 /**

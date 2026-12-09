@@ -6,7 +6,13 @@ export function getContext() {
   // Public pages (login, invite) run queries without a session, so queries
   // must not wait for auth. Private pages render only once Convex is
   // authenticated (see routes/_authed.tsx).
-  const convexQueryClient = new ConvexQueryClient(env.convexUrl);
+  // Reuse the initial valid JWT instead of burning a second HTTP token fetch
+  // on connect, and refresh with a 60 s leeway so transient blips have room
+  // to retry before expiry.
+  const convexQueryClient = new ConvexQueryClient(env.convexUrl, {
+    initialAuthTokenReuse: true,
+    authRefreshTokenLeewaySeconds: 60,
+  });
 
   const queryClient: QueryClient = new QueryClient({
     defaultOptions: {

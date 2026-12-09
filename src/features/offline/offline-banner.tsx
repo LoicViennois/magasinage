@@ -3,7 +3,7 @@ import { CloudOff } from "lucide-react";
 import { appConfig } from "#/config";
 import { m } from "#/i18n";
 import { watchConnectionLoss } from "./connection";
-import { useIsLive } from "./queries";
+import { useIsLive, useOnline } from "./queries";
 import { lastSyncedAt } from "./storage";
 
 /**
@@ -12,6 +12,7 @@ import { lastSyncedAt } from "./storage";
  */
 export function OfflineBanner() {
   const live = useIsLive();
+  const online = useOnline();
   const [late, setLate] = useState(false);
 
   useEffect(() => {
@@ -19,20 +20,15 @@ export function OfflineBanner() {
       setLate(false);
       return;
     }
-    const show = () => setLate(true);
-    if (!navigator.onLine) {
-      show();
+    if (!online) {
+      setLate(true);
+      return;
     }
     // A normal launch confirms the session within a second or two: the
     // banner only shows when it takes longer, counting the time the page is
-    // in view, or right away when the phone is offline.
-    const stop = watchConnectionLoss(document, show);
-    window.addEventListener("offline", show);
-    return () => {
-      stop();
-      window.removeEventListener("offline", show);
-    };
-  }, [live]);
+    // in view, or right away once the phone stays offline.
+    return watchConnectionLoss(document, () => setLate(true));
+  }, [live, online]);
 
   if (live || !late) {
     return null;

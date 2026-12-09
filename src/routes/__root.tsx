@@ -9,14 +9,13 @@ import {
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { TanStackDevtools } from "@tanstack/react-devtools";
-import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import type { ConvexQueryClient } from "@convex-dev/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
 import appCss from "../styles.css?url";
-import { providerAuthClient } from "../lib/auth-client";
 import { appConfig } from "#/config";
 import { primeAuthToken } from "#/lib/auth-token";
+import { ResilientConvexAuthProvider } from "#/features/auth/convex-auth-provider";
 import { getAuth, getClientAuth } from "#/features/auth/session";
 import { setSessionHint } from "#/features/offline/storage";
 import { Toaster } from "#/components/ui/toast";
@@ -111,9 +110,8 @@ function RootComponent() {
   }, []);
 
   return (
-    <ConvexBetterAuthProvider
+    <ResilientConvexAuthProvider
       client={context.convexQueryClient.convexClient}
-      authClient={providerAuthClient}
       initialToken={context.token}
     >
       <Toaster>
@@ -134,7 +132,7 @@ function RootComponent() {
           TanStackQueryDevtools,
         ]}
       />
-    </ConvexBetterAuthProvider>
+    </ResilientConvexAuthProvider>
   );
 }
 

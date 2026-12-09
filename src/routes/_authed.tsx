@@ -19,6 +19,10 @@ import { UserMenu } from "#/features/auth/user-menu";
 import { ThemeMenu } from "#/features/theme/theme-menu";
 import { getClientAuth } from "#/features/auth/session";
 import { useReconnectOnReturn } from "#/features/offline/queries";
+import {
+  getNetworkConnection,
+  watchRecovery,
+} from "#/features/offline/recovery";
 import { OfflineBanner } from "#/features/offline/offline-banner";
 import {
   OfflineAwareError,
@@ -84,7 +88,7 @@ function AuthedShell() {
       </a>
       <AwningHeader>
         <ThemeMenu />
-        {isAuthenticated && <UserMenu />}
+        {showPages && <UserMenu />}
       </AwningHeader>
       <main
         id="main"
@@ -128,6 +132,46 @@ function useRedirectWhenSignedOut() {
   // Auth again, so that `signedOut` reflects the server, not its last answer.
   const wasAuthenticated = useRef(false);
   const refetchSession = session.refetch;
+  const isPendingRef = useRef(session.isPending);
+  isPendingRef.current = session.isPending;
+
+  // If the initial get-session request fails on a transient network error
+  // (while navigator.onLine stays true on a flaky link), Better Auth does not
+  // retry on its own. Keep retrying with capped backoff and on resume signals
+  // until the session loads or the server confirms sign-out.
+  const sessionFailedOnce = useRef(false);
+  if (session.data || signedOut) {
+    sessionFailedOnce.current = false;
+  } else if (
+    !session.isPending &&
+    session.error &&
+    session.error.status !== 401
+  ) {
+    sessionFailedOnce.current = true;
+  }
+  const needsSessionRecovery =
+    sessionFailedOnce.current &&
+    !session.data &&
+    !signedOut &&
+    hasSessionHint();
+
+  useEffect(() => {
+    if (!needsSessionRecovery) {
+      return;
+    }
+    return watchRecovery({
+      doc: document,
+      win: window,
+      connection: getNetworkConnection(),
+      isOnline: () => navigator.onLine,
+      recover: () => {
+        if (!isPendingRef.current) {
+          void refetchSession();
+        }
+      },
+    });
+  }, [needsSessionRecovery, refetchSession]);
+
   useEffect(() => {
     if (isAuthenticated) {
       wasAuthenticated.current = true;
