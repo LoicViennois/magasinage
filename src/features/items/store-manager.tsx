@@ -20,15 +20,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { cn } from "cn";
 import { useMutation } from "convex/react";
-import {
-  Check,
-  GripVertical,
-  Pencil,
-  Plus,
-  Store,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Check, GripVertical, Pencil, Plus, Store, X } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import type { Id } from "#convex/_generated/dataModel";
 import { normalizeItemName } from "#convex/lib/itemText";
@@ -55,6 +47,7 @@ import { Label } from "#/components/ui/label";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
 import { notifyError, notifySuccess } from "#/lib/notify";
+import { SwipeRow } from "./swipe-row";
 
 export type StoreEntry = {
   _id: Id<"stores">;
@@ -156,7 +149,19 @@ function StoresManagerBody({
       );
     },
   );
-  const removeStore = useMutation(api.stores.remove);
+  const removeStore = useMutation(api.stores.remove).withOptimisticUpdate(
+    (localStore, { storeId }) => {
+      const current = localStore.getQuery(api.stores.list, { groupId });
+      if (!current) {
+        return;
+      }
+      localStore.setQuery(
+        api.stores.list,
+        { groupId },
+        current.filter((s) => s._id !== storeId),
+      );
+    },
+  );
   const live = useIsLive();
 
   const inputId = useId();
@@ -252,7 +257,7 @@ function StoresManagerBody({
             id={inputId}
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder={m.stores.addPlaceholder}
+            placeholder={m.stores.addLabel}
             maxLength={80}
             autoComplete="off"
             disabled={!live}
@@ -378,16 +383,20 @@ function SortableStoreRow({
   } = useSortable({ id: store._id, disabled: !draggable });
 
   return (
-    <li
+    <SwipeRow
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn(
-        "flex items-center justify-between gap-2 bg-card px-3.5 py-2.5 text-sm",
-        isDragging && "relative z-10 shadow-md",
-      )}
+      className={cn(isDragging && "relative z-10 shadow-md")}
+      innerClassName="justify-between gap-2 px-3.5 py-2.5 text-sm"
+      surface="bg-card"
+      dragging={isDragging}
+      disabled={editing}
+      removeLabel={m.stores.remove(store.name)}
+      onRemove={onRemove}
     >
       {editing ? (
         <form
+          data-no-swipe=""
           onSubmit={(event) => {
             event.preventDefault();
             onSaveEdit();
@@ -426,21 +435,7 @@ function SortableStoreRow({
         </form>
       ) : (
         <>
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            {showHandle && (
-              <button
-                ref={setActivatorNodeRef}
-                type="button"
-                disabled={!live}
-                data-base-ui-swipe-ignore=""
-                aria-label={m.stores.move(store.name)}
-                className="-ml-1.5 inline-flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing disabled:pointer-events-none disabled:opacity-40"
-                {...attributes}
-                {...listeners}
-              >
-                <GripVertical aria-hidden="true" className="size-4" />
-              </button>
-            )}
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <StoreIconBadge />
             <span className="truncate font-medium">{store.name}</span>
           </div>
@@ -454,20 +449,25 @@ function SortableStoreRow({
             >
               <Pencil aria-hidden="true" />
             </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              disabled={!live}
-              aria-label={m.stores.remove(store.name)}
-              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-              onClick={onRemove}
-            >
-              <Trash2 aria-hidden="true" />
-            </Button>
+            {showHandle && (
+              <button
+                ref={setActivatorNodeRef}
+                type="button"
+                disabled={!live}
+                data-base-ui-swipe-ignore=""
+                data-no-swipe=""
+                aria-label={m.stores.move(store.name)}
+                className="inline-flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing disabled:pointer-events-none disabled:opacity-40"
+                {...attributes}
+                {...listeners}
+              >
+                <GripVertical aria-hidden="true" className="size-4" />
+              </button>
+            )}
           </div>
         </>
       )}
-    </li>
+    </SwipeRow>
   );
 }
 
@@ -534,7 +534,7 @@ export function CreateStoreForItemDialog({
           id={inputId}
           value={name}
           onChange={(event) => setName(event.target.value)}
-          placeholder={m.stores.addPlaceholder}
+          placeholder={m.stores.addLabel}
           maxLength={80}
           autoComplete="off"
           autoFocus

@@ -236,10 +236,8 @@ export const en = {
   stores: {
     manage: "Stores",
     manageTitle: "Stores",
-    manageHint:
-      "Create stores to group your items. Empty stores appear at the bottom of the list as soon as you drag an item.",
+    manageHint: "Create stores to group your items.",
     addLabel: "Store name",
-    addPlaceholder: "Carrefour, Bakery, Pharmacy…",
     add: "Add",
     empty: "No stores yet.",
     created: (name: string) => `Store “${name}” added`,

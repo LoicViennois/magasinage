@@ -2385,6 +2385,60 @@ test("dragging an item into a store keeps its first item inside the store list @
   ).toBeVisible();
 });
 
+test("sliding a store far to the left deletes it, and the drag handle sits on the right @MAG-001 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "GlisseMagasin");
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "GlisseMagasin" }),
+  ).toBeVisible();
+
+  await admin.getByRole("tab", { name: "Magasins" }).click();
+  const storesPanel = admin.getByRole("region", { name: "Magasins" });
+  await expect(storesPanel).toBeVisible();
+
+  const nameInput = storesPanel.getByLabel("Nom du magasin");
+  const addButton = storesPanel.getByRole("button", { name: "Ajouter" });
+  await nameInput.fill("Biocoop");
+  await addButton.click();
+  await expect(storesPanel.locator("li")).toHaveText(["Biocoop"]);
+
+  await nameInput.fill("Picard");
+  await addButton.click();
+  await expect(storesPanel.locator("li")).toHaveText(["Biocoop", "Picard"]);
+
+  // The drag handle sits to the right of the rename button.
+  const renameBox = await storesPanel
+    .getByRole("button", { name: "Renommer « Biocoop »" })
+    .boundingBox();
+  const dragBox = await storesPanel
+    .getByRole("button", { name: "Déplacer « Biocoop »" })
+    .boundingBox();
+  if (!renameBox || !dragBox) {
+    throw new Error("missing store action buttons");
+  }
+  expect(dragBox.x).toBeGreaterThan(renameBox.x);
+
+  const row = await storesPanel.locator("li").first().boundingBox();
+  if (!row) {
+    throw new Error("no store row");
+  }
+  const y = row.y + row.height / 2;
+
+  // A short slide springs back.
+  await swipe(admin, y, row.x + row.width - 140, row.x + row.width - 160);
+  await admin.waitForTimeout(400);
+  await expect(storesPanel.locator("li")).toHaveText(["Biocoop", "Picard"]);
+
+  // A long slide deletes the store.
+  await swipe(admin, y, row.x + row.width - 140, row.x + 20);
+  await expect(storesPanel.locator("li")).toHaveText(["Picard"]);
+  await expect(admin.getByText("Magasin « Biocoop » supprimé")).toBeVisible();
+  await expectNoA11yViolations(admin);
+});
+
 test("interactive controls show consistent cursors on desktop @UI-012", async ({
   browser,
 }) => {
