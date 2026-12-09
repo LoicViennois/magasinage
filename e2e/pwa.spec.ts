@@ -171,3 +171,64 @@ test("signing out removes the lists from the device @UI-007", async ({
   ).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Lait" })).toHaveCount(0);
 });
+
+test("a signed-in person recovers automatically after transient auth token failures @UI-007", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await signInWithServiceWorker(page);
+  const listUrl = await openListWithMilk(page);
+
+  // Fail the first 6 token requests (beyond immediate retries, simulating a
+  // dead spot while the phone still reports online), then let them through.
+  let failedTokens = 0;
+  await page.route("**/api/auth/convex/token*", async (route) => {
+    if (failedTokens < 6) {
+      failedTokens += 1;
+      await route.abort("failed");
+      return;
+    }
+    await route.continue();
+  });
+
+  // Reopen from the precached app shell so Convex must fetch a fresh token.
+  await page.goto(listUrl);
+  const milk = page.getByRole("checkbox", { name: "Lait" });
+  const banner = page.getByRole("status").filter({ hasText: "Hors connexion" });
+  await expect(milk).toBeVisible();
+
+  // Without refreshing, auth recovers on its own and the list becomes live.
+  await expect(milk).toBeEnabled({ timeout: 20_000 });
+  await expect(banner).toBeHidden();
+  await milk.click();
+  await expect(milk).toBeHidden();
+});
+
+test("a signed-in person recovers automatically after a transient session fetch failure @UI-007", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await signInWithServiceWorker(page);
+  const listUrl = await openListWithMilk(page);
+
+  // Fail get-session requests for 1.5 s at launch while navigator.onLine stays
+  // true (longer than the WebSocket handshake), simulating a brief blip when
+  // reopening the installed app.
+  const failUntil = Date.now() + 1500;
+  await page.route("**/api/auth/get-session*", async (route) => {
+    if (Date.now() < failUntil) {
+      await route.abort("failed");
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.goto(listUrl);
+  const milk = page.getByRole("checkbox", { name: "Lait" });
+  const banner = page.getByRole("status").filter({ hasText: "Hors connexion" });
+  await expect(milk).toBeVisible();
+
+  // Without refreshing or switching tabs, the session recovers and goes live.
+  await expect(milk).toBeEnabled({ timeout: 15_000 });
+  await expect(banner).toBeHidden();
+});

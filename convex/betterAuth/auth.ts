@@ -222,7 +222,10 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
         }
       : undefined,
     plugins: [
-      convex({ authConfig }),
+      // 1-hour JWT lifetime (vs 15 min default) reduces refresh churn on
+      // mobile connections while keeping tokens short-lived relative to the
+      // 30-day session.
+      convex({ authConfig, jwt: { expirationSeconds: 60 * 60 } }),
       // Guests: invite links create an anonymous session tied to the
       // browser. When the guest signs up or signs in, their groups move to
       // the account. The emptied anonymous user is kept: deleting it would
