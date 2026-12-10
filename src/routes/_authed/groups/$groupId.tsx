@@ -11,6 +11,7 @@ import type { BottomTab } from "#/components/app/bottom-tab-bar";
 import { RoutePending } from "#/components/app/route-status";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { ExpensesPanel } from "#/features/expenses/expenses-panel";
+import type { ExpenseView } from "#/features/expenses/expenses-panel";
 import { GroupRoundButton } from "#/features/groups/group-round-button";
 import { MembersPanel, useInviteLinks } from "#/features/groups/members-panel";
 import { ItemList } from "#/features/items/item-list";
@@ -58,6 +59,7 @@ function GroupPage() {
   // The group's name goes on the awning, so the list gets the room.
   useSetAwningTitle(group?.name);
   const [tab, setTab] = useState<GroupTab>(initialTab ?? "list");
+  const [expenseView, setExpenseView] = useState<ExpenseView>("expenses");
   useEffect(() => {
     if (initialTab) {
       setTab(initialTab);
@@ -78,7 +80,13 @@ function GroupPage() {
       return <ItemList groupId={group._id} />;
     }
     if (value === "expenses") {
-      return <ExpensesPanel group={group} />;
+      return (
+        <ExpensesPanel
+          group={group}
+          view={expenseView}
+          onViewChange={setExpenseView}
+        />
+      );
     }
     if (value === "stores") {
       return <StoresPanel groupId={group._id} />;
@@ -112,7 +120,12 @@ function GroupPage() {
       {/* The round button follows the view: it adds an item on the list,
           adds an expense on expenses, and sends an invite link on the members. */}
       {isPhone && (
-        <GroupRoundButton group={group} tab={tab} links={inviteLinks} />
+        <GroupRoundButton
+          group={group}
+          tab={tab}
+          expenseView={expenseView}
+          links={inviteLinks}
+        />
       )}
       {tabs.map(({ value }) => (
         <TabsContent

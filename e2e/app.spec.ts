@@ -2563,9 +2563,15 @@ test("shared expenses sync in real time with common labels, optimal reimbursemen
   await sheet.getByRole("button", { name: "Ajouter une dépense" }).click();
   await expect(sheet).toBeHidden();
 
-  // Gus sees the expense, total, balances, and optimal reimbursement in real time.
+  // Gus sees the expense and total in real time on the Dépenses view.
   await expect(gus.getByText("Courses")).toBeVisible();
   await expect(gus.getByText("40,00 €").first()).toBeVisible();
+  await expectNoA11yViolations(admin);
+
+  // Switch to the "Remboursements" view on both devices (the round "+" hides there).
+  await admin.getByRole("tab", { name: /Remboursements/ }).click();
+  await gus.getByRole("tab", { name: /Remboursements/ }).click();
+  await expect(admin.locator("[data-slot=round-button]")).toBeHidden();
   await expect(gus.getByText("Gus doit à")).toBeVisible();
   await expect(gus.getByText("20,00 €").first()).toBeVisible();
   await expectNoA11yViolations(admin);
@@ -2576,12 +2582,15 @@ test("shared expenses sync in real time with common labels, optimal reimbursemen
     .click();
   await expect(admin.getByText("Tout est équilibré !")).toBeVisible();
   await expect(gus.getByText("Tout est équilibré !")).toBeVisible();
-
-  // Total expenses remain 40,00 € (reimbursements do not inflate total expenses).
-  await expect(
-    admin.getByRole("region", { name: "Comptes" }).getByText("40,00 €").first(),
-  ).toBeVisible();
   await expectNoA11yViolations(admin);
+
+  // Back on Dépenses: total expenses remain 40,00 € (reimbursements do not inflate total).
+  await admin.getByRole("tab", { name: "Dépenses" }).click();
+  await expect(
+    admin
+      .getByRole("region", { name: "Dépenses totales" })
+      .getByText("40,00 €"),
+  ).toBeVisible();
 });
 
 test("expense settings configure currency and default split, and each expense can override the split @EXP-002 @EXP-003 @UI-002", async ({
@@ -2635,10 +2644,12 @@ test("expense settings configure currency and default split, and each expense ca
   await sheet.getByRole("button", { name: "Ajouter une dépense" }).click();
   await expect(sheet).toBeHidden();
 
-  // Sam owes 40,00 $ CA (40% of 100).
+  // Sam owes 40,00 $ CA (40% of 100) on the Remboursements view.
+  await admin.getByRole("tab", { name: /Remboursements/ }).click();
   await expect(admin.getByText(/40,00\s*\$/).first()).toBeVisible();
 
   // Next expense overrides the split to equal (50/50) without changing defaults.
+  await admin.getByRole("tab", { name: "Dépenses" }).click();
   await admin.getByRole("button", { name: "Ajouter une dépense" }).click();
   await expect(sheet).toBeVisible();
   await sheet.getByLabel("Libellé", { exact: true }).fill("Café");
@@ -2650,6 +2661,7 @@ test("expense settings configure currency and default split, and each expense ca
 
   // Total is 120,00 $ CA, and Sam now owes 50,00 $ CA (40 + 10).
   await expect(admin.getByText(/120,00\s*\$/).first()).toBeVisible();
+  await admin.getByRole("tab", { name: /Remboursements/ }).click();
   await expect(admin.getByText(/50,00\s*\$/).first()).toBeVisible();
 });
 

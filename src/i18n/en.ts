@@ -264,6 +264,9 @@ export const en = {
   },
   expenses: {
     title: "Balances",
+    sectionsNav: "Expense views",
+    expensesSubTab: "Expenses",
+    reimbursementsSubTab: "Reimbursements",
     totalExpenses: "Total expenses",
     expenseCount: (count: number) =>
       count === 1 ? "1 expense" : `${count} expenses`,

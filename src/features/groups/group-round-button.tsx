@@ -30,10 +30,12 @@ type Action =
 export function GroupRoundButton({
   group,
   tab,
+  expenseView = "expenses",
   links,
 }: {
   group: Group;
   tab: "list" | "expenses" | "stores" | "members";
+  expenseView?: "expenses" | "reimbursements";
   links: InviteLinks;
 }) {
   const me = useCachedQuery(api.users.me);
@@ -60,11 +62,16 @@ export function GroupRoundButton({
     tab === "list"
       ? "add"
       : tab === "expenses"
-        ? "addExpense"
+        ? expenseView === "expenses"
+          ? "addExpense"
+          : "none"
         : tab === "stores"
           ? "none"
           : membersAction;
-  const hidden = tab === "stores" || (tab === "members" && isGuest);
+  const hidden =
+    tab === "stores" ||
+    (tab === "expenses" && expenseView !== "expenses") ||
+    (tab === "members" && isGuest);
   const opensSheet = action === "add" || action === "addExpense";
 
   const labels: Record<Action, string> = {

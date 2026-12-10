@@ -270,6 +270,9 @@ export const fr: Messages = {
   },
   expenses: {
     title: "Comptes",
+    sectionsNav: "Vues des comptes",
+    expensesSubTab: "Dépenses",
+    reimbursementsSubTab: "Remboursements",
     totalExpenses: "Dépenses totales",
     expenseCount: (count: number) =>
       count === 1 ? "1 dépense" : `${count} dépenses`,
