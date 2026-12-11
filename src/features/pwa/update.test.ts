@@ -5,6 +5,7 @@ import {
   applyWhenHidden,
   checkOnReturn,
   checkPeriodically,
+  reloadOnControllerChange,
 } from "./update";
 
 /** Stands in for `document`: only its visibility matters here. */
@@ -153,5 +154,67 @@ describe("checkOnReturn", () => {
     checkOnReturn({ doc, win, check, isOnline: () => true });
     win.dispatchEvent(new Event("online"));
     expect(check).not.toHaveBeenCalled();
+  });
+});
+
+describe("reloadOnControllerChange", () => {
+  test("reloads when a new service worker takes control of an already-controlled page @UI-008", () => {
+    const doc = new FakeDocument();
+    const sw = new EventTarget();
+    const reload = vi.fn();
+
+    reloadOnControllerChange({
+      doc,
+      serviceWorker: sw,
+      hadController: true,
+      reload,
+    });
+
+    sw.dispatchEvent(new Event("controllerchange"));
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  test("retries the reload when returning to the foreground if a hidden reload did not unload the page @UI-008", () => {
+    const doc = new FakeDocument();
+    doc.visibilityState = "hidden";
+    const sw = new EventTarget();
+    const reload = vi.fn();
+
+    reloadOnControllerChange({
+      doc,
+      serviceWorker: sw,
+      hadController: true,
+      reload,
+    });
+
+    // The worker activated while the phone was locked or the app was hidden.
+    sw.dispatchEvent(new Event("controllerchange"));
+    expect(reload).toHaveBeenCalledOnce();
+
+    // If Android froze the page and dropped the background reload, coming back
+    // to the foreground reloads immediately instead of showing the old version.
+    doc.show();
+    expect(reload).toHaveBeenCalledTimes(2);
+
+    // Only retries once on return.
+    doc.hide();
+    doc.show();
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  test("does not reload on the first service worker installation @UI-008", () => {
+    const doc = new FakeDocument();
+    const sw = new EventTarget();
+    const reload = vi.fn();
+
+    reloadOnControllerChange({
+      doc,
+      serviceWorker: sw,
+      hadController: false,
+      reload,
+    });
+
+    sw.dispatchEvent(new Event("controllerchange"));
+    expect(reload).not.toHaveBeenCalled();
   });
 });

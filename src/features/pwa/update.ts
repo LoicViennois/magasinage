@@ -79,3 +79,49 @@ export function checkOnReturn({
     win.removeEventListener("online", onReturn);
   };
 }
+
+/**
+ * Reloads the page when a new service worker replaces the active one. On
+ * Android, `location.reload()` called while a WebAPK is hidden/frozen can be
+ * dropped by the OS, leaving the old version in memory on the next open: if
+ * the controller changed while hidden and the page later becomes visible
+ * without having unloaded, reload immediately on return.
+ */
+export function reloadOnControllerChange({
+  doc,
+  serviceWorker,
+  hadController,
+  reload,
+}: {
+  doc: VisibilitySource;
+  serviceWorker: Pick<
+    ServiceWorkerContainer,
+    "addEventListener" | "removeEventListener"
+  >;
+  hadController: boolean;
+  reload: () => void;
+}) {
+  if (!hadController) {
+    return () => {};
+  }
+  let armedReturnReload = false;
+  const onVisible = () => {
+    if (doc.visibilityState === "visible") {
+      armedReturnReload = false;
+      doc.removeEventListener("visibilitychange", onVisible);
+      reload();
+    }
+  };
+  const onControllerChange = () => {
+    if (doc.visibilityState === "hidden" && !armedReturnReload) {
+      armedReturnReload = true;
+      doc.addEventListener("visibilitychange", onVisible);
+    }
+    reload();
+  };
+  serviceWorker.addEventListener("controllerchange", onControllerChange);
+  return () => {
+    serviceWorker.removeEventListener("controllerchange", onControllerChange);
+    doc.removeEventListener("visibilitychange", onVisible);
+  };
+}
