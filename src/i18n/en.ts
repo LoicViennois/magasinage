@@ -238,6 +238,7 @@ export const en = {
     manageTitle: "Stores",
     manageHint: "Create stores to group your items.",
     addLabel: "Store name",
+    addTitle: "Add a store",
     add: "Add",
     empty: "No stores yet.",
     created: (name: string) => `Store “${name}” added`,

@@ -8,6 +8,7 @@ import { useCachedQuery, useIsLive } from "#/features/offline/queries";
 import { AddSheet } from "#/components/app/phone-add-button";
 import { RoundButton } from "#/components/app/round-button";
 import { AddItemForm } from "#/features/items/item-list";
+import { AddStoreForm } from "#/features/items/store-manager";
 import { m } from "#/i18n";
 import { notifyError } from "#/lib/notify";
 import { ShareIcon, copyInvite, inviteUrl, shareInvite } from "./members-panel";
@@ -15,15 +16,16 @@ import type { Group, InviteLinks } from "./members-panel";
 import { canShare } from "./share";
 
 /** What the round button does, after the tab and the group's invite links. */
-type Action = "add" | "create" | "share" | "copy" | "loading" | "none";
+type Action =
+  "add" | "addStore" | "create" | "share" | "copy" | "loading" | "none";
 
 /**
  * The group page's round button, on a phone. It stays put and changes its
- * icon with the tab: on the list it adds an item; on the members it creates
- * an invite link when none is running, then sends it with the device's
- * share sheet (or copies it, when the device cannot share). Guests cannot
- * invite, so it goes away on their members tab. It sits above the
- * navigation bar.
+ * icon with the tab: on the list it adds an item; on stores it adds a store;
+ * on the members it creates an invite link when none is running, then sends
+ * it with the device's share sheet (or copies it, when the device cannot
+ * share). Guests cannot invite, so it goes away on their members tab. It
+ * sits above the navigation bar.
  */
 export function GroupRoundButton({
   group,
@@ -55,11 +57,13 @@ export function GroupRoundButton({
           ? "share"
           : "copy";
   const action: Action =
-    tab === "list" ? "add" : tab === "stores" ? "none" : membersAction;
-  const hidden = tab === "stores" || (tab === "members" && isGuest);
+    tab === "list" ? "add" : tab === "stores" ? "addStore" : membersAction;
+  const hidden = tab === "members" && isGuest;
+  const opensSheet = action === "add" || action === "addStore";
 
   const labels: Record<Action, string> = {
     add: m.items.addTitle,
+    addStore: m.stores.addTitle,
     create: m.groups.newInviteLink,
     share: m.groups.sendInviteLink,
     copy: m.groups.copyInviteLink,
@@ -68,7 +72,7 @@ export function GroupRoundButton({
   };
 
   const onClick = async () => {
-    if (action === "add") {
+    if (opensSheet) {
       setSheetOpen(true);
     } else if (action === "create") {
       setPending(true);
@@ -90,7 +94,7 @@ export function GroupRoundButton({
   // The icons, stacked: when the button's job changes (another tab, or a
   // link was created), the new icon turns in as the old one turns out.
   const icons: Array<[ReactNode, boolean]> = [
-    [<Plus key="add" aria-hidden="true" />, action === "add"],
+    [<Plus key="add" aria-hidden="true" />, opensSheet],
     [
       <Link2 key="create" aria-hidden="true" />,
       action === "create" || action === "loading" || action === "none",
@@ -101,19 +105,17 @@ export function GroupRoundButton({
 
   return (
     <AddSheet
-      label={m.items.addTitle}
+      label={tab === "stores" ? m.stores.addTitle : m.items.addTitle}
       open={sheetOpen}
       onOpenChange={setSheetOpen}
       trigger={
         <RoundButton
           aria-label={labels[action]}
           data-action={action}
-          aria-haspopup={action === "add" ? "dialog" : undefined}
-          aria-expanded={action === "add" ? sheetOpen : undefined}
+          aria-haspopup={opensSheet ? "dialog" : undefined}
+          aria-expanded={opensSheet ? sheetOpen : undefined}
           // Saved data shown without network cannot change (spec UI-007).
-          disabled={
-            action === "loading" || pending || (action === "add" && !live)
-          }
+          disabled={action === "loading" || pending || (opensSheet && !live)}
           onClick={() => void onClick()}
           className={cn(
             // Above the navigation bar and the screen's bottom edge.
@@ -139,7 +141,11 @@ export function GroupRoundButton({
         </RoundButton>
       }
     >
-      <AddItemForm groupId={group._id} autoFocus />
+      {tab === "stores" ? (
+        <AddStoreForm groupId={group._id} autoFocus />
+      ) : (
+        <AddItemForm groupId={group._id} autoFocus />
+      )}
     </AddSheet>
   );
 }

@@ -85,7 +85,7 @@ function GroupPage() {
         </TabsList>
       )}
       {/* The round button follows the view: it adds an item on the list,
-          and sends an invite link on the members. */}
+          adds a store on stores, and sends an invite link on the members. */}
       {isPhone && (
         <GroupRoundButton group={group} tab={tab} links={inviteLinks} />
       )}
