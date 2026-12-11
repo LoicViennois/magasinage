@@ -29,16 +29,13 @@ interface ServiceWorkerScopeLike {
   addEventListener: ((
     type: "install",
     listener: (event: ExtendableEventLike) => void,
-  ) => void) & ((
-    type: "activate",
-    listener: (event: ExtendableEventLike) => void,
-  ) => void) & ((
-    type: "fetch",
-    listener: (event: FetchEventLike) => void,
-  ) => void) & ((
-    type: "message",
-    listener: (event: MessageEventLike) => void,
-  ) => void);
+  ) => void) &
+    ((
+      type: "activate",
+      listener: (event: ExtendableEventLike) => void,
+    ) => void) &
+    ((type: "fetch", listener: (event: FetchEventLike) => void) => void) &
+    ((type: "message", listener: (event: MessageEventLike) => void) => void);
 }
 
 const sw = self as unknown as ServiceWorkerScopeLike;
