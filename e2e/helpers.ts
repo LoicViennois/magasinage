@@ -218,6 +218,19 @@ export async function addItems(page: Page, ...texts: Array<string>) {
   await expect(sheet).toBeHidden();
 }
 
+/** Adds stores on the open stores tab from the round button's sheet. */
+export async function addStores(page: Page, ...names: Array<string>) {
+  await page.getByRole("button", { name: "Ajouter un magasin" }).click();
+  const sheet = page.getByRole("dialog", { name: "Ajouter un magasin" });
+  for (const name of names) {
+    await sheet.getByLabel("Nom du magasin").fill(name);
+    await sheet.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect(sheet.getByLabel("Nom du magasin")).toHaveValue("");
+  }
+  await sheet.getByRole("button", { name: "Terminé" }).click();
+  await expect(sheet).toBeHidden();
+}
+
 /** A finger swipe across `x0` → `x1` at height `y`, as a phone sends it. */
 export async function swipe(page: Page, y: number, x0: number, x1: number) {
   const cdp = await page.context().newCDPSession(page);

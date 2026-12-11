@@ -78,7 +78,6 @@ export function StoreIconBadge({
  */
 export function StoresPanel({ groupId }: { groupId: Id<"groups"> }) {
   const stores = useCachedQuery(api.stores.list, { groupId });
-  const inputRef = useRef<HTMLInputElement>(null);
   const isPhone = useIsMobile();
 
   if (stores === undefined) {
@@ -88,7 +87,8 @@ export function StoresPanel({ groupId }: { groupId: Id<"groups"> }) {
   return (
     <section
       aria-labelledby="stores-heading"
-      className={cn("flex flex-col gap-5", isPhone && "pb-8")}
+      // On a phone, room under the list so the round button hides nothing.
+      className={cn("flex flex-col gap-5", isPhone && "pb-20")}
     >
       <div className="space-y-1 pl-1">
         <h2 id="stores-heading" className="lettering text-2xl">
@@ -96,12 +96,89 @@ export function StoresPanel({ groupId }: { groupId: Id<"groups"> }) {
         </h2>
         <p className="text-sm text-muted-foreground">{m.stores.manageHint}</p>
       </div>
-      <StoresManagerBody
-        groupId={groupId}
-        stores={stores}
-        inputRef={inputRef}
-      />
+      <StoresManagerBody groupId={groupId} stores={stores} />
     </section>
+  );
+}
+
+/**
+ * Adds stores one after the other: after each one the field empties and
+ * keeps the focus (and the phone keyboard) for the next.
+ */
+export function AddStoreForm({
+  groupId,
+  autoFocus = false,
+}: {
+  groupId: Id<"groups">;
+  autoFocus?: boolean;
+}) {
+  const stores = useCachedQuery(api.stores.list, { groupId }) ?? [];
+  const createStore = useMutation(api.stores.create);
+  const live = useIsLive();
+  const inputId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [name, setName] = useState("");
+  const [pending, setPending] = useState(false);
+
+  const normalizedInput = normalizeItemName(name);
+  const isDuplicate =
+    !pending &&
+    normalizedInput.length > 0 &&
+    stores.some((s) => normalizeItemName(s.name) === normalizedInput);
+
+  const onCreate = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed || isDuplicate) {
+      return;
+    }
+    setPending(true);
+    try {
+      await createStore({ groupId, name: trimmed });
+      setName("");
+      notifySuccess(m.stores.created(trimmed));
+      inputRef.current?.focus();
+    } catch (error) {
+      notifyError(error);
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <form onSubmit={(event) => void onCreate(event)} className="flex gap-2">
+        <Label htmlFor={inputId} className="sr-only">
+          {m.stores.addLabel}
+        </Label>
+        <Input
+          ref={inputRef}
+          id={inputId}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder={m.stores.addLabel}
+          maxLength={80}
+          autoComplete="off"
+          autoFocus={autoFocus}
+          disabled={!live}
+          aria-invalid={isDuplicate || undefined}
+          className="h-11"
+        />
+        <Button
+          type="submit"
+          disabled={!live || pending || !name.trim() || isDuplicate}
+          onPointerDown={(event) => event.preventDefault()}
+          onMouseDown={(event) => event.preventDefault()}
+          className="h-11 shrink-0"
+        >
+          <Plus aria-hidden="true" />
+          {m.stores.add}
+        </Button>
+      </form>
+      {isDuplicate && (
+        <p className="text-xs text-destructive">{m.stores.duplicate}</p>
+      )}
+    </div>
   );
 }
 
@@ -111,13 +188,10 @@ const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 function StoresManagerBody({
   groupId,
   stores,
-  inputRef,
 }: {
   groupId: Id<"groups">;
   stores: Array<StoreEntry>;
-  inputRef: React.RefObject<HTMLInputElement | null>;
 }) {
-  const createStore = useMutation(api.stores.create);
   const renameStore = useMutation(api.stores.rename);
   const reorderStores = useMutation(api.stores.reorder).withOptimisticUpdate(
     (localStore, { groupId: targetGroupId, storeIds }) => {
@@ -162,11 +236,9 @@ function StoresManagerBody({
       );
     },
   );
+  const isPhone = useIsMobile();
   const live = useIsLive();
 
-  const inputId = useId();
-  const [name, setName] = useState("");
-  const [pending, setPending] = useState(false);
   const [editingId, setEditingId] = useState<Id<"stores"> | null>(null);
   const [editingName, setEditingName] = useState("");
 
@@ -183,31 +255,6 @@ function StoresManagerBody({
     stores.find((s) => s._id === id)?.name ?? "";
   const positionOf = (id: UniqueIdentifier | undefined) =>
     id === undefined ? 0 : storeIds.indexOf(id as Id<"stores">) + 1;
-
-  const normalizedInput = normalizeItemName(name);
-  const isDuplicate =
-    !pending &&
-    normalizedInput.length > 0 &&
-    stores.some((s) => normalizeItemName(s.name) === normalizedInput);
-
-  const onCreate = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed || isDuplicate) {
-      return;
-    }
-    setPending(true);
-    try {
-      await createStore({ groupId, name: trimmed });
-      setName("");
-      notifySuccess(m.stores.created(trimmed));
-      inputRef.current?.focus();
-    } catch (error) {
-      notifyError(error);
-    } finally {
-      setPending(false);
-    }
-  };
 
   const onRename = async (storeId: Id<"stores">) => {
     const trimmed = editingName.trim();
@@ -247,38 +294,8 @@ function StoresManagerBody({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="space-y-1.5">
-        <form onSubmit={(event) => void onCreate(event)} className="flex gap-2">
-          <Label htmlFor={inputId} className="sr-only">
-            {m.stores.addLabel}
-          </Label>
-          <Input
-            ref={inputRef}
-            id={inputId}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder={m.stores.addLabel}
-            maxLength={80}
-            autoComplete="off"
-            disabled={!live}
-            aria-invalid={isDuplicate || undefined}
-            className="h-11"
-          />
-          <Button
-            type="submit"
-            disabled={!live || pending || !name.trim() || isDuplicate}
-            onPointerDown={(event) => event.preventDefault()}
-            onMouseDown={(event) => event.preventDefault()}
-            className="h-11 shrink-0"
-          >
-            <Plus aria-hidden="true" />
-            {m.stores.add}
-          </Button>
-        </form>
-        {isDuplicate && (
-          <p className="text-xs text-destructive">{m.stores.duplicate}</p>
-        )}
-      </div>
+      {/* A phone adds from the group page's round button. */}
+      {!isPhone && <AddStoreForm groupId={groupId} />}
 
       {stores.length === 0 ? (
         <p className="text-sm text-muted-foreground">{m.stores.empty}</p>

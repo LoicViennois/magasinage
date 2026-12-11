@@ -152,6 +152,9 @@ Un 🧑‍🤝‍🧑 _membre_ peut créer, renommer et supprimer des 🏪 _maga
 🏪 _magasin_. Chaque section de 🏪 _magasin_ peut être repliée ou dépliée.
 Tous les changements sont partagés en temps réel avec le 👥 _groupe_.
 
+- L'ajout d'un 🏪 _magasin_ dans la gestion des 🏪 _magasins_ passe par le
+  bouton `+` en bas à droite sur téléphone (qui ouvre le panneau d'ajout) et par
+  le formulaire dans la page sur ordinateur.
 - Une 📝 _liste_ a au plus 50 🏪 _magasins_.
 - Deux 🏪 _magasins_ d'une même 📝 _liste_ n'ont pas le même nom (sans tenir
   compte des majuscules ni des accents).

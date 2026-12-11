@@ -244,6 +244,7 @@ export const fr: Messages = {
     manageTitle: "Magasins",
     manageHint: "Créez des magasins pour classer vos articles.",
     addLabel: "Nom du magasin",
+    addTitle: "Ajouter un magasin",
     add: "Ajouter",
     empty: "Aucun magasin pour l’instant.",
     created: (name: string) => `Magasin « ${name} » ajouté`,

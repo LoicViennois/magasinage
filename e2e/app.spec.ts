@@ -6,6 +6,7 @@ import {
   ADMIN,
   ADMIN_STATE,
   addItems,
+  addStores,
   copyInviteLink,
   createGroup,
   emailsTo,
@@ -1466,6 +1467,21 @@ test.describe("on a phone", () => {
     // Marks the button, to tell it is the same one after the tab changes.
     await round.evaluate((el) => el.setAttribute("data-test-mark", "kept"));
 
+    // On the stores tab, it stays put and opens the add-store sheet.
+    await admin.getByRole("tab", { name: "Magasins" }).click();
+    await expect(round).toHaveAccessibleName("Ajouter un magasin");
+    await expect(round).toBeInViewport({ ratio: 1 });
+    await expect(round).toHaveAttribute("data-test-mark", "kept");
+    await expect(admin.getByLabel("Nom du magasin")).toHaveCount(0);
+    await round.click();
+    const storeSheet = admin.getByRole("dialog", {
+      name: "Ajouter un magasin",
+    });
+    await expect(storeSheet).toBeVisible();
+    await expectNoA11yViolations(admin);
+    await storeSheet.getByRole("button", { name: "Terminé" }).click();
+    await expect(storeSheet).toBeHidden();
+
     await admin.getByRole("tab", { name: "Membres" }).click();
     const create = admin.getByRole("button", {
       name: "Nouveau lien d’invitation",
@@ -1557,6 +1573,11 @@ test.describe("on a phone", () => {
     const add = guest.getByRole("button", { name: "Ajouter un élément" });
     await expect(add).toBeVisible();
 
+    await guest.getByRole("tab", { name: "Magasins" }).click();
+    await expect(
+      guest.getByRole("button", { name: "Ajouter un magasin" }),
+    ).toBeVisible();
+
     await guest.getByRole("tab", { name: "Membres" }).click();
     await expect(
       guest.getByRole("heading", { name: "2 membres" }),
@@ -1593,7 +1614,16 @@ test("a computer keeps the add forms in the page", async ({ browser }) => {
   await expect(admin.getByRole("checkbox", { name: "Stylos" })).toBeVisible();
   await expectNoA11yViolations(admin);
 
-  // Plain tabs at the top: one page at a time.
+  // Plain tabs at the top: one page at a time, with inline forms.
+  await admin.getByRole("tab", { name: "Magasins" }).click();
+  await expect(
+    admin.getByRole("button", { name: "Ajouter un magasin" }),
+  ).toHaveCount(0);
+  await admin.getByLabel("Nom du magasin").fill("Papeterie");
+  await admin.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(admin.getByText("Papeterie", { exact: true })).toBeVisible();
+  await expectNoA11yViolations(admin);
+
   await admin.getByRole("tab", { name: "Membres" }).click();
   await expect(admin.getByRole("heading", { name: "1 membre" })).toBeVisible();
   await expect(admin.getByRole("checkbox", { name: "Stylos" })).toBeHidden();
@@ -2193,8 +2223,7 @@ test("stores appear dynamically on drag, reorder with items, and remember item s
   await expect(storesTab).toHaveAttribute("aria-selected", "true");
   const storesPanel = admin.getByRole("region", { name: "Magasins" });
   await expect(storesPanel).toBeVisible();
-  await storesPanel.getByLabel("Nom du magasin").fill(storeName);
-  await storesPanel.getByRole("button", { name: "Ajouter" }).click();
+  await addStores(admin, storeName);
   await expect(storesPanel.getByText(storeName)).toBeVisible();
   await expectNoA11yViolations(admin);
   await admin.getByRole("tab", { name: "Liste" }).click();
@@ -2399,14 +2428,7 @@ test("sliding a store far to the left deletes it, and the drag handle sits on th
   const storesPanel = admin.getByRole("region", { name: "Magasins" });
   await expect(storesPanel).toBeVisible();
 
-  const nameInput = storesPanel.getByLabel("Nom du magasin");
-  const addButton = storesPanel.getByRole("button", { name: "Ajouter" });
-  await nameInput.fill("Biocoop");
-  await addButton.click();
-  await expect(storesPanel.locator("li")).toHaveText(["Biocoop"]);
-
-  await nameInput.fill("Picard");
-  await addButton.click();
+  await addStores(admin, "Biocoop", "Picard");
   await expect(storesPanel.locator("li")).toHaveText(["Biocoop", "Picard"]);
 
   // The drag handle sits to the right of the rename button.
