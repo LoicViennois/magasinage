@@ -39,6 +39,9 @@ const SHELL_URL = "/app-shell";
  */
 function pwa(): Array<Plugin> {
   const plugins = VitePWA({
+    strategies: "injectManifest",
+    srcDir: "src",
+    filename: "sw.ts",
     registerType: "prompt",
     injectRegister: false,
     // Served by src/routes/manifest[.]webmanifest.ts, from src/config.ts.
@@ -57,55 +60,15 @@ function pwa(): Array<Plugin> {
         options.outDir = viteConfig.environments.client.build.outDir;
       },
     },
-    workbox: {
+    injectManifest: {
+      rollupFormat: "iife",
       globPatterns: ["**/*.{js,css,woff2,png,svg}"],
       // The shell is written after this worker, by the prerender (see
       // tanstackStart below), so it is listed here.
-      navigateFallback: null,
       additionalManifestEntries: [
         { url: "/offline", revision: buildRevision() },
         { url: SHELL_URL, revision: buildRevision() },
       ],
-      runtimeCaching: [
-        // A signed-in person's pages open from the app shell, without
-        // waiting for the network (spec UI-007): the browser renders them
-        // from the data saved on the device, then live. Workbox's own
-        // navigateFallback looks the shell up with the headers of the
-        // navigation, so a response that varies on one of them misses and
-        // the page fails offline: this looks it up by address only. These
-        // functions run in the worker: they cannot use this file's names.
-        {
-          urlPattern: ({ request, url }) =>
-            request.mode === "navigate" &&
-            [/^\/$/, /^\/groups\/[^/]+\/?$/, /^\/account\/?$/].some((page) =>
-              page.test(url.pathname),
-            ),
-          handler: async ({ request }) => {
-            const cached = (path: string) =>
-              caches.match(new URL(path, self.location.href).href, {
-                ignoreSearch: true,
-                ignoreVary: true,
-              });
-            const shell = await cached("/app-shell");
-            if (shell) {
-              return shell;
-            }
-            try {
-              return await fetch(request);
-            } catch {
-              return (await cached("/offline")) ?? Response.error();
-            }
-          },
-        },
-        // Other pages are rendered on the server: never cached, always
-        // fetched, with the offline page as the fallback (spec UI-007).
-        {
-          urlPattern: ({ request }) => request.mode === "navigate",
-          handler: "NetworkOnly",
-          options: { precacheFallback: { fallbackURL: "/offline" } },
-        },
-      ],
-      cleanupOutdatedCaches: true,
     },
   }).flat();
   return plugins.map((plugin) =>
