@@ -2532,3 +2532,407 @@ test("interactive controls show consistent cursors on desktop @UI-012", async ({
     admin.getByRole("button", { name: "Effacer les éléments faits" }),
   ).toHaveCSS("cursor", "pointer");
 });
+
+test("shared expenses sync in real time with common labels, optimal reimbursements, and validation @EXP-001 @EXP-005 @EXP-006 @EXP-007 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  const gus = await newUserPage(browser);
+
+  await open(admin, "/");
+  await createGroup(admin, "Coloc");
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Coloc" }),
+  ).toBeVisible();
+
+  // Verify tab order: Liste, Comptes, Magasins, Membres.
+  const bar = admin.getByRole("tablist", { name: "Navigation du groupe" });
+  await expect(bar.getByRole("tab")).toHaveText([
+    "Liste",
+    "Comptes",
+    "Magasins",
+    "Membres",
+  ]);
+
+  // Invite Gus as a guest member.
+  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await copyInviteLink(admin);
+  await open(gus, inviteLink);
+  await gus.getByLabel("Votre prénom").fill("Gus");
+  await gus.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await expect(
+    gus.getByRole("heading", { level: 1, name: "Coloc" }),
+  ).toBeVisible();
+
+  // Open the "Comptes" tab on both devices.
+  await admin.getByRole("tab", { name: "Comptes" }).click();
+  await gus.getByRole("tab", { name: "Comptes" }).click();
+  await expect(admin.getByText("Aucune dépense pour l’instant.")).toBeVisible();
+  await expectNoA11yViolations(admin);
+
+  // Admin opens the add-expense sheet via the round "+" button, toggles a common label chip, and submits.
+  await admin.getByRole("button", { name: "Ajouter une dépense" }).click();
+  const sheet = admin.getByRole("dialog", { name: "Ajouter une dépense" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "Utiliser « Courses »" }).click();
+  await expect(sheet.getByLabel("Libellé", { exact: true })).toHaveValue(
+    "Courses",
+  );
+  // Tapping the selected chip deselects it and keeps the common labels available.
+  await sheet
+    .getByRole("button", { name: "Désélectionner « Courses »" })
+    .click();
+  await expect(sheet.getByLabel("Libellé", { exact: true })).toHaveValue("");
+  await sheet.getByRole("button", { name: "Utiliser « Courses »" }).click();
+  await sheet.getByLabel("Montant").fill("40,00");
+  await sheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(sheet).toBeHidden();
+
+  // Gus sees the expense, total, and personal balance in real time on the Comptes tab.
+  await expect(gus.getByText("Courses", { exact: true })).toBeVisible();
+  await expect(gus.getByText("40,00 €").first()).toBeVisible();
+  await expect(gus.getByText("Vous devez 20,00 €")).toBeVisible();
+  await expect(admin.getByText("On vous doit 20,00 €")).toBeVisible();
+  await expectNoA11yViolations(admin);
+
+  // Clicking an expense row opens its read-only detail sheet.
+  await admin
+    .getByRole("button", { name: /Voir le détail de « Courses »/ })
+    .click();
+  const detailDialog = admin.getByRole("dialog", {
+    name: "Détail de la dépense",
+  });
+  await expect(detailDialog).toBeVisible();
+  await expect(
+    detailDialog.getByText("Détail de la répartition"),
+  ).toBeVisible();
+  await expectNoA11yViolations(admin);
+  await detailDialog.getByRole("button", { name: "Terminé" }).click();
+  await expect(detailDialog).toBeHidden();
+
+  // Tap the summary card on both devices to open the dedicated Reimbursements page.
+  await admin
+    .getByRole("link", { name: /Voir les soldes et les remboursements/ })
+    .click();
+  await gus
+    .getByRole("link", { name: /Voir les soldes et les remboursements/ })
+    .click();
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Soldes" }),
+  ).toBeVisible();
+  await expect(
+    gus.getByRole("heading", { level: 2, name: "Remboursements" }),
+  ).toBeVisible();
+  await expect(gus.getByText(/Gus\s*→/)).toBeVisible();
+  await expect(gus.getByText("20,00 €").first()).toBeVisible();
+  await expectNoA11yViolations(admin);
+
+  // Admin validates the proposed reimbursement.
+  await admin
+    .getByRole("button", { name: /^Valider le remboursement/ })
+    .click();
+  await expect(admin.getByText("Tout est équilibré !")).toBeVisible();
+  await expect(gus.getByText("Tout est équilibré !")).toBeVisible();
+  await expectNoA11yViolations(admin);
+
+  // Admin can edit a validated reimbursement (e.g. actual transfer was 15,00 €).
+  await admin
+    .getByRole("button", { name: /^Modifier le remboursement/ })
+    .first()
+    .click();
+  const editSettlementDialog = admin.getByRole("dialog", {
+    name: "Modifier le remboursement",
+  });
+  await expect(editSettlementDialog).toBeVisible();
+  await editSettlementDialog.getByLabel("Montant").fill("15,00");
+  await editSettlementDialog
+    .getByRole("button", { name: "Enregistrer" })
+    .click();
+  await expect(editSettlementDialog).toBeHidden();
+  await expect(admin.getByText("5,00 €").first()).toBeVisible();
+
+  // Browser back returns to the Comptes tab (not Liste), with total still 40,00 €.
+  await admin.goBack();
+  await expect(admin.getByRole("tab", { name: "Comptes" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(admin.getByText("40,00 €").first()).toBeVisible();
+  await expect(admin.getByText("On vous doit 5,00 €")).toBeVisible();
+});
+
+test("expense settings configure currency and default split, and each expense can override the split @EXP-002 @EXP-003 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  const sam = await newUserPage(browser);
+
+  await open(admin, "/");
+  await createGroup(admin, "Budget");
+  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await copyInviteLink(admin);
+  await open(sam, inviteLink);
+  await sam.getByLabel("Votre prénom").fill("Sam");
+  await sam.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await expect(
+    sam.getByRole("heading", { level: 1, name: "Budget" }),
+  ).toBeVisible();
+
+  // Navigate to the expense settings page.
+  await admin.getByRole("tab", { name: "Comptes" }).click();
+  await admin.getByRole("link", { name: "Paramètres des comptes" }).click();
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Paramètres" }),
+  ).toBeVisible();
+  await expectNoA11yViolations(admin);
+
+  // Choose CAD and custom 60/40 split.
+  await admin.getByRole("radio", { name: "Dollar canadien ($ CA)" }).click();
+  await admin
+    .getByRole("radio", { name: /Pourcentages personnalisés/ })
+    .click();
+  await admin.getByRole("button", { name: "60/40" }).click();
+  await admin.getByRole("button", { name: "Enregistrer" }).click();
+
+  // Back on the Comptes tab, amounts use CAD and new expenses default to 60/40.
+  await expect(admin.getByRole("tab", { name: "Comptes" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(admin.getByText(/0,00\s*\$/).first()).toBeVisible();
+
+  await admin.getByRole("button", { name: "Ajouter une dépense" }).click();
+  const sheet = admin.getByRole("dialog", { name: "Ajouter une dépense" });
+  await expect(sheet.getByText(/Par défaut : .*60 %.*40 %/)).toBeVisible();
+  await sheet.getByLabel("Libellé", { exact: true }).fill("Supermarché");
+  await sheet.getByLabel("Montant").fill("100");
+  await sheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(sheet).toBeHidden();
+
+  // Admin is owed 40,00 $ CA (Sam's 40% share of 100) right on the summary card.
+  await expect(admin.getByText(/On vous doit 40,00\s*\$/)).toBeVisible();
+
+  // Next expense overrides the split to equal (50/50) without changing defaults.
+  await admin.getByRole("button", { name: "Ajouter une dépense" }).click();
+  await expect(sheet).toBeVisible();
+  await sheet.getByLabel("Libellé", { exact: true }).fill("Café");
+  await sheet.getByLabel("Montant").fill("20");
+  await sheet.getByRole("button", { name: "Parts égales" }).click();
+  await sheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(sheet).toBeHidden();
+
+  // Total is 120,00 $ CA, and Sam now owes 50,00 $ CA (40 + 10).
+  await expect(admin.getByText(/120,00\s*\$/).first()).toBeVisible();
+  await expect(admin.getByText(/On vous doit 50,00\s*\$/)).toBeVisible();
+});
+
+test("amount splits preserve exact typed cents on add and edit @EXP-003", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  const sam = await newUserPage(browser);
+
+  await open(admin, "/");
+  await createGroup(admin, "Travaux");
+  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await copyInviteLink(admin);
+  await open(sam, inviteLink);
+  await sam.getByLabel("Votre prénom").fill("Sam");
+  await sam.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await expect(
+    sam.getByRole("heading", { level: 1, name: "Travaux" }),
+  ).toBeVisible();
+
+  // Add a 10 000,00 € expense split by exact amounts (1 234,56 € and 8 765,44 €).
+  await admin.getByRole("tab", { name: "Comptes" }).click();
+  await admin.getByRole("button", { name: "Ajouter une dépense" }).click();
+  const sheet = admin.getByRole("dialog", { name: "Ajouter une dépense" });
+  await sheet.getByLabel("Libellé", { exact: true }).fill("Artisan");
+  await sheet.getByLabel("Montant").fill("10000");
+  await sheet
+    .getByRole("radiogroup", { name: "Mode de répartition" })
+    .getByRole("radio", { name: "€" })
+    .click();
+  await sheet.getByLabel("Montant pour Admin E2E").fill("1234,56");
+  await expect(sheet.getByLabel("Montant pour Sam")).toHaveValue("8765,44");
+  await sheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(sheet).toBeHidden();
+
+  // Exact cent balance is preserved (not rounded to 8 765,00 €).
+  await expect(admin.getByText(/On vous doit 8\s*765,44\s*€/)).toBeVisible();
+
+  // Re-opening Edit displays the same € amounts and preserves them on save.
+  await admin
+    .getByRole("button", { name: /Voir le détail de « Artisan »/ })
+    .click();
+  const detail = admin.getByRole("dialog", { name: "Détail de la dépense" });
+  await expect(detail.getByText(/1\s*234,56\s*€/)).toBeVisible();
+  await expect(detail.getByText(/8\s*765,44\s*€/)).toBeVisible();
+  await detail.getByRole("button", { name: "Modifier" }).click();
+
+  const editSheet = admin.getByRole("dialog", { name: "Modifier la dépense" });
+  await expect(editSheet.getByLabel("Montant pour Admin E2E")).toHaveValue(
+    "1234,56",
+  );
+  await expect(editSheet.getByLabel("Montant pour Sam")).toHaveValue("8765,44");
+  await editSheet.getByLabel("Libellé", { exact: true }).fill("Artisan salon");
+  await editSheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(editSheet).toBeHidden();
+
+  await expect(admin.getByText("Artisan salon", { exact: true })).toBeVisible();
+  await expect(admin.getByText(/On vous doit 8\s*765,44\s*€/)).toBeVisible();
+});
+
+test("checking an item in a store pre-fills the new expense label with that store @EXP-004", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Caisse");
+  await addItems(admin, "Baguette");
+
+  // Create store "Boulangerie" by dropping "Baguette" onto "Nouveau magasin".
+  await dragToStoreDropZone(
+    admin,
+    admin.getByRole("button", { name: "Déplacer « Baguette »" }),
+    "Nouveau magasin",
+  );
+  const newStoreDialog = admin.getByRole("dialog", { name: "Nouveau magasin" });
+  await newStoreDialog.getByLabel("Nom du magasin").fill("Boulangerie");
+  await newStoreDialog.getByRole("button", { name: "Créer" }).click();
+  await expect(newStoreDialog).toBeHidden();
+
+  // Check "Baguette" inside "Boulangerie".
+  const bakerySection = admin.getByRole("region", { name: "Boulangerie" });
+  await bakerySection.getByRole("checkbox", { name: "Baguette" }).click();
+  await expect(admin.getByText("Fait (1)")).toBeVisible();
+
+  // Open the Comptes tab and tap "+"; label is pre-filled with "Boulangerie".
+  await admin.getByRole("tab", { name: "Comptes" }).click();
+  await admin.getByRole("button", { name: "Ajouter une dépense" }).click();
+  const sheet = admin.getByRole("dialog", { name: "Ajouter une dépense" });
+  await expect(sheet.getByLabel("Libellé", { exact: true })).toHaveValue(
+    "Boulangerie",
+  );
+  await expect(
+    sheet.getByText("Dernier magasin coché : Boulangerie"),
+  ).toBeVisible();
+
+  // Tapping the selected store chip deselects it and keeps the label empty.
+  await sheet
+    .getByRole("button", { name: "Désélectionner « Boulangerie »" })
+    .click();
+  await expect(sheet.getByLabel("Libellé", { exact: true })).toHaveValue("");
+  await sheet.getByRole("button", { name: "Annuler" }).click();
+  await expect(sheet).toBeHidden();
+
+  // Back on Liste: check an item in a second store ("Biocoop").
+  await admin.getByRole("tab", { name: "Liste" }).click();
+  await addItems(admin, "Tomates");
+  await dragToStoreDropZone(
+    admin,
+    admin.getByRole("button", { name: "Déplacer « Tomates »" }),
+    "Nouveau magasin",
+  );
+  await newStoreDialog.getByLabel("Nom du magasin").fill("Biocoop");
+  await newStoreDialog.getByRole("button", { name: "Créer" }).click();
+  await expect(newStoreDialog).toBeHidden();
+  const biocoopSection = admin.getByRole("region", { name: "Biocoop" });
+  await biocoopSection.getByRole("checkbox", { name: "Tomates" }).click();
+  await expect(admin.getByText("Fait (2)")).toBeVisible();
+
+  // Reopening "+" immediately proposes "Biocoop" first in the suggestions strip.
+  await admin.getByRole("tab", { name: "Comptes" }).click();
+  await admin.getByRole("button", { name: "Ajouter une dépense" }).click();
+  await expect(sheet.getByLabel("Libellé", { exact: true })).toHaveValue(
+    "Biocoop",
+  );
+  await expect(
+    sheet.getByLabel("Libellés courants").getByRole("button").first(),
+  ).toHaveText("Biocoop");
+});
+
+test("removing or adding a member keeps past expenses and balances unchanged @EXP-008", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Vacances");
+  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await copyInviteLink(admin);
+
+  const bob = await newUserPage(browser);
+  await open(bob, inviteLink);
+  await bob.getByLabel("Votre prénom").fill("Bob");
+  await bob.getByRole("button", { name: "Rejoindre en invité" }).click();
+
+  const gus = await newUserPage(browser);
+  await open(gus, inviteLink);
+  await gus.getByLabel("Votre prénom").fill("Gus");
+  await gus.getByRole("button", { name: "Rejoindre en invité" }).click();
+
+  await expect(admin.getByText("3 membres")).toBeVisible();
+
+  // Admin pays 60,00 € split equally among the 3 members (20 € each -> owed 40 €).
+  await admin.getByRole("tab", { name: "Comptes" }).click();
+  await admin.getByRole("button", { name: "Ajouter une dépense" }).click();
+  const sheet = admin.getByRole("dialog", { name: "Ajouter une dépense" });
+  await sheet.getByLabel("Libellé", { exact: true }).fill("Courses");
+  await sheet.getByLabel("Montant").fill("60");
+  await sheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(admin.getByText(/On vous doit 40,00\s*€/)).toBeVisible();
+
+  // Remove Gus: the confirmation dialog states that past expenses and balances stay unchanged.
+  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin.getByRole("button", { name: "Retirer Gus du groupe" }).click();
+  const dialog = admin.getByRole("alertdialog", {
+    name: "Retirer Gus du groupe",
+  });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(
+    "Les dépenses passées et les soldes existants restent inchangés.",
+  );
+  await expect(dialog.getByRole("radio")).toHaveCount(0);
+  await expectNoA11yViolations(admin);
+  await dialog.getByRole("button", { name: "Retirer", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(admin.getByText("2 membres")).toBeVisible();
+
+  // Back on Comptes: Courses stays split among the 3 (owed 40 €), and Gus remains in the detail & balances.
+  await admin.getByRole("tab", { name: "Comptes" }).click();
+  await expect(admin.getByText(/On vous doit 40,00\s*€/)).toBeVisible();
+  const detailButton = admin.getByRole("button", {
+    name: /Voir le détail de « Courses »/,
+  });
+  await detailButton.click();
+  const detail = admin.getByRole("dialog");
+  await expect(detail).toContainText("Bob");
+  await expect(detail).toContainText("Gus");
+  await detail.getByRole("button", { name: /Fermer|Terminé/ }).click();
+  await expect(detail).toBeHidden();
+
+  // Adding a new member (Chloé) does not recalculate past expenses.
+  const chloe = await newUserPage(browser);
+  await open(chloe, inviteLink);
+  await chloe.getByLabel("Votre prénom").fill("Chloé");
+  await chloe.getByRole("button", { name: "Rejoindre en invité" }).click();
+
+  await expect(admin.getByText(/On vous doit 40,00\s*€/)).toBeVisible();
+  await detailButton.click();
+  await expect(detail).toContainText("Bob");
+  await expect(detail).toContainText("Gus");
+  await expect(detail).not.toContainText("Chloé");
+});

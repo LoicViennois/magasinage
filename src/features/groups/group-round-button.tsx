@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { ReactNode } from "react";
 import { useMutation } from "convex/react";
 import { cn } from "cn";
-import { Copy, Link2, Plus } from "lucide-react";
+import { Copy, Link2, Plus, X } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import { useCachedQuery, useIsLive } from "#/features/offline/queries";
 import { AddSheet } from "#/components/app/phone-add-button";
 import { RoundButton } from "#/components/app/round-button";
+import { Button } from "#/components/ui/button";
+import { DrawerClose, DrawerHeader, DrawerTitle } from "#/components/ui/drawer";
+import { AddExpenseForm } from "#/features/expenses/expense-form";
 import { AddItemForm } from "#/features/items/item-list";
 import { AddStoreForm } from "#/features/items/store-manager";
 import { m } from "#/i18n";
@@ -17,15 +20,22 @@ import { canShare } from "./share";
 
 /** What the round button does, after the tab and the group's invite links. */
 type Action =
-  "add" | "addStore" | "create" | "share" | "copy" | "loading" | "none";
+  | "add"
+  | "addExpense"
+  | "addStore"
+  | "create"
+  | "share"
+  | "copy"
+  | "loading"
+  | "none";
 
 /**
  * The group page's round button, on a phone. It stays put and changes its
- * icon with the tab: on the list it adds an item; on stores it adds a store;
- * on the members it creates an invite link when none is running, then sends
- * it with the device's share sheet (or copies it, when the device cannot
- * share). Guests cannot invite, so it goes away on their members tab. It
- * sits above the navigation bar.
+ * icon with the tab: on the list it adds an item; on expenses it adds an
+ * expense; on stores it adds a store; on the members it creates an invite link
+ * when none is running, then sends it with the device's share sheet (or copies
+ * it, when the device cannot share). Guests cannot invite, so it goes away on
+ * their members tab. It sits above the navigation bar.
  */
 export function GroupRoundButton({
   group,
@@ -33,13 +43,16 @@ export function GroupRoundButton({
   links,
 }: {
   group: Group;
-  tab: "list" | "stores" | "members";
+  tab: "list" | "expenses" | "stores" | "members";
   links: InviteLinks;
 }) {
   const me = useCachedQuery(api.users.me);
   const createInvitation = useMutation(api.invitations.create);
   const live = useIsLive();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [expenseSessionKey, setExpenseSessionKey] = useState(0);
+  const [expensePending, setExpensePending] = useState(false);
+  const expenseFormId = useId();
   const [pending, setPending] = useState(false);
   // The group page only renders in the browser, after sign-in.
   const [shareable] = useState(canShare);
@@ -57,12 +70,20 @@ export function GroupRoundButton({
           ? "share"
           : "copy";
   const action: Action =
-    tab === "list" ? "add" : tab === "stores" ? "addStore" : membersAction;
+    tab === "list"
+      ? "add"
+      : tab === "expenses"
+        ? "addExpense"
+        : tab === "stores"
+          ? "addStore"
+          : membersAction;
   const hidden = tab === "members" && isGuest;
-  const opensSheet = action === "add" || action === "addStore";
+  const opensSheet =
+    action === "add" || action === "addExpense" || action === "addStore";
 
   const labels: Record<Action, string> = {
     add: m.items.addTitle,
+    addExpense: m.expenses.addTitle,
     addStore: m.stores.addTitle,
     create: m.groups.newInviteLink,
     share: m.groups.sendInviteLink,
@@ -73,6 +94,9 @@ export function GroupRoundButton({
 
   const onClick = async () => {
     if (opensSheet) {
+      if (action === "addExpense") {
+        setExpenseSessionKey((k) => k + 1);
+      }
       setSheetOpen(true);
     } else if (action === "create") {
       setPending(true);
@@ -103,11 +127,46 @@ export function GroupRoundButton({
     [<Copy key="copy" aria-hidden="true" />, action === "copy"],
   ];
 
+  const sheetLabel =
+    tab === "expenses"
+      ? m.expenses.addTitle
+      : tab === "stores"
+        ? m.stores.addTitle
+        : m.items.addTitle;
+
   return (
     <AddSheet
-      label={tab === "stores" ? m.stores.addTitle : m.items.addTitle}
+      label={sheetLabel}
       open={sheetOpen}
       onOpenChange={setSheetOpen}
+      fullHeight={tab === "expenses"}
+      header={
+        tab === "expenses" ? (
+          <DrawerHeader className="flex-row items-center justify-between gap-3 pt-2 pb-2">
+            <DrawerClose
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={m.common.cancel}
+                  className="rounded-full"
+                />
+              }
+            >
+              <X aria-hidden="true" className="size-5" />
+            </DrawerClose>
+            <DrawerTitle className="sr-only">{m.expenses.addTitle}</DrawerTitle>
+            <Button
+              type="submit"
+              form={expenseFormId}
+              disabled={!live || expensePending}
+              className="rounded-full px-5"
+            >
+              {m.expenses.saveExpense}
+            </Button>
+          </DrawerHeader>
+        ) : undefined
+      }
       trigger={
         <RoundButton
           aria-label={labels[action]}
@@ -141,7 +200,19 @@ export function GroupRoundButton({
         </RoundButton>
       }
     >
-      {tab === "stores" ? (
+      {tab === "expenses" ? (
+        expenseSessionKey > 0 && (
+          <AddExpenseForm
+            key={expenseSessionKey}
+            group={group}
+            autoFocus={sheetOpen}
+            formId={expenseFormId}
+            hideSubmitButton
+            onPendingChange={setExpensePending}
+            onSaved={() => setSheetOpen(false)}
+          />
+        )
+      ) : tab === "stores" ? (
         <AddStoreForm groupId={group._id} autoFocus />
       ) : (
         <AddItemForm groupId={group._id} autoFocus />
