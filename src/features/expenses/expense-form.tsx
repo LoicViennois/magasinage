@@ -1040,8 +1040,8 @@ export function AddExpenseForm({
 
         <SplitBar rows={currentPercentages} />
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
             <Button
               type="button"
               variant="outline"
@@ -1070,7 +1070,7 @@ export function AddExpenseForm({
           <div
             role="radiogroup"
             aria-label={m.expenses.splitUnitLabel}
-            className="ml-auto inline-flex rounded-xl border border-border bg-muted/60 p-1"
+            className="inline-flex rounded-xl border border-border bg-muted/60 p-1"
           >
             {(
               [

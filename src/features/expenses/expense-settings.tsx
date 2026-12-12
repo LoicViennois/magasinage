@@ -243,7 +243,7 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
           {splitMode === "percentage" && (
             <div className="space-y-4 border-t border-dashed pt-4">
               {memberIds.length === 2 && (
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap justify-end gap-1.5">
                   {TWO_MEMBER_PRESETS.map(([first, second]) => (
                     <Button
                       key={`${first}-${second}`}
