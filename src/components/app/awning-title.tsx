@@ -1,17 +1,34 @@
 import { createContext, use, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
-type AwningTitle = {
+export type AwningBackLink =
+  | { to: "/" }
+  | {
+      to: "/groups/$groupId";
+      params: { groupId: string };
+      search?: { tab?: "list" | "expenses" | "stores" | "members" };
+    };
+
+type AwningTitleState = {
   title: string | null;
-  setTitle: (t: string | null) => void;
+  backLink: AwningBackLink;
 };
 
-const AwningTitleContext = createContext<AwningTitle | null>(null);
+type AwningTitleContextValue = AwningTitleState & {
+  setAwning: (state: AwningTitleState) => void;
+};
+
+const DEFAULT_BACK: AwningBackLink = { to: "/" };
+
+const AwningTitleContext = createContext<AwningTitleContextValue | null>(null);
 
 /** Lets a page put its own title on the awning, in place of the app name. */
 export function AwningTitleProvider({ children }: { children: ReactNode }) {
-  const [title, setTitle] = useState<string | null>(null);
-  const value = useMemo(() => ({ title, setTitle }), [title]);
+  const [state, setAwning] = useState<AwningTitleState>({
+    title: null,
+    backLink: DEFAULT_BACK,
+  });
+  const value = useMemo(() => ({ ...state, setAwning }), [state]);
   return <AwningTitleContext value={value}>{children}</AwningTitleContext>;
 }
 
@@ -20,15 +37,41 @@ export function useAwningTitle() {
   return use(AwningTitleContext)?.title ?? null;
 }
 
+/** Where the awning's back arrow leads (home by default). */
+export function useAwningBackLink(): AwningBackLink {
+  return use(AwningTitleContext)?.backLink ?? DEFAULT_BACK;
+}
+
 /**
- * Shows `title` on the awning, with a way back home, while the calling
- * page is open. `undefined` (still loading) keeps the app name.
+ * Shows `title` on the awning, with a way back (`backLink`, home by default),
+ * while the calling page is open. `undefined` (still loading) keeps the app name.
  */
-export function useSetAwningTitle(title: string | undefined) {
-  const setTitle = use(AwningTitleContext)?.setTitle;
+export function useSetAwningTitle(
+  title: string | undefined,
+  backLink?: AwningBackLink,
+) {
+  const setAwning = use(AwningTitleContext)?.setAwning;
+  const backTo = backLink?.to;
+  const backGroupId =
+    backLink && backLink.to === "/groups/$groupId"
+      ? backLink.params.groupId
+      : undefined;
+  const backTab =
+    backLink && backLink.to === "/groups/$groupId"
+      ? backLink.search?.tab
+      : undefined;
+
   useEffect(() => {
-    if (!setTitle || title === undefined) return;
-    setTitle(title);
-    return () => setTitle(null);
-  }, [setTitle, title]);
+    if (!setAwning || title === undefined) return;
+    const resolvedBack: AwningBackLink =
+      backTo === "/groups/$groupId" && backGroupId
+        ? {
+            to: "/groups/$groupId",
+            params: { groupId: backGroupId },
+            ...(backTab ? { search: { tab: backTab } } : {}),
+          }
+        : DEFAULT_BACK;
+    setAwning({ title, backLink: resolvedBack });
+    return () => setAwning({ title: null, backLink: DEFAULT_BACK });
+  }, [setAwning, title, backTo, backGroupId, backTab]);
 }
