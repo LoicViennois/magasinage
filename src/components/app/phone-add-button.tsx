@@ -50,26 +50,43 @@ export function AddSheet({
   label,
   open,
   onOpenChange,
+  fullHeight = false,
+  header,
   trigger,
   children,
 }: {
   label: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  fullHeight?: boolean;
+  header?: ReactNode;
   trigger?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
       {trigger}
-      <DrawerContent className="pb-[env(safe-area-inset-bottom)]">
-        <DrawerHeader className="flex-row items-center justify-between gap-3 pb-2 text-left!">
-          <DrawerTitle className="lettering text-2xl">{label}</DrawerTitle>
-          <DrawerClose render={<Button variant="ghost" size="sm" />}>
-            {m.common.done}
-          </DrawerClose>
-        </DrawerHeader>
-        <div className="px-4 pt-2 pb-5">{children}</div>
+      <DrawerContent
+        fullHeight={fullHeight}
+        className="pb-[env(safe-area-inset-bottom)]"
+      >
+        {header ?? (
+          <DrawerHeader className="flex-row items-center justify-between gap-3 pb-2 text-left!">
+            <DrawerTitle className="lettering text-2xl">{label}</DrawerTitle>
+            <DrawerClose render={<Button variant="ghost" size="sm" />}>
+              {m.common.done}
+            </DrawerClose>
+          </DrawerHeader>
+        )}
+        <div
+          className={
+            fullHeight
+              ? "flex-1 overflow-y-auto px-4 pt-2 pb-5"
+              : "px-4 pt-2 pb-5"
+          }
+        >
+          {children}
+        </div>
       </DrawerContent>
     </Drawer>
   );

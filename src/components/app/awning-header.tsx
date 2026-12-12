@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { buttonVariants } from "#/components/ui/button";
 import { appConfig } from "#/config";
 import { m } from "#/i18n";
-import { useAwningTitle } from "./awning-title";
+import { useAwningBackLink, useAwningTitle } from "./awning-title";
 
 /**
  * The app's storefront: a striped awning with the shop's name on it.
@@ -26,19 +26,29 @@ export function AwningHeader({ children }: { children?: ReactNode }) {
 }
 
 function PageTitle({ title }: { title: string }) {
+  const backLink = useAwningBackLink();
+  const backClassName = buttonVariants({
+    variant: "awning",
+    size: "icon",
+    className: "-ml-2 shrink-0",
+  });
   return (
     <div className="flex min-w-0 items-center gap-1">
-      <Link
-        to="/"
-        aria-label={m.common.back}
-        className={buttonVariants({
-          variant: "awning",
-          size: "icon",
-          className: "-ml-2 shrink-0",
-        })}
-      >
-        <ArrowLeft aria-hidden="true" className="size-6" />
-      </Link>
+      {backLink.to === "/groups/$groupId" ? (
+        <Link
+          to="/groups/$groupId"
+          params={backLink.params}
+          search={backLink.search}
+          aria-label={m.common.back}
+          className={backClassName}
+        >
+          <ArrowLeft aria-hidden="true" className="size-6" />
+        </Link>
+      ) : (
+        <Link to="/" aria-label={m.common.back} className={backClassName}>
+          <ArrowLeft aria-hidden="true" className="size-6" />
+        </Link>
+      )}
       {/* Trimmed to its capitals, so they sit in the middle of the bar,
           at the same height as the app name. The even padding gives the
           accents and descenders room inside the truncating box. */}

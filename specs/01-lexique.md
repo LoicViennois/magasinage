@@ -104,3 +104,24 @@ Formes : lien de connexion, liens de connexion
 
 Un lien reçu par e-mail qui connecte à un 👤 _compte_ sans mot de passe. Il
 se demande depuis la page de connexion.
+
+## 🧾 Dépense
+
+Formes : dépense, dépenses
+
+Un achat payé par un 🧑‍🤝‍🧑 _membre_ pour le 👥 _groupe_, partagé entre ses
+🧑‍🤝‍🧑 _membres_ selon une ⚖️ _répartition_.
+
+## ⚖️ Répartition
+
+Formes : répartition, répartitions
+
+La façon dont le montant d'une 🧾 _dépense_ est partagé entre les
+🧑‍🤝‍🧑 _membres_ du 👥 _groupe_ (parts égales ou pourcentages personnalisés).
+
+## 🤝 Remboursement
+
+Formes : remboursement, remboursements
+
+Un versement d'un 🧑‍🤝‍🧑 _membre_ à un autre pour équilibrer les soldes des
+🧾 _dépenses_ du 👥 _groupe_.

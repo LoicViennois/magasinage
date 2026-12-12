@@ -10,6 +10,7 @@
 
 import type * as auth from "../auth.js";
 import type * as emojiCatalog from "../emojiCatalog.js";
+import type * as expenses from "../expenses.js";
 import type * as groups from "../groups.js";
 import type * as http from "../http.js";
 import type * as invitations from "../invitations.js";
@@ -20,6 +21,8 @@ import type * as lib_demo from "../lib/demo.js";
 import type * as lib_email from "../lib/email.js";
 import type * as lib_emailTemplates from "../lib/emailTemplates.js";
 import type * as lib_errors from "../lib/errors.js";
+import type * as lib_expenseMath from "../lib/expenseMath.js";
+import type * as lib_expenseValidators from "../lib/expenseValidators.js";
 import type * as lib_functions from "../lib/functions.js";
 import type * as lib_itemEmoji from "../lib/itemEmoji.js";
 import type * as lib_itemText from "../lib/itemText.js";
@@ -42,6 +45,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   emojiCatalog: typeof emojiCatalog;
+  expenses: typeof expenses;
   groups: typeof groups;
   http: typeof http;
   invitations: typeof invitations;
@@ -52,6 +56,8 @@ declare const fullApi: ApiFromModules<{
   "lib/email": typeof lib_email;
   "lib/emailTemplates": typeof lib_emailTemplates;
   "lib/errors": typeof lib_errors;
+  "lib/expenseMath": typeof lib_expenseMath;
+  "lib/expenseValidators": typeof lib_expenseValidators;
   "lib/functions": typeof lib_functions;
   "lib/itemEmoji": typeof lib_itemEmoji;
   "lib/itemText": typeof lib_itemText;

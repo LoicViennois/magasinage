@@ -34,7 +34,8 @@ Convex agent skills for common tasks can be installed by running
 Read [ARCHITECTURE.md](ARCHITECTURE.md) before adding a feature. In short: scope data by
 `groupId`, use `authedQuery`/`authedMutation` and `requireMember`, bound every read, add
 strings to `src/i18n/en.ts` and `fr.ts`, and cover authorization in `convex/*.test.ts`.
-Run `pnpm run typecheck && pnpm test && pnpm specs:check && pnpm test:e2e` before pushing.
+Run `pnpm run typecheck && pnpm test && pnpm specs:check && pnpm test:e2e:parallel` before pushing.
+`pnpm test:e2e:parallel` spins up isolated local Convex + Vite stacks scaled automatically to the machine's CPUs and RAM (capped at 6 shards, override with `E2E_SHARDS=<n>`). Use `pnpm test:e2e` only for targeted single-test runs (e.g. `pnpm test:e2e -g "pattern"`).
 
 ## Specs
 

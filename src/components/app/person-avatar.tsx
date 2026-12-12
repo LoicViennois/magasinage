@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 
 export function initials(name: string) {
@@ -15,15 +16,22 @@ export function PersonAvatar({
   name,
   image,
   className,
+  fallbackClassName,
 }: {
   name: string;
   image?: string | null;
   className?: string;
+  fallbackClassName?: string;
 }) {
   return (
     <Avatar className={className}>
       {image && <AvatarImage src={image} alt="" />}
-      <AvatarFallback className="bg-citron font-bold text-citron-foreground">
+      <AvatarFallback
+        className={cn(
+          "bg-citron font-bold text-citron-foreground",
+          fallbackClassName,
+        )}
+      >
         {initials(name)}
       </AvatarFallback>
     </Avatar>

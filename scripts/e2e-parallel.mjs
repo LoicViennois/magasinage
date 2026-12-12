@@ -14,11 +14,24 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { availableParallelism, homedir, tmpdir, totalmem } from "node:os";
 import { join } from "node:path";
 
-const SHARDS = Number(process.env.E2E_SHARDS ?? 3);
-const PROD_PORT = 3101;
+// Each isolated stack runs Convex + Vite + Chromium (~1.5-2 GiB peak), so
+// scale by both CPUs and RAM (budget ~3 GiB total RAM per shard) and cap at 6.
+const GIB = 1024 ** 3;
+const DEFAULT_SHARDS = Math.min(
+  6,
+  Math.max(
+    2,
+    Math.min(
+      Math.floor(availableParallelism() / 2),
+      Math.floor(totalmem() / (3 * GIB)),
+    ),
+  ),
+);
+const SHARDS = Number(process.env.E2E_SHARDS ?? DEFAULT_SHARDS);
+const PROD_PORT = 4101;
 const BLOB_DIR = "blob-report";
 
 const children = new Set();
@@ -141,10 +154,10 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 
 async function startStack(index, binary) {
   const offset = (index - 1) * 10;
-  const convexPort = 3210 + offset;
-  const convexSitePort = 3211 + offset;
-  const appPort = 3100 + offset;
-  const fakeResendPort = 3300 + index;
+  const convexPort = 4210 + offset;
+  const convexSitePort = 4211 + offset;
+  const appPort = 4100 + offset;
+  const fakeResendPort = 4300 + index;
 
   const dir = mkdtempSync(join(tmpdir(), `magasinage-e2e-${index}-`));
   tempDirs.push(dir);
@@ -282,8 +295,8 @@ async function main() {
   const buildCode = await runAsync("pnpm", ["run", "build"], {
     env: {
       ...process.env,
-      VITE_CONVEX_URL: "http://127.0.0.1:3210",
-      VITE_CONVEX_SITE_URL: "http://127.0.0.1:3211",
+      VITE_CONVEX_URL: "http://127.0.0.1:4210",
+      VITE_CONVEX_SITE_URL: "http://127.0.0.1:4211",
     },
   });
   if (buildCode !== 0) {
@@ -300,7 +313,7 @@ async function main() {
   // first stack's backend (the build points to it): they run there, after
   // that stack's shard, instead of in any shard.
   const runPlaywright = (stack, args, report) =>
-    runAsync("pnpm", ["exec", "playwright", "test", ...args], {
+    runAsync("pnpm", ["exec", "playwright", "test", "--workers=1", ...args], {
       env: {
         ...process.env,
         E2E_EXTERNAL_SERVERS: "1",

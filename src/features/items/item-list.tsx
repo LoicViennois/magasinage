@@ -39,6 +39,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { api } from "#convex/_generated/api";
+import { setLastCheckedStore } from "#/features/expenses/last-checked-store";
 import {
   useCachedQuery,
   useIsLive,
@@ -878,6 +879,7 @@ function ActiveItems({
               <DroppableSortableList
                 id={listId}
                 containerKey={store._id}
+                storeName={store.name}
                 items={storeItems}
                 hidden={!expanded}
                 highlighted={
@@ -961,6 +963,7 @@ function ActiveItems({
 function DroppableSortableList({
   id,
   containerKey,
+  storeName,
   items,
   hidden = false,
   highlighted = false,
@@ -968,6 +971,7 @@ function DroppableSortableList({
 }: {
   id?: string;
   containerKey: ContainerKey;
+  storeName?: string;
   items: Array<ListItem>;
   hidden?: boolean;
   highlighted?: boolean;
@@ -998,6 +1002,7 @@ function DroppableSortableList({
           <SortableItemRow
             key={item._id}
             item={item}
+            storeName={storeName}
             nextId={nextIds.get(item._id) ?? null}
           />
         ))}
@@ -1042,9 +1047,11 @@ function EmptyStoreDropZone({
 
 function SortableItemRow({
   item,
+  storeName,
   nextId,
 }: {
   item: ListItem;
+  storeName?: string;
   nextId: Id<"items"> | null;
 }) {
   const live = useIsLive();
@@ -1060,6 +1067,7 @@ function SortableItemRow({
   return (
     <ItemRow
       item={item}
+      storeName={storeName}
       nextId={nextId}
       dragging={isDragging}
       // The label is the drag zone, and what the keyboard moves.
@@ -1116,6 +1124,7 @@ const CROSS_OFF_MS = 320;
  */
 function ItemRow({
   item,
+  storeName,
   ref,
   style,
   className,
@@ -1125,6 +1134,7 @@ function ItemRow({
   surface = "bg-card",
 }: {
   item: ListItem;
+  storeName?: string;
   /** The row is being dragged. */
   dragging?: boolean;
   /** Makes the label the zone that picks the row up; none for a done item. */
@@ -1216,6 +1226,12 @@ function ItemRow({
   const crossTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const check = (checked: boolean) => {
     clearTimeout(crossTimer.current);
+    if (checked && !item.completed) {
+      setLastCheckedStore(
+        item.groupId,
+        item.storeId && storeName ? { storeId: item.storeId, storeName } : null,
+      );
+    }
     const motion = !window.matchMedia("(prefers-reduced-motion: reduce)")
       .matches;
     if (checked && !item.completed && motion) {
