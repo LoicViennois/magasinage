@@ -168,16 +168,24 @@ export async function emailsTo(to: string) {
 
 /**
  * Creates a named sign-up link from the admin's /account page and returns
- * its URL.
+ * its URL, as the "Copy" button puts it on the clipboard: the page shows its
+ * buttons, not its address.
  */
 export async function createSignupLink(admin: Page, name: string) {
   await admin.getByLabel("Pour qui ?").fill(name);
   await admin
     .getByRole("button", { name: "Créer un lien d’inscription" })
     .click();
-  const link = admin.getByRole("textbox", { name: "Lien d’inscription" });
-  await expect(link).toHaveValue(/\/signup\//);
-  return link.inputValue();
+  await admin.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await admin
+    .getByRole("button", { name: "Copier le lien", exact: true })
+    .click();
+  let link = "";
+  await expect(async () => {
+    link = await admin.evaluate(() => navigator.clipboard.readText());
+    expect(link).toMatch(/\/signup\//);
+  }).toPass();
+  return link;
 }
 
 /**

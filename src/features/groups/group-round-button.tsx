@@ -14,7 +14,8 @@ import { AddItemForm } from "#/features/items/item-list";
 import { AddStoreForm } from "#/features/items/store-manager";
 import { m } from "#/i18n";
 import { notifyError } from "#/lib/notify";
-import { ShareIcon, copyInvite, inviteUrl, shareInvite } from "./members-panel";
+import { ShareIcon, copyLink, shareLink } from "./invite-link-actions";
+import { inviteUrl } from "./members-panel";
 import type { Group, InviteLinks } from "./members-panel";
 import { canShare } from "./share";
 
@@ -109,9 +110,13 @@ export function GroupRoundButton({
         setPending(false);
       }
     } else if (link && action === "share") {
-      await shareInvite(group, inviteUrl(link.token));
+      await shareLink({
+        title: group.name,
+        text: m.groups.shareText(group.name),
+        url: inviteUrl(link.token),
+      });
     } else if (link && action === "copy") {
-      await copyInvite(inviteUrl(link.token));
+      await copyLink(inviteUrl(link.token));
     }
   };
 

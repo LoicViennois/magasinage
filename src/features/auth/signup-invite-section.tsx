@@ -9,11 +9,17 @@ import { submitForm } from "#/components/form/submit-form";
 import { TextField } from "#/components/form/text-field";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { Input } from "#/components/ui/input";
-import { Label } from "#/components/ui/label";
 import { Spinner } from "#/components/ui/spinner";
-import { locale, m } from "#/i18n";
-import { notifyError, notifySuccess } from "#/lib/notify";
+import {
+  InviteLinkActions,
+  ShareIcon,
+  copyLink,
+  formatDate,
+  shareLink,
+} from "#/features/groups/invite-link-actions";
+import { canShare } from "#/features/groups/share";
+import { m } from "#/i18n";
+import { notifyError } from "#/lib/notify";
 import { MAX_NAME_LENGTH } from "./validation";
 
 const PAGE_SIZE = 20;
@@ -24,21 +30,6 @@ type SignupLink = FunctionReturnType<
 
 const signupUrl = (token: string) =>
   `${window.location.origin}/signup/${token}`;
-
-const formatDate = (timestamp: number) =>
-  new Date(timestamp).toLocaleDateString(locale, {
-    day: "numeric",
-    month: "long",
-  });
-
-async function copyToClipboard(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    notifySuccess(m.groups.copied);
-  } catch (error) {
-    notifyError(error);
-  }
-}
 
 function validateLinkName({ value }: { value: string }) {
   const trimmed = value.trim();
@@ -63,14 +54,22 @@ export function SignupInviteSection() {
     { initialNumItems: PAGE_SIZE },
   );
   const create = useMutation(api.signupInvitations.create);
-  const [link, setLink] = useState<string | null>(null);
+  // The link just created, shown with its buttons until the page is left.
+  const [createdToken, setCreatedToken] = useState<string | null>(null);
+  const remove = useMutation(api.signupInvitations.remove);
+  const created = links.results.find(
+    (signupLink) =>
+      signupLink.status === "pending" && signupLink.token === createdToken,
+  );
+  const createdUrl =
+    created?.status === "pending" ? signupUrl(created.token) : undefined;
 
   const form = useForm({
     defaultValues: { name: "" },
     onSubmit: async ({ value }) => {
       try {
         const { token } = await create({ name: value.name.trim() });
-        setLink(signupUrl(token));
+        setCreatedToken(token);
         form.reset();
       } catch (error) {
         notifyError(error);
@@ -117,22 +116,27 @@ export function SignupInviteSection() {
           )}
         </form.Subscribe>
       </form>
-      {link && (
-        <div className="flex gap-2">
-          <Label htmlFor="signup-link" className="sr-only">
-            {m.signupInvite.linkLabel}
-          </Label>
-          <Input
-            id="signup-link"
-            readOnly
-            value={link}
-            onFocus={(event) => event.target.select()}
+      {created && createdUrl && (
+        <section
+          aria-labelledby="signup-link-heading"
+          className="space-y-3 rounded-3xl border-2 border-dashed border-input p-5"
+        >
+          <h3 id="signup-link-heading" className="lettering text-xl">
+            {m.signupInvite.linkFor(created.name ?? m.signupInvite.unnamed)}
+          </h3>
+          <InviteLinkActions
+            url={createdUrl}
+            expiresAt={created.expiresAt}
+            shareData={{
+              title: m.signupInvite.shareTitle,
+              text: m.signupInvite.shareText,
+            }}
+            deleteDescription={m.signupInvite.revokeConfirm}
+            onDelete={() =>
+              void remove({ invitationId: created._id }).catch(notifyError)
+            }
           />
-          <Button variant="outline" onClick={() => void copyToClipboard(link)}>
-            <Copy aria-hidden="true" />
-            {m.groups.copy}
-          </Button>
-        </div>
+        </section>
       )}
       {links.results.length > 0 && (
         <div className="space-y-2 pt-2">
@@ -167,6 +171,9 @@ export function SignupInviteSection() {
 function SignupLinkRow({ link }: { link: SignupLink }) {
   const remove = useMutation(api.signupInvitations.remove);
   const name = link.name ?? m.signupInvite.unnamed;
+  // The list only renders in the browser, after sign-in.
+  const [shareable] = useState(canShare);
+  const url = link.status === "pending" ? signupUrl(link.token) : undefined;
 
   return (
     <li className="flex items-center justify-between gap-3 py-3 pr-3 pl-5 text-sm">
@@ -198,14 +205,30 @@ function SignupLinkRow({ link }: { link: SignupLink }) {
         </p>
       </div>
       <div className="flex shrink-0 gap-1">
-        {link.status === "pending" && (
+        {url && (
           <Button
             variant="ghost"
             size="icon-sm"
             aria-label={m.signupInvite.copyLink(name)}
-            onClick={() => void copyToClipboard(signupUrl(link.token))}
+            onClick={() => void copyLink(url)}
           >
             <Copy aria-hidden="true" />
+          </Button>
+        )}
+        {url && shareable && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={m.signupInvite.shareLink(name)}
+            onClick={() =>
+              void shareLink({
+                title: m.signupInvite.shareTitle,
+                text: m.signupInvite.shareText,
+                url,
+              })
+            }
+          >
+            <ShareIcon />
           </Button>
         )}
         <Button
