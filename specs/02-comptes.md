@@ -47,7 +47,9 @@ Il lui donne un nom, entre 1 et 80 caractères (espaces superflus retirés), pou
 savoir à qui il l'a envoyé, par exemple « Zoé ». Un nom vide ou trop long est
 refusé (`INVALID_ARGUMENT`). Si un 🙂 _utilisateur_ ou un 🎟️ _invité_ tente de créer un
 📨 _lien d'inscription_, il reçoit `FORBIDDEN`. Recevoir et utiliser un tel lien
-reste ouvert à tous (voir ACC-005).
+reste ouvert à tous (voir ACC-005). Une fois créé, le 📨 _lien d'inscription_
+se copie ou se partage avec le partage de l'appareil, comme un
+✉️ _lien d'invitation_ (INV-006).
 
 ## ACC-005 — Un 📨 _lien d'inscription_ sert une seule fois, pendant 7 jours
 
@@ -182,11 +184,11 @@ Sur la page `/account`, l'👑 _administrateur_ voit tous les
 📨 _liens d'inscription_ qu'il a créés, dans un historique qui va du plus
 récent au plus ancien, avec leur nom et leur état :
 
-| État       | Ce qui s'affiche                                        | Actions possibles |
-| ---------- | ------------------------------------------------------- | ----------------- |
-| en attente | « Expire le … »                                         | copier, révoquer  |
-| utilisé    | « Utilisé par … le … », avec le nom du 👤 _compte_ créé | supprimer         |
-| expiré     | « Expiré le … »                                         | supprimer         |
+| État       | Ce qui s'affiche                                        | Actions possibles          |
+| ---------- | ------------------------------------------------------- | -------------------------- |
+| en attente | « Expire le … »                                         | copier, partager, révoquer |
+| utilisé    | « Utilisé par … le … », avec le nom du 👤 _compte_ créé | supprimer                  |
+| expiré     | « Expiré le … »                                         | supprimer                  |
 
 Un lien utilisé ou expiré reste dans l'historique jusqu'à ce que
 l'👑 _administrateur_ le supprime, pour faire le ménage. Révoquer un lien en

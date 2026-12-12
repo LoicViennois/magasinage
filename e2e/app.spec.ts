@@ -416,6 +416,54 @@ test("signing up from a sign-up link asks to confirm the email, not that the lin
   await expect(friend.getByRole("alert")).toHaveCount(0);
 });
 
+test("a sign-up link has the buttons of an invite link @ACC-004 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await admin.addInitScript(() => {
+    const shared: Array<ShareData> = [];
+    Object.assign(window, { shared });
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: (data: ShareData) => {
+        shared.push(data);
+        return Promise.resolve();
+      },
+    });
+  });
+  await open(admin, "/account");
+
+  const linkName = `Léa ${Date.now()}`;
+  const signupLink = await createSignupLink(admin, linkName);
+
+  // The link is shown as buttons, not as a text field.
+  await expect(admin.getByRole("textbox", { name: /Lien/ })).toHaveCount(0);
+  const card = admin.getByRole("region", { name: `Lien pour ${linkName}` });
+  await expect(card.getByText(/^Expire le /)).toBeVisible();
+  await expect(
+    card.getByRole("button", { name: "Copier le lien" }),
+  ).toBeVisible();
+  await expectNoA11yViolations(admin);
+
+  await card.getByRole("button", { name: "Partager" }).click();
+  const shared = await admin.evaluate(
+    () => (window as unknown as { shared: Array<ShareData> }).shared,
+  );
+  expect(shared).toHaveLength(1);
+  expect(shared[0].url).toBe(signupLink);
+
+  // Deleting the link asks first, then takes it away.
+  await card.getByRole("button", { name: "Supprimer le lien" }).click();
+  await admin
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Supprimer le lien" })
+    .click();
+  await expect(card).toHaveCount(0);
+  await expect(
+    admin.getByRole("listitem").filter({ hasText: linkName }),
+  ).toHaveCount(0);
+});
+
 test("the admin keeps track of used sign-up links @ACC-013 @ACC-004 @UI-002", async ({
   browser,
 }) => {
