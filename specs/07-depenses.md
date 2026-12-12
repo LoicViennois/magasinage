@@ -1,7 +1,6 @@
 # Dépenses partagées
 
-Chaque 👥 _groupe_ dispose d'un onglet « `Comptes` », placé entre la 📝 _liste_
-et les 🏪 _magasins_, pour suivre ses 🧾 _dépenses_ communes, voir les soldes
+Chaque 👥 _groupe_ dispose d'un onglet « `Comptes` » pour suivre ses 🧾 _dépenses_ communes, voir les soldes
 et équilibrer les 🤝 _remboursements_ entre 🧑‍🤝‍🧑 _membres_.
 
 ## EXP-001 — Ajouter, modifier et supprimer une 🧾 _dépense_
@@ -10,7 +9,6 @@ Un 🧑‍🤝‍🧑 _membre_ du 👥 _groupe_ peut ajouter une 🧾 _dépense_
 montant strictement positif, un payeur parmi les 🧑‍🤝‍🧑 _membres_ (lui-même par
 défaut) et une ⚖️ _répartition_.
 
-- Toutes les 🧾 _dépenses_ s'affichent avec une icône unique.
 - Les ajouts, modifications et suppressions sont partagés en temps réel avec
   tous les 🧑‍🤝‍🧑 _membres_ du 👥 _groupe_.
 - Une personne qui n'est pas 🧑‍🤝‍🧑 _membre_ du 👥 _groupe_ ne peut ni consulter
