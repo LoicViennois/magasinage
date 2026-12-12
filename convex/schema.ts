@@ -1,6 +1,16 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { roleValidator } from "./lib/access";
+import {
+  currencyValidator,
+  defaultSplitUnitValidator,
+  expenseKindValidator,
+  expenseSplitModeValidator,
+  expenseSplitValidator,
+  sharePartsValidator,
+  sharePercentageValidator,
+  splitModeValidator,
+} from "./lib/expenseValidators";
 import { userKindValidator } from "./lib/profiles";
 
 export default defineSchema({
@@ -144,4 +154,54 @@ export default defineSchema({
   })
     .index("by_groupId_and_itemA_and_itemB", ["groupId", "itemA", "itemB"])
     .index("by_groupId_and_itemB", ["groupId", "itemB"]),
+
+  // Per-group settings for shared expenses: currency and default member split.
+  expenseSettings: defineTable({
+    groupId: v.id("groups"),
+    currency: currencyValidator,
+    splitMode: splitModeValidator,
+    defaultShares: v.array(sharePercentageValidator),
+    defaultSplitUnit: v.optional(defaultSplitUnitValidator),
+    defaultParts: v.optional(v.array(sharePartsValidator)),
+  }).index("by_groupId", ["groupId"]),
+
+  // Shared expenses and validated reimbursements for a group.
+  expenses: defineTable({
+    groupId: v.id("groups"),
+    kind: expenseKindValidator,
+    label: v.string(),
+    amountMinor: v.number(),
+    paidBy: v.id("users"),
+    splitMode: expenseSplitModeValidator,
+    splits: v.array(expenseSplitValidator),
+    paidAt: v.number(),
+    createdBy: v.id("users"),
+  })
+    .index("by_groupId_and_paidAt", ["groupId", "paidAt"])
+    .index("by_groupId_and_kind_and_paidAt", ["groupId", "kind", "paidAt"]),
+
+  // Incrementally maintained totals for a group's shared expenses.
+  expenseTotals: defineTable({
+    groupId: v.id("groups"),
+    totalExpensesMinor: v.number(),
+    entryCount: v.number(),
+  }).index("by_groupId", ["groupId"]),
+
+  // Incrementally maintained net balance per user in a group.
+  expenseBalances: defineTable({
+    groupId: v.id("groups"),
+    userId: v.id("users"),
+    balanceMinor: v.number(),
+  }).index("by_groupId_and_userId", ["groupId", "userId"]),
+
+  // Per-group frequency of expense labels, powering common-label suggestions.
+  expenseLabelStats: defineTable({
+    groupId: v.id("groups"),
+    normalizedLabel: v.string(),
+    label: v.string(),
+    count: v.number(),
+    lastUsedAt: v.number(),
+  })
+    .index("by_groupId_and_normalizedLabel", ["groupId", "normalizedLabel"])
+    .index("by_groupId_and_count", ["groupId", "count"]),
 });
