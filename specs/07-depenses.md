@@ -37,9 +37,8 @@ configurer :
 
 Les paramètres enregistrés s'appliquent en temps réel à tout le 👥 _groupe_.
 Lorsqu'un nouveau 🧑‍🤝‍🧑 _membre_ rejoint un 👥 _groupe_ ayant une
-⚖️ _répartition_ personnalisée, il reçoit automatiquement une part par défaut
-(`1` part en mode parts, ou `1/N` en mode pourcentage en conservant les
-proportions relatives des autres 🧑‍🤝‍🧑 _membres_).
+⚖️ _répartition_ personnalisée, il reçoit automatiquement `1/N` en conservant
+les proportions relatives des autres 🧑‍🤝‍🧑 _membres_.
 
 ```gherkin
 Scénario: L'👑 admin choisit le dollar canadien et une ⚖️ répartition 60/40

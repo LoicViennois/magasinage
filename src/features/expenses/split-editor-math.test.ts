@@ -2,16 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   amountsToPercentages,
   editSplitAmount,
-  editSplitPart,
   editSplitPercentage,
-  partsToPercentages,
   percentagesToAmountInputs,
-  percentagesToPartInputs,
   resolvePercentagesForUnitSwitch,
   setEqualSplit,
   syncAmountsToTotal,
   toggleAmountMember,
-  togglePartsMember,
   toggleSplitMember,
 } from "./split-editor-math";
 import type { SplitEditorState } from "./split-editor-math";
@@ -137,40 +133,6 @@ describe("unified split editor math", () => {
     expect(step3.manualIds.size).toBe(0);
   });
 
-  it("supports parts mode with ratio simplification and exact percentage conversion", () => {
-    const parts = percentagesToPartInputs(
-      ["a", "b"],
-      new Set(["a", "b"]),
-      [
-        { userId: "a", percentage: 60 },
-        { userId: "b", percentage: 40 },
-      ],
-      "fr",
-    );
-    expect(parts).toEqual({ a: "3", b: "2" });
-
-    const start = setEqualSplit(
-      ["a", "b", "c"],
-      new Set(["a", "b", "c"]),
-      "fr",
-      "parts",
-    );
-    expect(start.pctInputs).toEqual({ a: "1", b: "1", c: "1" });
-
-    const edited = editSplitPart(start, "a", "2");
-    expect([...edited.manualIds]).toEqual(["a"]);
-    expect(
-      partsToPercentages(["a", "b", "c"], edited.includedIds, edited.pctInputs),
-    ).toEqual([
-      { userId: "a", percentage: 50 },
-      { userId: "b", percentage: 25 },
-      { userId: "c", percentage: 25 },
-    ]);
-
-    const unchecked = togglePartsMember(edited, "c", false);
-    expect(unchecked.pctInputs).toEqual({ a: "2", b: "1", c: "0" });
-  });
-
   it("supports amount mode with smart redistribution and total sync", () => {
     const initial = setEqualSplit(
       ["a", "b", "c"],
@@ -250,7 +212,7 @@ describe("unified split editor math", () => {
     ).toEqual({ a: "60,00", b: "40,00" });
   });
 
-  it("preserves shares when switching to amount mode with empty total and back to parts or percentage", () => {
+  it("preserves shares when switching to amount mode with empty total and back to percentage", () => {
     const ids = ["a", "b", "c"];
     const included = new Set(ids);
 
@@ -278,15 +240,8 @@ describe("unified split editor math", () => {
       equalPcts,
     );
     expect(restoredEqual).toEqual(equalPcts);
-    expect(percentagesToPartInputs(ids, included, restoredEqual, "fr")).toEqual(
-      {
-        a: "1",
-        b: "1",
-        c: "1",
-      },
-    );
 
-    // Custom 60/40 split -> amount mode with null total -> back to parts keeps 3/2.
+    // Custom 60/40 split -> amount mode with null total -> back to percentage keeps 60/40.
     const customPcts = [
       { userId: "a", percentage: 60 },
       { userId: "b", percentage: 40 },
@@ -301,14 +256,6 @@ describe("unified split editor math", () => {
       customPcts,
     );
     expect(restoredCustom).toEqual(customPcts);
-    expect(
-      percentagesToPartInputs(
-        ["a", "b"],
-        new Set(["a", "b"]),
-        restoredCustom,
-        "fr",
-      ),
-    ).toEqual({ a: "3", b: "2" });
 
     // Unchecking a member while in zero-amount mode re-normalizes remaining fallback shares.
     const afterUncheck = resolvePercentagesForUnitSwitch(

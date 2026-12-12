@@ -23,11 +23,9 @@ import type {
 } from "./lib/expenseMath";
 import {
   currencyValidator,
-  defaultSplitUnitValidator,
   expenseKindValidator,
   expenseSplitModeValidator,
   shareAmountValidator,
-  sharePartsValidator,
   sharePercentageValidator,
   splitModeValidator,
 } from "./lib/expenseValidators";
@@ -46,9 +44,7 @@ const MAX_SUGGESTIONS_LIMIT = 30;
 const expenseSettingsResultValidator = v.object({
   currency: currencyValidator,
   splitMode: splitModeValidator,
-  defaultSplitUnit: defaultSplitUnitValidator,
   defaultShares: v.array(sharePercentageValidator),
-  defaultParts: v.optional(v.array(sharePartsValidator)),
 });
 
 const balanceItemValidator = v.object({
@@ -90,9 +86,7 @@ const expenseEntryValidator = v.object({
 const overviewResultValidator = v.object({
   currency: currencyValidator,
   splitMode: splitModeValidator,
-  defaultSplitUnit: defaultSplitUnitValidator,
   defaultShares: v.array(sharePercentageValidator),
-  defaultParts: v.optional(v.array(sharePartsValidator)),
   totalExpensesMinor: v.number(),
   entryCount: v.number(),
   balances: v.array(balanceItemValidator),
@@ -134,9 +128,7 @@ function resolveDefaultShares(
 ): {
   currency: CurrencyCode;
   splitMode: SplitMode;
-  defaultSplitUnit: "percentage" | "parts";
   defaultShares: Array<{ userId: Id<"users">; percentage: number }>;
-  defaultParts?: Array<{ userId: Id<"users">; parts: number }>;
 } {
   const currency: CurrencyCode = settings?.currency ?? DEFAULT_CURRENCY;
   const splitMode: SplitMode = settings?.splitMode ?? "equal";
@@ -150,44 +142,11 @@ function resolveDefaultShares(
     return {
       currency,
       splitMode: "equal",
-      defaultSplitUnit: "percentage",
       defaultShares: memberIds.map((userId, i) => ({
         userId,
         percentage: equal[i] ?? 0,
       })),
     };
-  }
-
-  if (
-    settings.defaultSplitUnit === "parts" &&
-    settings.defaultParts &&
-    settings.defaultParts.length > 0
-  ) {
-    const savedPartsByUser = new Map(
-      settings.defaultParts.map((s) => [s.userId, s.parts]),
-    );
-    const resolvedParts = memberIds.map((userId) => ({
-      userId,
-      // New members joining after custom parts were saved default to 1 part.
-      parts: savedPartsByUser.has(userId) ? savedPartsByUser.get(userId)! : 1,
-    }));
-    const totalParts = resolvedParts.reduce((sum, p) => sum + p.parts, 0);
-    if (totalParts > 0) {
-      const basisPoints = splitAmountMinor(
-        10_000,
-        resolvedParts.map((p) => p.parts),
-      );
-      return {
-        currency,
-        splitMode: "percentage",
-        defaultSplitUnit: "parts",
-        defaultShares: memberIds.map((userId, i) => ({
-          userId,
-          percentage: basisPoints[i] / 100,
-        })),
-        defaultParts: resolvedParts,
-      };
-    }
   }
 
   const savedByUser = new Map(
@@ -203,7 +162,6 @@ function resolveDefaultShares(
     return {
       currency,
       splitMode: "equal",
-      defaultSplitUnit: "percentage",
       defaultShares: memberIds.map((userId, i) => ({
         userId,
         percentage: equal[i] ?? 0,
@@ -226,7 +184,6 @@ function resolveDefaultShares(
   return {
     currency,
     splitMode: "percentage",
-    defaultSplitUnit: "percentage",
     defaultShares: memberIds.map((userId, i) => ({
       userId,
       percentage: basisPoints[i] / 100,
@@ -529,9 +486,7 @@ export const updateSettings = authedMutation({
     groupId: v.id("groups"),
     currency: currencyValidator,
     splitMode: splitModeValidator,
-    defaultSplitUnit: v.optional(defaultSplitUnitValidator),
     defaultShares: v.optional(v.array(sharePercentageValidator)),
-    defaultParts: v.optional(v.array(sharePartsValidator)),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -543,96 +498,47 @@ export const updateSettings = authedMutation({
 
     const normalizedShares: Array<{ userId: Id<"users">; percentage: number }> =
       [];
-    let normalizedParts:
-      Array<{ userId: Id<"users">; parts: number }> | undefined;
-    let resolvedUnit: "percentage" | "parts" = "percentage";
 
     if (args.splitMode === "percentage") {
-      if (args.defaultSplitUnit === "parts" && args.defaultParts) {
-        const seen = new Set<Id<"users">>();
-        const cleaned: Array<{ userId: Id<"users">; parts: number }> = [];
-        let totalParts = 0;
-        for (const entry of args.defaultParts) {
-          if (!memberSet.has(entry.userId)) {
-            throw appError(
-              "INVALID_ARGUMENT",
-              "Split participant is not a member.",
-            );
-          }
-          if (seen.has(entry.userId)) {
-            throw appError("INVALID_ARGUMENT", "Duplicate member in split.");
-          }
-          if (
-            !Number.isFinite(entry.parts) ||
-            entry.parts < 0 ||
-            entry.parts > 10_000
-          ) {
-            throw appError(
-              "INVALID_ARGUMENT",
-              "Share parts must be between 0 and 10000.",
-            );
-          }
-          seen.add(entry.userId);
-          const rounded = Math.round(entry.parts * 100) / 100;
-          totalParts += rounded;
-          cleaned.push({ userId: entry.userId, parts: rounded });
-        }
-        if (totalParts <= 0) {
-          throw appError(
-            "INVALID_ARGUMENT",
-            "At least one member must have positive share parts.",
-          );
-        }
-        resolvedUnit = "parts";
-        normalizedParts = cleaned;
-        const bps = splitAmountMinor(
-          10_000,
-          cleaned.map((c) => c.parts),
+      const shares = args.defaultShares ?? [];
+      if (shares.length === 0) {
+        throw appError(
+          "INVALID_ARGUMENT",
+          "Custom default split requires member shares.",
         );
-        cleaned.forEach((c, i) => {
-          normalizedShares.push({ userId: c.userId, percentage: bps[i] / 100 });
-        });
-      } else {
-        const shares = args.defaultShares ?? [];
-        if (shares.length === 0) {
+      }
+      const seen = new Set<Id<"users">>();
+      let totalBp = 0;
+      for (const share of shares) {
+        if (!memberSet.has(share.userId)) {
           throw appError(
             "INVALID_ARGUMENT",
-            "Custom default split requires member shares.",
+            "Split participant is not a member.",
           );
         }
-        const seen = new Set<Id<"users">>();
-        let totalBp = 0;
-        for (const share of shares) {
-          if (!memberSet.has(share.userId)) {
-            throw appError(
-              "INVALID_ARGUMENT",
-              "Split participant is not a member.",
-            );
-          }
-          if (seen.has(share.userId)) {
-            throw appError("INVALID_ARGUMENT", "Duplicate member in split.");
-          }
-          if (
-            !Number.isFinite(share.percentage) ||
-            share.percentage < 0 ||
-            share.percentage > 100
-          ) {
-            throw appError(
-              "INVALID_ARGUMENT",
-              "Share percentages must be between 0 and 100.",
-            );
-          }
-          seen.add(share.userId);
-          const bp = Math.round(share.percentage * 100);
-          totalBp += bp;
-          normalizedShares.push({ userId: share.userId, percentage: bp / 100 });
+        if (seen.has(share.userId)) {
+          throw appError("INVALID_ARGUMENT", "Duplicate member in split.");
         }
-        if (totalBp !== 10_000) {
+        if (
+          !Number.isFinite(share.percentage) ||
+          share.percentage < 0 ||
+          share.percentage > 100
+        ) {
           throw appError(
             "INVALID_ARGUMENT",
-            "Share percentages must add up to 100%.",
+            "Share percentages must be between 0 and 100.",
           );
         }
+        seen.add(share.userId);
+        const bp = Math.round(share.percentage * 100);
+        totalBp += bp;
+        normalizedShares.push({ userId: share.userId, percentage: bp / 100 });
+      }
+      if (totalBp !== 10_000) {
+        throw appError(
+          "INVALID_ARGUMENT",
+          "Share percentages must add up to 100%.",
+        );
       }
     }
 
@@ -644,20 +550,14 @@ export const updateSettings = authedMutation({
       await ctx.db.patch("expenseSettings", existing._id, {
         currency: args.currency,
         splitMode: args.splitMode,
-        defaultSplitUnit: resolvedUnit,
         defaultShares: normalizedShares,
-        defaultParts: normalizedParts,
       });
     } else {
       await ctx.db.insert("expenseSettings", {
         groupId: args.groupId,
         currency: args.currency,
         splitMode: args.splitMode,
-        defaultSplitUnit: resolvedUnit,
         defaultShares: normalizedShares,
-        ...(normalizedParts !== undefined
-          ? { defaultParts: normalizedParts }
-          : {}),
       });
     }
     return null;

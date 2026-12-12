@@ -7,7 +7,7 @@ import {
 
 const TOTAL_BASIS_POINTS = 10_000;
 
-export type SplitUnit = "parts" | "percentage" | "amount";
+export type SplitUnit = "percentage" | "amount";
 
 export function roundPct(value: number): number {
   return Math.round(value * 100) / 100;
@@ -26,15 +26,6 @@ export function parsePctInput(raw: string): number | null {
   if (!/^\d+(?:\.\d{0,2})?$/.test(cleaned)) return null;
   const num = Number(cleaned);
   if (!Number.isFinite(num) || num < 0 || num > 100) return null;
-  return num;
-}
-
-export function parsePartInput(raw: string): number | null {
-  const cleaned = raw.trim().replace(",", ".");
-  if (!cleaned) return 0;
-  if (!/^\d+(?:\.\d{0,2})?$/.test(cleaned)) return null;
-  const num = Number(cleaned);
-  if (!Number.isFinite(num) || num < 0 || num > 10_000) return null;
   return num;
 }
 
@@ -104,98 +95,6 @@ function sumManualMinor(
     }
   }
   return sum;
-}
-
-function gcd(a: number, b: number): number {
-  let x = Math.abs(Math.round(a));
-  let y = Math.abs(Math.round(b));
-  while (y !== 0) {
-    const t = y;
-    y = x % y;
-    x = t;
-  }
-  return x || 1;
-}
-
-/**
- * Converts percentage shares into clean human-readable parts:
- * - Equal active shares -> "1" each
- * - Clean ratios (e.g. 60/40 -> 3/2, 70/30 -> 7/3, 25/25/50 -> 1/1/2)
- * - Fallback: percentage values directly.
- */
-export function percentagesToPartInputs(
-  memberIds: ReadonlyArray<string>,
-  includedIds: ReadonlySet<string>,
-  percentages: ReadonlyArray<{ userId: string; percentage: number }>,
-  locale: string,
-): Record<string, string> {
-  const byId = new Map(percentages.map((p) => [p.userId, p.percentage]));
-  const activeIds = memberIds.filter((id) => includedIds.has(id));
-  const result: Record<string, string> = {};
-
-  if (activeIds.length === 0) {
-    for (const id of memberIds) result[id] = "0";
-    return result;
-  }
-
-  const eq = equalPercentages(activeIds.length);
-  const isEqual = activeIds.every(
-    (id, i) => Math.abs((byId.get(id) ?? 0) - eq[i]) <= 0.02,
-  );
-  if (isEqual) {
-    for (const id of memberIds) {
-      result[id] = includedIds.has(id) ? "1" : "0";
-    }
-    return result;
-  }
-
-  const activeBps = activeIds.map((id) =>
-    Math.max(0, Math.round((byId.get(id) ?? 0) * 100)),
-  );
-  const positiveBps = activeBps.filter((bp) => bp > 0);
-  const divisor = positiveBps.reduce((acc, bp) => gcd(acc, bp), 0) || 1;
-  const reduced = activeBps.map((bp) => bp / divisor);
-  const maxReduced = Math.max(...reduced, 0);
-
-  if (maxReduced > 0 && maxReduced <= 100) {
-    const reducedById = new Map<string, number>();
-    activeIds.forEach((id, i) => reducedById.set(id, reduced[i]));
-    for (const id of memberIds) {
-      result[id] = includedIds.has(id) ? String(reducedById.get(id) ?? 0) : "0";
-    }
-    return result;
-  }
-
-  for (const id of memberIds) {
-    result[id] = includedIds.has(id)
-      ? formatPct(byId.get(id) ?? 0, locale)
-      : "0";
-  }
-  return result;
-}
-
-/**
- * Converts part inputs to exact percentages summing to 100% (10_000 bp) via
- * Largest Remainder Method.
- */
-export function partsToPercentages(
-  memberIds: ReadonlyArray<string>,
-  includedIds: ReadonlySet<string>,
-  partInputs: Record<string, string>,
-): Array<{ userId: string; percentage: number }> {
-  const weights = memberIds.map((id) => {
-    if (!includedIds.has(id)) return 0;
-    return parsePartInput(partInputs[id] ?? "0") ?? 0;
-  });
-  const totalWeight = weights.reduce((sum, w) => sum + w, 0);
-  if (totalWeight <= 0) {
-    return memberIds.map((userId) => ({ userId, percentage: 0 }));
-  }
-  const bps = splitAmountMinor(TOTAL_BASIS_POINTS, weights);
-  return memberIds.map((userId, i) => ({
-    userId,
-    percentage: bps[i] / 100,
-  }));
 }
 
 /**
@@ -431,49 +330,6 @@ export function editSplitPercentage(
 }
 
 /**
- * Checks or unchecks a member in parts mode.
- */
-export function togglePartsMember(
-  state: SplitEditorState,
-  userId: string,
-  checked: boolean,
-): SplitEditorState {
-  const includedIds = new Set(state.includedIds);
-  const manualIds = new Set(state.manualIds);
-  const pctInputs: Record<string, string> = { ...state.pctInputs };
-
-  if (checked) {
-    includedIds.add(userId);
-    manualIds.delete(userId);
-    pctInputs[userId] = "1";
-  } else {
-    includedIds.delete(userId);
-    manualIds.delete(userId);
-    pctInputs[userId] = "0";
-  }
-
-  return { includedIds, manualIds, pctInputs };
-}
-
-/**
- * Updates a member's part count and marks it manual.
- */
-export function editSplitPart(
-  state: SplitEditorState,
-  userId: string,
-  rawValue: string,
-): SplitEditorState {
-  const includedIds = new Set(state.includedIds);
-  const manualIds = new Set(state.manualIds);
-  manualIds.add(userId);
-  return {
-    includedIds,
-    manualIds,
-    pctInputs: { ...state.pctInputs, [userId]: rawValue },
-  };
-}
-
-/**
  * Checks or unchecks a member in amount (€) mode, redistributing `totalMinor`
  * across remaining auto members.
  */
@@ -660,11 +516,7 @@ export function setEqualSplit(
   const activeIds = memberIds.filter((id) => targetIncluded.has(id));
   const pctInputs: Record<string, string> = {};
 
-  if (unit === "parts") {
-    for (const id of memberIds) {
-      pctInputs[id] = targetIncluded.has(id) ? "1" : "0";
-    }
-  } else if (unit === "amount") {
+  if (unit === "amount") {
     const shares =
       totalMinor && totalMinor > 0
         ? distributeInteger(totalMinor, activeIds.length)

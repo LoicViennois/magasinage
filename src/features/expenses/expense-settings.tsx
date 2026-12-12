@@ -23,13 +23,9 @@ import { useCachedQuery, useIsLive } from "#/features/offline/queries";
 import { locale, m } from "#/i18n";
 import { notifyError } from "#/lib/notify";
 import {
-  editSplitPart,
   editSplitPercentage,
   formatPct as formatPctLocale,
-  parsePartInput,
   parsePctInput,
-  partsToPercentages,
-  percentagesToPartInputs,
 } from "./split-editor-math";
 
 const TWO_MEMBER_PRESETS: ReadonlyArray<[number, number]> = [
@@ -68,9 +64,6 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
 
   const [currency, setCurrency] = useState<CurrencyCode>("EUR");
   const [splitMode, setSplitMode] = useState<SplitMode>("equal");
-  const [splitUnit, setSplitUnit] = useState<"percentage" | "parts">(
-    "percentage",
-  );
   const [pctInputs, setPctInputs] = useState<Record<string, string>>({});
   const [manualIds, setManualIds] = useState<Set<string>>(() => new Set());
   const [initialized, setInitialized] = useState(false);
@@ -83,57 +76,24 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
     if (!settings || initialized) return;
     setCurrency(settings.currency);
     setSplitMode(settings.splitMode);
-    if (
-      settings.splitMode === "percentage" &&
-      settings.defaultSplitUnit === "parts" &&
-      settings.defaultParts &&
-      settings.defaultParts.length > 0
-    ) {
-      setSplitUnit("parts");
-      const byId = new Map(
-        settings.defaultParts.map((s) => [s.userId, s.parts]),
-      );
-      const next: Record<string, string> = {};
-      memberIds.forEach((id) => {
-        next[id] = formatPct(byId.get(id) ?? 0);
-      });
-      setPctInputs(next);
-    } else {
-      setSplitUnit("percentage");
-      const byId = new Map(
-        settings.defaultShares.map((s) => [s.userId, s.percentage]),
-      );
-      const equal = equalPercentages(memberIds.length);
-      const next: Record<string, string> = {};
-      memberIds.forEach((id, i) => {
-        next[id] = formatPct(byId.get(id) ?? equal[i]);
-      });
-      setPctInputs(next);
-    }
+    const byId = new Map(
+      settings.defaultShares.map((s) => [s.userId, s.percentage]),
+    );
+    const equal = equalPercentages(memberIds.length);
+    const next: Record<string, string> = {};
+    memberIds.forEach((id, i) => {
+      next[id] = formatPct(byId.get(id) ?? equal[i]);
+    });
+    setPctInputs(next);
     setInitialized(true);
   }, [settings, initialized, memberIds]);
 
-  const parsedShares = useMemo(() => {
-    if (splitUnit === "parts") {
-      return partsToPercentages(memberIds, new Set(memberIds), pctInputs).map(
-        (p) => ({
-          userId: p.userId as Id<"users">,
-          percentage: p.percentage,
-        }),
-      );
-    }
-    return memberIds.map((userId) => ({
-      userId,
-      percentage: parsePctInput(pctInputs[userId] ?? "0") ?? 0,
-    }));
-  }, [splitUnit, memberIds, pctInputs]);
-
-  const totalPartsSum = useMemo(
+  const parsedShares = useMemo(
     () =>
-      memberIds.reduce(
-        (sum, id) => sum + (parsePartInput(pctInputs[id] ?? "0") ?? 0),
-        0,
-      ),
+      memberIds.map((userId) => ({
+        userId,
+        percentage: parsePctInput(pctInputs[userId] ?? "0") ?? 0,
+      })),
     [memberIds, pctInputs],
   );
 
@@ -147,44 +107,19 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
     return <RoutePending />;
   }
 
-  const handleUnitChange = (nextUnit: "percentage" | "parts") => {
-    if (nextUnit === splitUnit) return;
-    setError(null);
-    const nextInputs =
-      nextUnit === "parts"
-        ? percentagesToPartInputs(
-            memberIds,
-            new Set(memberIds),
-            parsedShares,
-            locale,
-          )
-        : Object.fromEntries(
-            parsedShares.map((s) => [s.userId, formatPct(s.percentage)]),
-          );
-    setSplitUnit(nextUnit);
-    setPctInputs(nextInputs);
-  };
-
   const handleValueChange = (userId: Id<"users">, value: string) => {
     setError(null);
-    const next =
-      splitUnit === "parts"
-        ? editSplitPart(
-            { includedIds: new Set(memberIds), manualIds, pctInputs },
-            userId,
-            value,
-          )
-        : editSplitPercentage(
-            {
-              includedIds: new Set(memberIds),
-              manualIds,
-              pctInputs,
-            },
-            memberIds,
-            userId,
-            value,
-            locale,
-          );
+    const next = editSplitPercentage(
+      {
+        includedIds: new Set(memberIds),
+        manualIds,
+        pctInputs,
+      },
+      memberIds,
+      userId,
+      value,
+      locale,
+    );
     setManualIds(next.manualIds);
     setPctInputs(next.pctInputs);
   };
@@ -194,23 +129,10 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
     setSplitMode("percentage");
     setError(null);
     setManualIds(new Set());
-    const presetShares = [
-      { userId: memberIds[0], percentage: first },
-      { userId: memberIds[1], percentage: second },
-    ];
-    setPctInputs(
-      splitUnit === "parts"
-        ? percentagesToPartInputs(
-            memberIds,
-            new Set(memberIds),
-            presetShares,
-            locale,
-          )
-        : {
-            [memberIds[0]]: String(first),
-            [memberIds[1]]: String(second),
-          },
-    );
+    setPctInputs({
+      [memberIds[0]]: String(first),
+      [memberIds[1]]: String(second),
+    });
   };
 
   const focusInvalidSplitInput = () => {
@@ -224,41 +146,19 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (splitMode === "percentage") {
-      if (splitUnit === "parts" && totalPartsSum <= 0) {
-        setError(m.expenses.partsSumError);
-        focusInvalidSplitInput();
-        return;
-      }
-      if (splitUnit === "percentage" && totalBasisPoints !== 10_000) {
-        setError(m.expenses.percentageSumError);
-        focusInvalidSplitInput();
-        return;
-      }
+    if (splitMode === "percentage" && totalBasisPoints !== 10_000) {
+      setError(m.expenses.percentageSumError);
+      focusInvalidSplitInput();
+      return;
     }
 
     setPending(true);
     try {
-      const parsedParts = memberIds.map((userId) => ({
-        userId,
-        parts: parsePartInput(pctInputs[userId] ?? "0") ?? 0,
-      }));
       await updateSettings({
         groupId: group._id,
         currency,
         splitMode,
-        ...(splitMode === "percentage"
-          ? splitUnit === "parts"
-            ? {
-                defaultSplitUnit: "parts" as const,
-                defaultParts: parsedParts,
-                defaultShares: parsedShares,
-              }
-            : {
-                defaultSplitUnit: "percentage" as const,
-                defaultShares: parsedShares,
-              }
-          : {}),
+        ...(splitMode === "percentage" ? { defaultShares: parsedShares } : {}),
       });
       await navigate({
         to: "/groups/$groupId",
@@ -342,61 +242,26 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
 
           {splitMode === "percentage" && (
             <div className="space-y-4 border-t border-dashed pt-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                {memberIds.length === 2 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {TWO_MEMBER_PRESETS.map(([first, second]) => (
-                      <Button
-                        key={`${first}-${second}`}
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={!live || pending}
-                        onClick={() => applyPreset(first, second)}
-                      >
-                        {first}/{second}
-                      </Button>
-                    ))}
-                  </div>
-                )}
-
-                <div
-                  role="radiogroup"
-                  aria-label={m.expenses.splitUnitLabel}
-                  className="ml-auto inline-flex rounded-xl border border-border bg-muted/60 p-1"
-                >
-                  {(
-                    [
-                      ["parts", m.expenses.splitUnitParts],
-                      ["percentage", m.expenses.splitUnitPercent],
-                    ] as const
-                  ).map(([unit, unitLabel]) => (
-                    <button
-                      key={unit}
+              {memberIds.length === 2 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {TWO_MEMBER_PRESETS.map(([first, second]) => (
+                    <Button
+                      key={`${first}-${second}`}
                       type="button"
-                      role="radio"
-                      aria-checked={splitUnit === unit}
+                      variant="outline"
+                      size="sm"
                       disabled={!live || pending}
-                      onClick={() => handleUnitChange(unit)}
-                      className={cn(
-                        "min-h-9 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                        splitUnit === unit
-                          ? "bg-primary font-semibold text-primary-foreground shadow-xs"
-                          : "text-foreground/80 hover:text-foreground",
-                      )}
+                      onClick={() => applyPreset(first, second)}
                     >
-                      {unitLabel}
-                    </button>
+                      {first}/{second}
+                    </Button>
                   ))}
                 </div>
-              </div>
+              )}
 
               <ul className="divide-y divide-dashed rounded-2xl border bg-background/50">
                 {orderedMembers.map((member) => {
                   const isManual = manualIds.has(member.userId);
-                  const computedPct =
-                    parsedShares.find((s) => s.userId === member.userId)
-                      ?.percentage ?? 0;
                   return (
                     <li
                       key={member.userId}
@@ -412,11 +277,6 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
                           <span className="block truncate font-semibold">
                             {member.name}
                           </span>
-                          {splitUnit === "parts" && (
-                            <span className="text-xs text-muted-foreground tabular-nums">
-                              {formatPct(computedPct)} %
-                            </span>
-                          )}
                         </div>
                       </div>
                       <div className="relative w-24 shrink-0">
@@ -426,11 +286,7 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
                           }}
                           type="text"
                           inputMode="decimal"
-                          aria-label={
-                            splitUnit === "parts"
-                              ? m.expenses.sharesFor(member.name)
-                              : m.expenses.percentageFor(member.name)
-                          }
+                          aria-label={m.expenses.percentageFor(member.name)}
                           aria-invalid={error !== null || undefined}
                           aria-describedby={error ? splitErrorId : undefined}
                           data-split-source={isManual ? "manual" : "auto"}
@@ -449,21 +305,18 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
                           }
                           disabled={!live || pending}
                           className={cn(
-                            "h-10 text-right tabular-nums",
-                            splitUnit === "percentage" ? "pr-7" : "pr-3",
+                            "h-10 pr-7 text-right tabular-nums",
                             isManual
                               ? "border-primary bg-background font-semibold text-foreground"
                               : "border-dashed bg-muted/40 text-muted-foreground",
                           )}
                         />
-                        {splitUnit === "percentage" && (
-                          <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground"
-                          >
-                            %
-                          </span>
-                        )}
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground"
+                        >
+                          %
+                        </span>
                       </div>
                     </li>
                   );
@@ -490,20 +343,14 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
                 <p
                   className={cn(
                     "text-sm font-semibold tabular-nums",
-                    (
-                      splitUnit === "parts"
-                        ? totalPartsSum > 0
-                        : totalBasisPoints === 10_000
-                    )
+                    totalBasisPoints === 10_000
                       ? "text-primary"
                       : "text-destructive",
                   )}
                 >
-                  {splitUnit === "parts"
-                    ? m.expenses.totalParts(formatPct(totalPartsSum))
-                    : m.expenses.totalPercentage(
-                        formatPct(totalBasisPoints / 100),
-                      )}
+                  {m.expenses.totalPercentage(
+                    formatPct(totalBasisPoints / 100),
+                  )}
                 </p>
               </div>
               {error && (

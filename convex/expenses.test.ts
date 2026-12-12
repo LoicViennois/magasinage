@@ -196,27 +196,6 @@ describe("expenses", () => {
     // Group default split remains 60/40.
     const stillDefault = await ana.as.query(api.expenses.settings, { groupId });
     expect(stillDefault.splitMode).toBe("percentage");
-    expect(stillDefault.defaultSplitUnit).toBe("percentage");
-
-    // Saving custom default split in parts preserves the exact part weights.
-    await ana.as.mutation(api.expenses.updateSettings, {
-      groupId,
-      currency: "EUR",
-      splitMode: "percentage",
-      defaultSplitUnit: "parts",
-      defaultParts: [
-        { userId: ana.userId, parts: 5 },
-        { userId: bob.userId, parts: 4 },
-      ],
-    });
-    const partsSettings = await bob.as.query(api.expenses.settings, {
-      groupId,
-    });
-    expect(partsSettings.defaultSplitUnit).toBe("parts");
-    expect(partsSettings.defaultParts).toEqual([
-      { userId: ana.userId, parts: 5 },
-      { userId: bob.userId, parts: 4 },
-    ]);
   });
 
   test("an amount split keeps each typed amount to the cent, on add and on edit @EXP-003", async () => {
@@ -391,7 +370,7 @@ describe("expenses", () => {
     ).rejects.toMatchObject(errorCode("INVALID_ARGUMENT"));
   });
 
-  test("new members receive a default share under custom percentage or parts splits @EXP-002", async () => {
+  test("new members receive a 1/N default share under custom percentage splits @EXP-002", async () => {
     const { t, ana, bob, groupId } = await setupGroupWithTwoMembers();
 
     // Custom percentage split 60/40, then Charlie joins -> 40% / 26.67% / 33.33%.
@@ -416,42 +395,6 @@ describe("expenses", () => {
       { userId: ana.userId, percentage: 40 },
       { userId: bob.userId, percentage: 26.67 },
       { userId: charlie.userId, percentage: 33.33 },
-    ]);
-
-    // Custom parts split 3/2/0 (Charlie explicitly 0), then Dana joins -> 3/2/0/1.
-    await ana.as.mutation(api.expenses.updateSettings, {
-      groupId,
-      currency: "EUR",
-      splitMode: "percentage",
-      defaultSplitUnit: "parts",
-      defaultParts: [
-        { userId: ana.userId, parts: 3 },
-        { userId: bob.userId, parts: 2 },
-        { userId: charlie.userId, parts: 0 },
-      ],
-    });
-
-    const dana = await createUser(t, "Dana", "user");
-    const { token: token2 } = await ana.as.mutation(api.invitations.create, {
-      groupId,
-    });
-    await dana.as.mutation(api.invitations.accept, { token: token2 });
-
-    const partsSettings = await ana.as.query(api.expenses.settings, {
-      groupId,
-    });
-    expect(partsSettings.defaultSplitUnit).toBe("parts");
-    expect(partsSettings.defaultParts).toEqual([
-      { userId: ana.userId, parts: 3 },
-      { userId: bob.userId, parts: 2 },
-      { userId: charlie.userId, parts: 0 },
-      { userId: dana.userId, parts: 1 },
-    ]);
-    expect(partsSettings.defaultShares).toEqual([
-      { userId: ana.userId, percentage: 50 },
-      { userId: bob.userId, percentage: 33.33 },
-      { userId: charlie.userId, percentage: 0 },
-      { userId: dana.userId, percentage: 16.67 },
     ]);
   });
 

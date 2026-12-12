@@ -3,11 +3,9 @@ import { v } from "convex/values";
 import { roleValidator } from "./lib/access";
 import {
   currencyValidator,
-  defaultSplitUnitValidator,
   expenseKindValidator,
   expenseSplitModeValidator,
   expenseSplitValidator,
-  sharePartsValidator,
   sharePercentageValidator,
   splitModeValidator,
 } from "./lib/expenseValidators";
@@ -161,8 +159,6 @@ export default defineSchema({
     currency: currencyValidator,
     splitMode: splitModeValidator,
     defaultShares: v.array(sharePercentageValidator),
-    defaultSplitUnit: v.optional(defaultSplitUnitValidator),
-    defaultParts: v.optional(v.array(sharePartsValidator)),
   }).index("by_groupId", ["groupId"]),
 
   // Shared expenses and validated reimbursements for a group.
