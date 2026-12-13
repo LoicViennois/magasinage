@@ -95,11 +95,14 @@ export default defineSchema({
     emoji: v.optional(v.string()),
     // Optional store this item belongs to.
     storeId: v.optional(v.id("stores")),
-  }).index("by_groupId_and_completed_and_order", [
-    "groupId",
-    "completed",
-    "order",
-  ]),
+  })
+    .index("by_groupId_and_completed_and_order", [
+      "groupId",
+      "completed",
+      "order",
+    ])
+    // Lets the administrator find any item by name in the emoji catalog.
+    .searchIndex("search_text", { searchField: "text" }),
 
   // Remembered buying order and store per group, updated when members manually
   // move items so re-added items return to their store and order.
@@ -140,7 +143,9 @@ export default defineSchema({
     lastAddedAt: v.number(),
   })
     .index("by_groupId_and_normalizedText", ["groupId", "normalizedText"])
-    .index("by_groupId_and_count", ["groupId", "count"]),
+    .index("by_groupId_and_count", ["groupId", "count"])
+    // Lets the administrator forget an item in every group at once.
+    .index("by_normalizedText", ["normalizedText"]),
 
   // Symmetric co-occurrence counts (itemA < itemB) for items added on the
   // same list, so items often bought together are suggested first.

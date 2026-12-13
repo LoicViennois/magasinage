@@ -8,6 +8,7 @@ import {
   lookupOverrideEmoji,
   matchDefaultEmoji,
   sharesOverrideKey,
+  singularKeyVariants,
 } from "./lib/itemEmoji";
 import { normalizeItemName } from "./lib/itemText";
 import { enforceRateLimit } from "./lib/rateLimit";
@@ -15,6 +16,9 @@ import { cleanText } from "./lib/validation";
 
 const MAX_EMOJI_OVERRIDES = 1000;
 const MAX_PENDING_EMOJIS = 200;
+const MAX_FORGOTTEN_STATS = 500;
+const MAX_LIST_ITEM_MATCHES = 100;
+const MAX_LIST_ITEM_RESULTS = 30;
 
 const overrideValidator = v.object({
   _id: v.id("emojiOverrides"),
@@ -138,6 +142,64 @@ export const get = authedQuery({
 });
 
 /**
+ * Admin only: finds items already added to any list by name (to do or done),
+ * deduplicated by normalized text, with the emoji they currently display. This
+ * reaches items whose emoji was guessed from a keyword and that therefore
+ * never show up in the pending queue.
+ */
+export const searchListItems = authedQuery({
+  args: { search: v.string() },
+  returns: v.array(
+    v.object({
+      normalizedText: v.string(),
+      label: v.string(),
+      emoji: v.string(),
+      isCustom: v.boolean(),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    requireAdmin(ctx.user);
+    const search = args.search.trim().slice(0, 200);
+    if (!search) {
+      return [];
+    }
+    const [matches, overrides] = await Promise.all([
+      ctx.db
+        .query("items")
+        .withSearchIndex("search_text", (q) => q.search("text", search))
+        .take(MAX_LIST_ITEM_MATCHES),
+      loadOverridesMap(ctx),
+    ]);
+    const results = new Map<
+      string,
+      {
+        normalizedText: string;
+        label: string;
+        emoji: string;
+        isCustom: boolean;
+      }
+    >();
+    for (const item of matches) {
+      const normalizedText = normalizeItemName(item.text);
+      if (results.has(normalizedText)) {
+        continue;
+      }
+      const custom = lookupOverrideEmoji(item.text, overrides);
+      results.set(normalizedText, {
+        normalizedText,
+        label: item.text,
+        emoji: custom ?? matchDefaultEmoji(item.text) ?? DEFAULT_ITEM_EMOJI,
+        isCustom: custom !== undefined,
+      });
+      if (results.size >= MAX_LIST_ITEM_RESULTS) {
+        break;
+      }
+    }
+    return [...results.values()];
+  },
+});
+
+/**
  * Admin only: assigns a custom emoji to an item label (either overriding a
  * default emoji or resolving a pending unknown item).
  */
@@ -216,7 +278,11 @@ export const removeOverride = authedMutation({
   },
 });
 
-/** Admin only: dismisses a pending unknown item from the queue. */
+/**
+ * Admin only: dismisses a pending unknown item. The item is forgotten: it
+ * leaves the queue and its history in every group, so it is no longer
+ * suggested. Items already on a list stay there.
+ */
 export const dismissPending = authedMutation({
   args: { normalizedText: v.string() },
   returns: v.null(),
@@ -232,6 +298,18 @@ export const dismissPending = authedMutation({
       .unique();
     if (pending) {
       await ctx.db.delete("pendingEmojis", pending._id);
+    }
+    for (const key of [
+      normalizedText,
+      ...singularKeyVariants(normalizedText),
+    ]) {
+      const stats = await ctx.db
+        .query("itemStats")
+        .withIndex("by_normalizedText", (q) => q.eq("normalizedText", key))
+        .take(MAX_FORGOTTEN_STATS);
+      for (const stat of stats) {
+        await ctx.db.delete("itemStats", stat._id);
+      }
     }
     return null;
   },
