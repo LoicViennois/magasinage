@@ -1,7 +1,13 @@
 import { v } from "convex/values";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { appError } from "./lib/errors";
-import { authedMutation, authedQuery, requireAdmin } from "./lib/functions";
+import { requireMember } from "./lib/access";
+import {
+  authedMutation,
+  authedQuery,
+  requireAccount,
+  requireAdmin,
+} from "./lib/functions";
 import {
   DEFAULT_ITEM_EMOJI,
   buildOverrideMap,
@@ -17,8 +23,6 @@ import { cleanText } from "./lib/validation";
 const MAX_EMOJI_OVERRIDES = 1000;
 const MAX_PENDING_EMOJIS = 200;
 const MAX_FORGOTTEN_STATS = 500;
-const MAX_LIST_ITEM_MATCHES = 100;
-const MAX_LIST_ITEM_RESULTS = 30;
 
 const overrideValidator = v.object({
   _id: v.id("emojiOverrides"),
@@ -142,62 +146,58 @@ export const get = authedQuery({
 });
 
 /**
- * Admin only: finds items already added to any list by name (to do or done),
- * deduplicated by normalized text, with the emoji they currently display. This
- * reaches items whose emoji was guessed from a keyword and that therefore
- * never show up in the pending queue.
+ * Saves a custom emoji for an item label, shared by every group: it replaces
+ * any earlier custom emoji for that name and clears the matching pending rows.
  */
-export const searchListItems = authedQuery({
-  args: { search: v.string() },
-  returns: v.array(
-    v.object({
-      normalizedText: v.string(),
-      label: v.string(),
-      emoji: v.string(),
-      isCustom: v.boolean(),
-    }),
-  ),
-  handler: async (ctx, args) => {
-    requireAdmin(ctx.user);
-    const search = args.search.trim().slice(0, 200);
-    if (!search) {
-      return [];
+async function saveOverride(
+  ctx: MutationCtx,
+  rawLabel: string,
+  rawEmoji: string,
+) {
+  const label = cleanText(rawLabel, "Item", { max: 200 });
+  const emoji = cleanText(rawEmoji, "Emoji", { max: 16 });
+  const normalizedText = normalizeItemName(label);
+  const defaultEmoji = matchDefaultEmoji(label) ?? undefined;
+
+  const existing = await ctx.db
+    .query("emojiOverrides")
+    .withIndex("by_normalizedText", (q) =>
+      q.eq("normalizedText", normalizedText),
+    )
+    .unique();
+  if (existing) {
+    await ctx.db.patch("emojiOverrides", existing._id, {
+      label,
+      emoji,
+      defaultEmoji,
+    });
+  } else {
+    const saved = await ctx.db
+      .query("emojiOverrides")
+      .withIndex("by_normalizedText")
+      .take(MAX_EMOJI_OVERRIDES);
+    if (saved.length >= MAX_EMOJI_OVERRIDES) {
+      throw appError("CONFLICT", "The emoji catalog is full.");
     }
-    const [matches, overrides] = await Promise.all([
-      ctx.db
-        .query("items")
-        .withSearchIndex("search_text", (q) => q.search("text", search))
-        .take(MAX_LIST_ITEM_MATCHES),
-      loadOverridesMap(ctx),
-    ]);
-    const results = new Map<
-      string,
-      {
-        normalizedText: string;
-        label: string;
-        emoji: string;
-        isCustom: boolean;
-      }
-    >();
-    for (const item of matches) {
-      const normalizedText = normalizeItemName(item.text);
-      if (results.has(normalizedText)) {
-        continue;
-      }
-      const custom = lookupOverrideEmoji(item.text, overrides);
-      results.set(normalizedText, {
-        normalizedText,
-        label: item.text,
-        emoji: custom ?? matchDefaultEmoji(item.text) ?? DEFAULT_ITEM_EMOJI,
-        isCustom: custom !== undefined,
-      });
-      if (results.size >= MAX_LIST_ITEM_RESULTS) {
-        break;
-      }
+    await ctx.db.insert("emojiOverrides", {
+      normalizedText,
+      label,
+      emoji,
+      defaultEmoji,
+    });
+  }
+
+  const coveredByOverride = buildOverrideMap([{ normalizedText, emoji }]);
+  const pending = await ctx.db
+    .query("pendingEmojis")
+    .withIndex("by_lastSeenAt")
+    .take(MAX_PENDING_EMOJIS);
+  for (const row of pending) {
+    if (lookupOverrideEmoji(row.label, coveredByOverride) !== undefined) {
+      await ctx.db.delete("pendingEmojis", row._id);
     }
-    return [...results.values()];
-  },
-});
+  }
+}
 
 /**
  * Admin only: assigns a custom emoji to an item label (either overriding a
@@ -209,50 +209,28 @@ export const setOverride = authedMutation({
   handler: async (ctx, args) => {
     requireAdmin(ctx.user);
     await enforceRateLimit(ctx, "write", ctx.user._id);
-    const label = cleanText(args.label, "Item", { max: 200 });
-    const emoji = cleanText(args.emoji, "Emoji", { max: 16 });
-    const normalizedText = normalizeItemName(label);
-    const defaultEmoji = matchDefaultEmoji(label) ?? undefined;
+    await saveOverride(ctx, args.label, args.emoji);
+    return null;
+  },
+});
 
-    const existing = await ctx.db
-      .query("emojiOverrides")
-      .withIndex("by_normalizedText", (q) =>
-        q.eq("normalizedText", normalizedText),
-      )
-      .unique();
-    if (existing) {
-      await ctx.db.patch("emojiOverrides", existing._id, {
-        label,
-        emoji,
-        defaultEmoji,
-      });
-    } else {
-      const saved = await ctx.db
-        .query("emojiOverrides")
-        .withIndex("by_normalizedText")
-        .take(MAX_EMOJI_OVERRIDES);
-      if (saved.length >= MAX_EMOJI_OVERRIDES) {
-        throw appError("CONFLICT", "The emoji catalog is full.");
-      }
-      await ctx.db.insert("emojiOverrides", {
-        normalizedText,
-        label,
-        emoji,
-        defaultEmoji,
-      });
+/**
+ * Any member with an account (not a guest) changes the emoji of an item of
+ * their group from the list. The emoji is saved under the item's name, so it
+ * applies to every item of that name in every group.
+ */
+export const setItemEmoji = authedMutation({
+  args: { itemId: v.id("items"), emoji: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    requireAccount(ctx.user);
+    const item = await ctx.db.get("items", args.itemId);
+    if (!item) {
+      throw appError("NOT_FOUND", "Item not found.");
     }
-
-    const coveredByOverride = buildOverrideMap([{ normalizedText, emoji }]);
-    const pending = await ctx.db
-      .query("pendingEmojis")
-      .withIndex("by_lastSeenAt")
-      .take(MAX_PENDING_EMOJIS);
-    for (const row of pending) {
-      if (lookupOverrideEmoji(row.label, coveredByOverride) !== undefined) {
-        await ctx.db.delete("pendingEmojis", row._id);
-      }
-    }
-
+    await requireMember(ctx, item.groupId, ctx.user);
+    await enforceRateLimit(ctx, "write", ctx.user._id);
+    await saveOverride(ctx, item.text, args.emoji);
     return null;
   },
 });

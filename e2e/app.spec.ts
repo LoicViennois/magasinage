@@ -2015,7 +2015,7 @@ test("items get automatic emojis and only the admin manages the emoji catalog @E
   await open(user, "/account");
   await expect(user.getByRole("heading", { name: "Catalogue" })).toHaveCount(0);
 
-  // Regular user adds known and unknown items: emojis are shown passively, with no edit button.
+  // Regular user adds known and unknown items, each with an emoji.
   await open(user, "/");
   await createGroup(user, "Épicerie");
   await expect(
@@ -2025,38 +2025,40 @@ test("items get automatic emojis and only the admin manages the emoji catalog @E
 
   const unknownItem = `Truc inconnu ${Date.now()}`;
   await addItems(user, "Lait", "Œufs", unknownItem);
-  await expect(
-    user
+  const emojiOf = (page: Page, text: string, emoji: string) =>
+    page
       .getByRole("listitem")
-      .filter({ hasText: "Lait" })
-      .locator('[data-emoji="🥛"]'),
-  ).toBeVisible();
-  await expect(
-    user
-      .getByRole("listitem")
-      .filter({ hasText: "Œufs" })
-      .locator('[data-emoji="🥚"]'),
-  ).toBeVisible();
-  await expect(
-    user
-      .getByRole("listitem")
-      .filter({ hasText: unknownItem })
-      .locator('[data-emoji="🛒"]'),
-  ).toBeVisible();
-  await expect(user.getByRole("button", { name: /emoji/i })).toHaveCount(0);
+      .filter({ hasText: text })
+      .locator(`[data-emoji="${emoji}"]`);
+  await expect(emojiOf(user, "Lait", "🥛")).toBeVisible();
+  await expect(emojiOf(user, "Œufs", "🥚")).toBeVisible();
+  await expect(emojiOf(user, unknownItem, "🛒")).toBeVisible();
 
-  // Admin manages the catalog on /account.
+  // The user changes the emoji of "Lait" from the list.
+  await user
+    .getByRole("button", { name: "Changer l’emoji de « Lait » (🥛)" })
+    .click();
+  const milkPicker = user.getByRole("dialog", { name: "Emoji pour « Lait »" });
+  await expect(milkPicker).toBeVisible();
+  await expectNoA11yViolations(user);
+  await milkPicker.getByLabel("Chercher ou saisir un emoji").fill("coco");
+  await milkPicker.getByRole("button", { name: "Noix de coco (🥥)" }).click();
+  await expect(milkPicker).toBeHidden();
+  await expect(emojiOf(user, "Lait", "🥥")).toBeVisible();
+
+  // Admin sees "Lait" among the custom emojis, and the unknown item pending.
   await open(admin, "/account");
   const catalog = admin.getByRole("region", { name: "Catalogue" });
   await expect(catalog).toBeVisible();
   await expectNoA11yViolations(admin);
-
-  // Assign a custom emoji to the pending unknown item -> moves from "En attente" to "Emojis personnalisés".
   const pending = catalog.getByRole("region", { name: /En attente/ });
   const custom = catalog.getByRole("region", { name: /Emojis personnalisés/ });
-  const defaults = catalog.getByRole("region", { name: "Par défaut" });
-
+  await expect(
+    custom.getByRole("button", { name: "Changer l’emoji de « Lait » (🥥)" }),
+  ).toBeVisible();
   await expect(pending.getByText(unknownItem)).toBeVisible();
+
+  // Assigning an emoji to the pending item moves it to the custom emojis.
   await pending
     .getByRole("button", { name: `Attribuer un emoji à « ${unknownItem} »` })
     .click();
@@ -2070,54 +2072,18 @@ test("items get automatic emojis and only the admin manages the emoji catalog @E
   await expect(pending.getByText(unknownItem)).toHaveCount(0);
   await expect(custom.getByText(unknownItem)).toBeVisible();
 
-  // Search "Lait" in "Par défaut" and override its default emoji -> moves to "Emojis personnalisés".
-  await defaults.getByLabel("Rechercher un élément par défaut").fill("Lait");
-  await defaults
-    .getByRole("button", { name: "Changer l’emoji de « Lait » (🥛)" })
-    .click();
-  const milkPicker = admin.getByRole("dialog", {
-    name: "Emoji pour « Lait »",
-  });
-  await expect(milkPicker).toBeVisible();
-  await expectNoA11yViolations(admin);
-  await milkPicker.getByLabel("Chercher ou saisir un emoji").fill("coco");
-  await milkPicker.getByRole("button", { name: "Noix de coco (🥥)" }).click();
-  await expect(milkPicker).toBeHidden();
-  await expect(
-    defaults.getByRole("button", { name: "Changer l’emoji de « Lait » (🥛)" }),
-  ).toHaveCount(0);
-  await expect(
-    custom.getByRole("button", { name: "Changer l’emoji de « Lait » (🥥)" }),
-  ).toBeVisible();
-
-  // The user's shopping list updates in real time with both custom emojis.
+  // The user's list updates in real time.
   await open(user, groupUrl);
-  await expect(
-    user
-      .getByRole("listitem")
-      .filter({ hasText: "Lait" })
-      .locator('[data-emoji="🥥"]'),
-  ).toBeVisible();
-  await expect(
-    user
-      .getByRole("listitem")
-      .filter({ hasText: unknownItem })
-      .locator('[data-emoji="🍍"]'),
-  ).toBeVisible();
+  await expect(emojiOf(user, unknownItem, "🍍")).toBeVisible();
 
-  // Removing the "Lait" override restores the default emoji everywhere.
+  // Removing the "Lait" override restores its automatic emoji everywhere.
   await custom
     .getByRole("button", { name: "Retirer l’emoji personnalisé de « Lait »" })
     .click();
   await expect(
     custom.getByRole("button", { name: "Changer l’emoji de « Lait » (🥥)" }),
   ).toHaveCount(0);
-  await expect(
-    user
-      .getByRole("listitem")
-      .filter({ hasText: "Lait" })
-      .locator('[data-emoji="🥛"]'),
-  ).toBeVisible();
+  await expect(emojiOf(user, "Lait", "🥛")).toBeVisible();
 
   // Clean up the unknown item override as well.
   await custom
@@ -2162,7 +2128,7 @@ test("the item sheet keeps its field with a placeholder under three rows of sugg
   await expectNoA11yViolations(admin);
 });
 
-test("the admin finds a list item whose emoji was guessed and corrects it @EMJ-003", async ({
+test("a member corrects the emoji of an item from the list, a guest cannot @EMJ-005 @UI-002", async ({
   browser,
 }) => {
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
@@ -2174,33 +2140,51 @@ test("the admin finds a list item whose emoji was guessed and corrects it @EMJ-0
   const groupUrl = admin.url();
 
   // "souple" makes the app guess a wrong emoji for this item.
-  const word = `Reliure${Date.now()}`;
-  const itemName = `Classeur plastique souple ${word}`;
+  const itemName = `Classeur plastique souple ${Date.now()}`;
   await addItems(admin, itemName);
   await expect(itemsToDo(admin)).toHaveText([itemName]);
 
-  await open(admin, "/account");
-  const catalog = admin.getByRole("region", { name: "Catalogue" });
-  const listItems = catalog.getByRole("region", {
-    name: "Articles des listes",
-  });
-  await expect(listItems).toBeVisible();
-  await listItems.getByLabel("Rechercher un article des listes").fill(word);
-  const change = listItems.getByRole("button", {
-    name: new RegExp(`^Changer l’emoji de « ${itemName} » \\(`),
-  });
-  await expect(change).toBeVisible();
-  await expectNoA11yViolations(admin);
-
-  await change.click();
+  // A tap on its emoji opens the picker.
+  const row = admin.getByRole("listitem").filter({ hasText: itemName });
+  await row
+    .getByRole("button", {
+      name: new RegExp(`^Changer l’emoji de « ${itemName} » \\(`),
+    })
+    .click();
   const picker = admin.getByRole("dialog", {
     name: `Emoji pour « ${itemName} »`,
   });
+  await expect(picker).toBeVisible();
   await picker.getByLabel("Chercher ou saisir un emoji").fill("ananas");
   await picker.getByRole("button", { name: "Ananas (🍍)" }).click();
   await expect(picker).toBeHidden();
+  await expect(row.locator('[data-emoji="🍍"]')).toBeVisible();
 
-  // The corrected emoji shows in the list.
+  // The item is still checked with its checkbox, not by its emoji.
+  await expect(itemsToDo(admin)).toHaveText([itemName]);
+  await expectNoA11yViolations(admin);
+
+  // A guest of the group sees the new emoji but has no button to change it.
+  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await copyInviteLink(admin);
+  const guest = await newUserPage(browser);
+  await open(guest, inviteLink);
+  await guest.getByLabel("Votre prénom").fill("Gus");
+  await guest.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await expect(
+    guest
+      .getByRole("listitem")
+      .filter({ hasText: itemName })
+      .locator('[data-emoji="🍍"]'),
+  ).toBeVisible();
+  await expect(
+    guest.getByRole("button", { name: /Changer l’emoji/ }),
+  ).toHaveCount(0);
+
+  // The change is saved for the admin's next visit, and listed in the catalog.
   await open(admin, groupUrl);
   await expect(
     admin
@@ -2208,15 +2192,14 @@ test("the admin finds a list item whose emoji was guessed and corrects it @EMJ-0
       .filter({ hasText: itemName })
       .locator('[data-emoji="🍍"]'),
   ).toBeVisible();
-
-  // Clean up the override.
   await open(admin, "/account");
-  await admin
+  const removeOverride = admin
     .getByRole("region", { name: "Catalogue" })
     .getByRole("button", {
       name: `Retirer l’emoji personnalisé de « ${itemName} »`,
-    })
-    .click();
+    });
+  await expect(removeOverride).toBeVisible();
+  await removeOverride.click();
 });
 
 test("ignoring a pending item removes it from the suggestions @EMJ-004", async ({

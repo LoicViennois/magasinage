@@ -219,11 +219,8 @@ describe("item emojis", () => {
   });
 });
 
-describe("catalog search over list items", () => {
-  const errorCode = (code: string) =>
-    expect.objectContaining({ data: expect.objectContaining({ code }) });
-
-  test("admin finds items from every group, deduplicated, and fixes a wrong guess @EMJ-003", async () => {
+describe("changing an item's emoji from the list", () => {
+  test("a member fixes a wrong guess for every group, and the admin sees it in the catalog @EMJ-005 @EMJ-002", async () => {
     const t = setup();
     const admin = await createUser(t, "Admin", "admin");
     const bob = await createUser(t, "Bob", "user");
@@ -232,62 +229,101 @@ describe("catalog search over list items", () => {
     const groupB = await cleo.as.mutation(api.groups.create, { name: "B" });
 
     const name = "Classeur plastique souple 50 pages";
-    await bob.as.mutation(api.items.add, { groupId: groupA, text: name });
+    const itemId = await bob.as.mutation(api.items.add, {
+      groupId: groupA,
+      text: name,
+    });
     await cleo.as.mutation(api.items.add, {
       groupId: groupB,
       text: name.toUpperCase(),
     });
-    await cleo.as.mutation(api.items.add, { groupId: groupB, text: "Lait" });
-
-    const results = await admin.as.query(api.emojiCatalog.searchListItems, {
-      search: "classeur",
-    });
-    expect(results).toHaveLength(1);
-    expect(results[0]).toMatchObject({
-      normalizedText: "classeur plastique souple 50 pages",
-      emoji: matchDefaultEmoji(name),
-      isCustom: false,
-    });
-
-    // Done items stay searchable.
-    const list = await bob.as.query(api.items.list, { groupId: groupA });
-    await bob.as.mutation(api.items.setCompleted, {
-      itemId: list.active[0]._id,
-      completed: true,
-    });
     expect(
-      await admin.as.query(api.emojiCatalog.searchListItems, {
-        search: "classeur",
-      }),
-    ).toHaveLength(1);
+      (await bob.as.query(api.items.list, { groupId: groupA })).active[0]
+        ?.emoji,
+    ).toBe(matchDefaultEmoji(name));
 
-    await admin.as.mutation(api.emojiCatalog.setOverride, {
-      label: results[0].label,
+    await bob.as.mutation(api.emojiCatalog.setItemEmoji, {
+      itemId,
       emoji: "📁",
     });
-    const after = await admin.as.query(api.emojiCatalog.searchListItems, {
-      search: "classeur",
-    });
-    expect(after[0]).toMatchObject({ emoji: "📁", isCustom: true });
-    const listB = await cleo.as.query(api.items.list, { groupId: groupB });
-    expect(listB.active.find((i) => i.text === name.toUpperCase())?.emoji).toBe(
-      "📁",
-    );
-  });
-
-  test("an empty search returns nothing and only the admin can search @EMJ-003", async () => {
-    const t = setup();
-    const admin = await createUser(t, "Admin", "admin");
-    const bob = await createUser(t, "Bob", "user");
-    const groupId = await bob.as.mutation(api.groups.create, { name: "G" });
-    await bob.as.mutation(api.items.add, { groupId, text: "Classeur" });
 
     expect(
-      await admin.as.query(api.emojiCatalog.searchListItems, { search: "  " }),
-    ).toEqual([]);
+      (await bob.as.query(api.items.list, { groupId: groupA })).active[0]
+        ?.emoji,
+    ).toBe("📁");
+    // Same name in another group, and a future item with that name.
+    expect(
+      (await cleo.as.query(api.items.list, { groupId: groupB })).active[0]
+        ?.emoji,
+    ).toBe("📁");
+    await bob.as.mutation(api.items.add, { groupId: groupA, text: name });
+    expect(
+      (await bob.as.query(api.items.list, { groupId: groupA })).active.map(
+        (i) => i.emoji,
+      ),
+    ).toEqual(["📁", "📁"]);
+
+    const catalog = await admin.as.query(api.emojiCatalog.get, {});
+    expect(catalog.overrides).toMatchObject([
+      { label: name, emoji: "📁", defaultEmoji: matchDefaultEmoji(name) },
+    ]);
+  });
+
+  test("works for a done item and for the admin, and leaves the pending queue @EMJ-005 @EMJ-002", async () => {
+    const t = setup();
+    const admin = await createUser(t, "Admin", "admin");
+    const groupId = await admin.as.mutation(api.groups.create, { name: "G" });
+    const itemId = await admin.as.mutation(api.items.add, {
+      groupId,
+      text: "Truc inconnu",
+    });
+    expect(
+      (await admin.as.query(api.emojiCatalog.get, {})).pending,
+    ).toHaveLength(1);
+    await admin.as.mutation(api.items.setCompleted, {
+      itemId,
+      completed: true,
+    });
+
+    await admin.as.mutation(api.emojiCatalog.setItemEmoji, {
+      itemId,
+      emoji: "🎁",
+    });
+
+    expect(
+      (await admin.as.query(api.items.list, { groupId })).completed[0]?.emoji,
+    ).toBe("🎁");
+    const catalog = await admin.as.query(api.emojiCatalog.get, {});
+    expect(catalog.pending).toEqual([]);
+    expect(catalog.overrides).toMatchObject([
+      { normalizedText: "truc inconnu", emoji: "🎁" },
+    ]);
+  });
+
+  test("guests and people outside the group cannot change it @EMJ-005", async () => {
+    const t = setup();
+    const bob = await createUser(t, "Bob", "user");
+    const eve = await createUser(t, "Eve", "user");
+    const groupId = await bob.as.mutation(api.groups.create, { name: "G" });
+    const itemId = await bob.as.mutation(api.items.add, {
+      groupId,
+      text: "Lait",
+    });
+    const { token } = await bob.as.mutation(api.invitations.create, {
+      groupId,
+    });
+    const gus = await createUser(t, "Gus", "guest");
+    await gus.as.mutation(api.invitations.accept, { token });
+
     await expect(
-      bob.as.query(api.emojiCatalog.searchListItems, { search: "classeur" }),
-    ).rejects.toThrow(errorCode("FORBIDDEN"));
+      gus.as.mutation(api.emojiCatalog.setItemEmoji, { itemId, emoji: "🥥" }),
+    ).rejects.toEqual(errorCode("ACCOUNT_REQUIRED"));
+    await expect(
+      eve.as.mutation(api.emojiCatalog.setItemEmoji, { itemId, emoji: "🥥" }),
+    ).rejects.toEqual(errorCode("NOT_FOUND"));
+    expect(
+      (await bob.as.query(api.items.list, { groupId })).active[0]?.emoji,
+    ).toBe("🥛");
   });
 });
 

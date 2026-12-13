@@ -385,7 +385,7 @@ export const fr: Messages = {
   emojiCatalog: {
     sectionTitle: "Catalogue",
     sectionHint:
-      "Gérez les emojis attribués aux éléments de toutes les listes.",
+      "Les membres changent l’emoji d’un élément depuis la liste, pour toutes les listes. Ici, donnez un emoji aux éléments en attente, changez ou retirez les emojis personnalisés.",
     pendingTitle: (count: number) => `En attente (${count})`,
     pendingEmpty: "Aucun élément sans emoji par défaut en attente.",
     pendingCount: (count: number) =>
@@ -398,17 +398,6 @@ export const fr: Messages = {
     defaultEmojiHint: (emoji: string) => `Par défaut : ${emoji}`,
     removeOverride: (label: string) =>
       `Retirer l’emoji personnalisé de « ${label} »`,
-    listItemsTitle: "Articles des listes",
-    listItemsHint:
-      "Cherchez un élément déjà ajouté dans une liste pour changer son emoji.",
-    listItemsSearchLabel: "Rechercher un article des listes",
-    listItemsSearchPlaceholder: "Rechercher un article (classeur, veste…)",
-    listItemsEmpty: "Aucun article des listes ne correspond.",
-    defaultsTitle: "Par défaut",
-    searchLabel: "Rechercher un élément par défaut",
-    searchPlaceholder: "Rechercher un élément (lait, pain, pommes…)",
-    searchEmpty: "Aucun élément par défaut ne correspond.",
-    showMore: "Afficher plus d’éléments",
     overrideSaved: (label: string, emoji: string) =>
       `Emoji ${emoji} enregistré pour « ${label} »`,
     overrideRemoved: (label: string) =>

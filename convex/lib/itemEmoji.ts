@@ -1595,27 +1595,3 @@ export function filterEmojiCatalog(query: string): Array<EmojiEntry> {
     return entry.keywords.some((kw) => kw.includes(normalized));
   });
 }
-
-/** Filters default catalog items by label, English label, emoji, or keyword. */
-export function filterDefaultCatalogItems(
-  items: ReadonlyArray<DefaultCatalogItem>,
-  query: string,
-): Array<DefaultCatalogItem> {
-  const normalized = normalizeItemName(query);
-  if (!normalized) {
-    return [...items];
-  }
-  const trimmed = query.trim();
-  return items.filter((item) => {
-    if (item.emoji === trimmed) {
-      return true;
-    }
-    if (
-      item.normalizedText.includes(normalized) ||
-      normalizeItemName(item.labelEn).includes(normalized)
-    ) {
-      return true;
-    }
-    return item.keywords.some((kw) => kw.includes(normalized));
-  });
-}

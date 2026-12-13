@@ -89,55 +89,59 @@ Les tests lisent ce tableau : ajouter une ligne ajoute un cas de test.
 
 ## EMJ-002 — L'👑 _administrateur_ gère le catalogue d'emojis
 
-Seul l'👑 _administrateur_ peut personnaliser l'emoji d'un 🛒 _élément_, depuis
-la section « Catalogue » de sa page 👤 _compte_. Un simple 🙂 _utilisateur_ ou
-un 🎟️ _invité_ ne peut pas modifier l'emoji d'un 🛒 _élément_.
+Les emojis personnalisés (voir EMJ-005) forment un catalogue unique, partagé par
+tous les 👥 _groupes_. Seul l'👑 _administrateur_ le gère, depuis la section
+« Catalogue » de sa page 👤 _compte_. Un simple 🙂 _utilisateur_ ou un
+🎟️ _invité_ n'y a pas accès.
 
-- La section « Par défaut » liste les 🛒 _éléments_ dotés d'un emoji par défaut
-  et propose un champ de recherche.
-- Attribuer un emoji personnalisé à un 🛒 _élément_ qui en a déjà un par défaut
-  le déplace dans la section « Emojis personnalisés » et remplace son emoji
-  dans toutes les 📝 _listes_.
-- Tout 🛒 _élément_ ajouté sans emoji par défaut apparaît dans la section
+- La section « Emojis personnalisés » liste les emojis personnalisés.
+  L'👑 _administrateur_ peut en changer un, ce qui le remplace dans toutes les
+  📝 _listes_, ou le retirer, ce qui rétablit l'emoji attribué automatiquement.
+- Tout 🛒 _élément_ ajouté sans emoji reconnu apparaît dans la section
   « En attente » ; l'👑 _administrateur_ peut lui attribuer un emoji
   personnalisé, ce qui le déplace dans « Emojis personnalisés » et l'applique
   dans toutes les 📝 _listes_.
-- Retirer un emoji personnalisé rétablit l'emoji par défaut s'il en existe un.
+- Un 🛒 _élément_ qui reçoit un emoji personnalisé, y compris depuis une
+  📝 _liste_ (EMJ-005), quitte la section « En attente ».
 
 ```gherkin
-Scénario: L'👑 admin personnalise un emoji par défaut et un élément en attente
+Scénario: L'👑 admin personnalise un emoji et un élément en attente
   Étant donné que l'👑 admin a ajouté "Lait" et "Truc inconnu" à une 📝 liste
+  Et qu'un 🧑‍🤝‍🧑 membre a changé l'emoji de "Lait" depuis la 📝 liste
   Quand l'👑 admin ouvre la section « Catalogue » de son 👤 compte
-  Et attribue un emoji personnalisé à "Lait" depuis la section « Par défaut »
-  Et attribue un emoji personnalisé à "Truc inconnu" depuis la section « En attente »
-  Alors "Lait" et "Truc inconnu" apparaissent dans « Emojis personnalisés »
-  Et leurs nouveaux emojis s'affichent dans la 📝 liste
+  Alors "Lait" apparaît dans « Emojis personnalisés » et "Truc inconnu" dans « En attente »
+  Quand l'👑 admin attribue un emoji personnalisé à "Truc inconnu"
+  Alors "Truc inconnu" apparaît dans « Emojis personnalisés »
+  Et son nouvel emoji s'affiche dans la 📝 liste
+  Quand l'👑 admin retire l'emoji personnalisé de "Lait"
+  Alors "Lait" retrouve son emoji automatique dans la 📝 liste
 ```
 
 ## EMJ-003 — L'👑 _administrateur_ retrouve n'importe quel 🛒 _élément_ des 📝 _listes_
 
-L'emoji attribué automatiquement à un 🛒 _élément_ vient d'un mot de son nom :
-il peut être inadapté (un classeur « souple » reçoit l'emoji d'une soupe). Un
-🛒 _élément_ dont le nom exact n'est pas dans la section « Par défaut » doit
-donc rester atteignable depuis la section « Catalogue » de la page 👤 _compte_
-de l'👑 _administrateur_.
+Statut : obsolète depuis le 2026-12-13. Remplacée par EMJ-005.
 
-- La section « Articles des listes » propose un champ de recherche sur le nom
-  des 🛒 _éléments_ déjà ajoutés aux 📝 _listes_ de tous les 👥 _groupes_, à
-  faire ou faits, avec leur emoji actuel.
-- Chaque nom n'apparaît qu'une fois, sans tenir compte des majuscules ni des
-  accents, même s'il figure dans plusieurs 📝 _listes_.
-- Attribuer un emoji à un résultat l'enregistre comme emoji personnalisé et
-  l'applique dans toutes les 📝 _listes_, comme dans EMJ-002.
-- Seul l'👑 _administrateur_ peut faire cette recherche.
+## EMJ-005 — Un 🧑‍🤝‍🧑 _membre_ change l'emoji d'un 🛒 _élément_ depuis la 📝 _liste_
+
+L'emoji attribué automatiquement à un 🛒 _élément_ vient d'un mot de son nom :
+il peut être inadapté (un classeur « souple » reçoit l'emoji d'une soupe). Tout
+🧑‍🤝‍🧑 _membre_ d'un 👥 _groupe_ qui a un 👤 _compte_ (👑 _administrateur_ ou
+🙂 _utilisateur_) peut donc changer l'emoji d'un 🛒 _élément_ de la 📝 _liste_ de
+son 👥 _groupe_, à faire ou fait. Un 🎟️ _invité_ ne le peut pas, ni un
+🧑‍🤝‍🧑 _membre_ pour un 🛒 _élément_ d'un 👥 _groupe_ dont il ne fait pas partie.
+
+- Le nouvel emoji devient un emoji personnalisé (voir EMJ-002) : il s'applique
+  à tous les 🛒 _éléments_ de même nom, sans tenir compte des majuscules, des
+  accents ni du singulier ou du pluriel, dans toutes les 📝 _listes_ de tous
+  les 👥 _groupes_, y compris ceux ajoutés ensuite.
 
 ```gherkin
-Scénario: L'👑 admin corrige l'emoji d'un élément deviné à tort
-  Étant donné qu'un 🧑‍🤝‍🧑 membre a ajouté "Classeur plastique souple 50 pages" à une 📝 liste
-  Quand l'👑 admin cherche "classeur" dans la section « Articles des listes » de son 👤 compte
-  Et attribue un autre emoji au résultat
-  Alors le 🛒 élément affiche ce nouvel emoji dans la 📝 liste
-  Et il apparaît dans « Emojis personnalisés »
+Scénario: Un membre corrige l'emoji d'un élément deviné à tort
+  Étant donné qu'un 🧑‍🤝‍🧑 membre a ajouté "Classeur plastique souple" à la 📝 liste
+  Quand il change l'emoji de ce 🛒 élément depuis la 📝 liste
+  Alors le 🛒 élément affiche le nouvel emoji dans la 📝 liste
+  Et un autre 🧑‍🤝‍🧑 membre du 👥 groupe le voit aussi
+  Et l'👑 admin le retrouve dans « Emojis personnalisés »
 ```
 
 ## EMJ-004 — Ignorer un 🛒 _élément_ en attente l'oublie

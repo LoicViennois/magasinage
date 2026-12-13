@@ -37,19 +37,24 @@ const HAS_PICTOGRAPH = /\p{Extended_Pictographic}/u;
 
 /**
  * Trigger button + responsive picker (bottom sheet on phone, popover on
- * desktop) used in the admin catalog to assign or override an item's emoji.
+ * desktop) that changes an item's emoji, in the list and in the admin catalog.
  */
 export function ItemEmojiPicker({
   itemText,
   emoji,
   onSelect,
   triggerLabel,
+  triggerClassName,
+  disabled = false,
   allowSameEmoji = false,
 }: {
   itemText: string;
   emoji: string;
   onSelect: (emoji: string) => void;
   triggerLabel?: string;
+  /** Replaces the trigger's default size (`size-9`). */
+  triggerClassName?: string;
+  disabled?: boolean;
   allowSameEmoji?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -66,10 +71,13 @@ export function ItemEmojiPicker({
   const triggerButton = (
     <button
       type="button"
-      data-emoji={emoji}
       aria-label={label}
       title={label}
-      className="flex size-9 shrink-0 items-center justify-center rounded-xl transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
+      disabled={disabled}
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-xl transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none",
+        triggerClassName ?? "size-9",
+      )}
     >
       <span
         aria-hidden="true"
