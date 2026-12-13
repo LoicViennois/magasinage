@@ -53,7 +53,7 @@ export function makeProduce(random: Random, x: number, y: number): Produce {
     x: round(x),
     y: round(y),
     rotate: Math.round(random() * 70 - 35),
-    scale: round(0.9 + random() * 0.45),
+    scale: round(0.8 + random() * 0.35),
     opacity: round(0.55 + random() * 0.45),
     tint: roll < 0.55 ? "ink" : roll < 0.85 ? "green" : "citron",
   };

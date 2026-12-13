@@ -38,7 +38,7 @@
   --produce-ink: #15211c;
   --produce-green: #047857;
   --produce-citron: #b07d00;
-  --produce-opacity: 0.2;
+  --produce-opacity: 0.12;
 
   --background: var(--bg);
   --foreground: var(--ink);
@@ -95,7 +95,7 @@
   --produce-ink: #e8eeeb;
   --produce-green: #3dd68c;
   --produce-citron: #ffd23f;
-  --produce-opacity: 0.18;
+  --produce-opacity: 0.1;
 }
 
 @theme inline {
@@ -255,9 +255,9 @@
 
 @keyframes produce-drop {
   from {
-    opacity: 0.9;
-    stroke-width: 2.2;
-    transform: scale(2.2) rotate(-25deg);
+    opacity: 0.6;
+    stroke-width: 2;
+    transform: scale(1.8) rotate(-20deg);
   }
   to {
     opacity: var(--produce-opacity);

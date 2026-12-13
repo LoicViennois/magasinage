@@ -5,8 +5,8 @@ import type { Produce } from "#/lib/produce";
 // Two tiles of coprime sizes overlap, so the repeat never lines up into a
 // visible grid. Tapping the page's background drops a new piece there.
 const LAYERS = [
-  { id: "produce-a", size: 613, items: scatter(1987, 613, 12, 72) },
-  { id: "produce-b", size: 419, items: scatter(2026, 419, 4, 140) },
+  { id: "produce-a", size: 613, items: scatter(1987, 613, 10, 80) },
+  { id: "produce-b", size: 419, items: scatter(2026, 419, 3, 150) },
 ];
 
 const SVG_NS = "http://www.w3.org/2000/svg";
