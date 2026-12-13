@@ -20,9 +20,6 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-emerald-text underline-offset-4 hover:underline",
-        // Light controls sitting on the striped top bar.
-        awning:
-          "text-awning-foreground/85 hover:bg-white/15 hover:text-awning-foreground focus-visible:border-white focus-visible:ring-white/50 aria-expanded:bg-white/15 aria-expanded:text-awning-foreground",
       },
       size: {
         default:

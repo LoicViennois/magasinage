@@ -8,9 +8,8 @@ import { useAwningBackLink, useAwningTitle } from "./awning-title";
 import { HomeLink } from "./home-link";
 
 /**
- * The app's top bar, laid out like the other loicviennois.com apps (logo and
- * name, round icon buttons, the link home last) on the grocer's striped
- * awning. `children` are the controls on its right (theme, account),
+ * The app's top bar, like the other loicviennois.com apps: logo and name on
+ * frosted glass. `children` are the controls on its right (theme, account),
  * followed by the link to the other projects. A page can put its own title
  * there instead, with a way back (useSetAwningTitle).
  */
@@ -32,7 +31,7 @@ export function AwningHeader({ children }: { children?: ReactNode }) {
 function PageTitle({ title }: { title: string }) {
   const backLink = useAwningBackLink();
   const backClassName = buttonVariants({
-    variant: "awning",
+    variant: "ghost",
     size: "icon",
     className: "-ml-2 shrink-0",
   });
@@ -66,7 +65,7 @@ function Wordmark() {
   return (
     <Link
       to="/"
-      className="flex items-center gap-2.5 rounded-lg pr-1 outline-none focus-visible:ring-3 focus-visible:ring-white/60"
+      className="flex items-center gap-2.5 rounded-lg pr-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <BagMark />
       <span className="lettering text-lg leading-none sm:text-xl">
@@ -76,10 +75,14 @@ function Wordmark() {
   );
 }
 
-/** The bag from the app icon, drawn white to sit on the awning. */
+/** The bag from the app icon, in the app's accent. */
 function BagMark() {
   return (
-    <svg viewBox="80 70 352 352" className="size-7 shrink-0" aria-hidden="true">
+    <svg
+      viewBox="80 70 352 352"
+      className="size-7 shrink-0 text-primary"
+      aria-hidden="true"
+    >
       <path
         d="M188 188V154c0-37.6 30.4-68 68-68s68 30.4 68 68v34"
         fill="none"
@@ -94,7 +97,7 @@ function BagMark() {
       <path
         d="M196 312l42 42 82-88"
         fill="none"
-        stroke="var(--awning)"
+        stroke="var(--primary-foreground)"
         strokeWidth="34"
         strokeLinecap="round"
         strokeLinejoin="round"

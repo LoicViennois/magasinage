@@ -15,10 +15,10 @@ export function HomeLink() {
       href={homeUrl}
       aria-label={m.shell.moreProjects}
       title={m.shell.moreProjects}
-      className={buttonVariants({ variant: "awning", size: "icon" })}
+      className={buttonVariants({ variant: "ghost", size: "icon" })}
     >
       <svg viewBox="3 1.5 26 29" aria-hidden="true" className="size-6">
-        <circle cx="15.66" cy="20.3" r="4.8" className="fill-awning-accent" />
+        <circle cx="15.66" cy="20.3" r="4.8" className="fill-emerald-text" />
         <g
           fill="none"
           strokeWidth="2.6"
@@ -32,7 +32,7 @@ export function HomeLink() {
           <path
             d="M8.59 26.58A7.2 7.2 0 0 0 14.06 29.1L25.06 29.1"
             strokeDasharray="0.01 4"
-            className="stroke-awning-accent"
+            className="stroke-emerald-text"
           />
         </g>
       </svg>
