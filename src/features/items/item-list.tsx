@@ -883,35 +883,15 @@ function ActiveItems({
               aria-labelledby={headingId}
               className="space-y-1"
             >
-              <div className="flex items-center gap-1 pr-[calc(0.25rem+1px)] pl-[calc(1rem+1px)]">
-                <h3 id={headingId} className="min-w-0 flex-1">
-                  <button
-                    type="button"
-                    aria-expanded={expanded}
-                    aria-controls={listId}
-                    onClick={() => toggleStore(store._id)}
-                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg text-left outline-none hover:text-foreground/80 focus-visible:ring-3 focus-visible:ring-ring/50"
-                  >
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <StoreIconBadge className="size-5" />
-                      <span className="lettering truncate text-lg">
-                        {store.name} ({storeItems.length})
-                      </span>
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="flex size-11 shrink-0 items-center justify-center text-muted-foreground"
-                    >
-                      <ChevronRight
-                        className={cn(
-                          "size-5 transition-transform",
-                          expanded && "rotate-90",
-                        )}
-                      />
-                    </span>
-                  </button>
-                </h3>
-              </div>
+              <StoreHeader
+                storeId={store._id}
+                headingId={headingId}
+                listId={listId}
+                label={`${store.name} (${storeItems.length})`}
+                expanded={expanded}
+                onToggle={() => toggleStore(store._id)}
+                dropEnabled={activeDragId !== null && !expanded}
+              />
               <DroppableSortableList
                 id={listId}
                 containerKey={store._id}
@@ -993,6 +973,67 @@ function ActiveItems({
         }}
       />
     </DndContext>
+  );
+}
+
+function StoreHeader({
+  storeId,
+  headingId,
+  listId,
+  label,
+  expanded,
+  onToggle,
+  dropEnabled,
+}: {
+  storeId: Id<"stores">;
+  headingId: string;
+  listId: string;
+  label: string;
+  expanded: boolean;
+  onToggle: () => void;
+  dropEnabled: boolean;
+}) {
+  // A collapsed store has no visible rows, so its title takes the drop.
+  const { setNodeRef, isOver } = useDroppable({
+    id: storeDropId(storeId),
+    disabled: !dropEnabled,
+  });
+  return (
+    <div
+      ref={setNodeRef}
+      data-collapsed-store-drop={dropEnabled ? label : undefined}
+      className={cn(
+        "flex items-center gap-1 rounded-2xl pr-[calc(0.25rem+1px)] pl-[calc(1rem+1px)] transition-colors",
+        dropEnabled && "ring-2 ring-primary/20",
+        isOver && "bg-primary/10 ring-primary",
+      )}
+    >
+      <h3 id={headingId} className="min-w-0 flex-1">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={listId}
+          onClick={onToggle}
+          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg text-left outline-none hover:text-foreground/80 focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <span className="flex min-w-0 items-center gap-2.5">
+            <StoreIconBadge className="size-5" />
+            <span className="lettering truncate text-lg">{label}</span>
+          </span>
+          <span
+            aria-hidden="true"
+            className="flex size-11 shrink-0 items-center justify-center text-muted-foreground"
+          >
+            <ChevronRight
+              className={cn(
+                "size-5 transition-transform",
+                expanded && "rotate-90",
+              )}
+            />
+          </span>
+        </button>
+      </h3>
+    </div>
   );
 }
 
