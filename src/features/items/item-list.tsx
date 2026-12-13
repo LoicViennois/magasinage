@@ -1348,13 +1348,13 @@ function ItemRow({
       onRemove={removeWithUndo}
     >
       {/* Outside the drag zone: a tap changes the emoji, a long press on the
-          label moves the row. The -ml-3 keeps the emoji where it was. */}
+          label moves the row. */}
       {canChangeEmoji ? (
         <ItemEmojiPicker
           itemText={item.text}
           emoji={emoji}
           disabled={!live}
-          triggerClassName="-ml-3 size-11"
+          triggerClassName="h-11 w-9 justify-start"
           onSelect={(next) => {
             void setEmoji({ itemId: item._id, emoji: next }).catch(notifyError);
           }}
@@ -1363,7 +1363,7 @@ function ItemRow({
         <span
           aria-hidden="true"
           data-emoji={emoji}
-          className="-ml-3 flex size-11 shrink-0 items-center justify-center text-xl leading-none select-none before:content-[attr(data-emoji)]"
+          className="flex h-11 w-9 shrink-0 items-center text-xl leading-none select-none before:content-[attr(data-emoji)]"
         />
       )}
       <div
