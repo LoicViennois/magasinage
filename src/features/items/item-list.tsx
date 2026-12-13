@@ -1354,7 +1354,7 @@ function ItemRow({
           itemText={item.text}
           emoji={emoji}
           disabled={!live}
-          triggerClassName="h-11 w-9 justify-start"
+          triggerClassName="-ml-2 mr-1 h-11 px-2"
           onSelect={(next) => {
             void setEmoji({ itemId: item._id, emoji: next }).catch(notifyError);
           }}
@@ -1363,7 +1363,7 @@ function ItemRow({
         <span
           aria-hidden="true"
           data-emoji={emoji}
-          className="flex h-11 w-9 shrink-0 items-center text-xl leading-none select-none before:content-[attr(data-emoji)]"
+          className="-ml-2 mr-1 flex h-11 shrink-0 items-center px-2 text-xl leading-none select-none before:content-[attr(data-emoji)]"
         />
       )}
       <div
