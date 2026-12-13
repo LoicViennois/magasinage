@@ -87,22 +87,24 @@ Les tests lisent ce tableau : ajouter une ligne ajoute un cas de test.
 | Piles AA        | `🔋`  |
 | Truc inconnu    | `🛒`  |
 
-## EMJ-002 — L'👑 _administrateur_ gère le catalogue d'emojis
+## EMJ-002 — L'👑 _administrateur_ passe en revue les emojis personnalisés
 
-Les emojis personnalisés (voir EMJ-005) forment un catalogue unique, partagé par
-tous les 👥 _groupes_. Seul l'👑 _administrateur_ le gère, depuis la section
-« Catalogue » de sa page 👤 _compte_. Un simple 🙂 _utilisateur_ ou un
-🎟️ _invité_ n'y a pas accès.
+Tout 🧑‍🤝‍🧑 _membre_ qui a un 👤 _compte_ choisit l'emoji d'un 🛒 _élément_ depuis
+la 📝 _liste_ (EMJ-005) ; ce choix est un emoji personnalisé, commun à tous les
+👥 _groupes_. L'👑 _administrateur_ les passe en revue depuis la section
+« Catalogue » de sa page 👤 _compte_. Cette section n'existe que pour lui : un
+🙂 _utilisateur_ ou un 🎟️ _invité_ ne la voit pas.
 
-- La section « Emojis personnalisés » liste les emojis personnalisés.
-  L'👑 _administrateur_ peut en changer un, ce qui le remplace dans toutes les
-  📝 _listes_, ou le retirer, ce qui rétablit l'emoji attribué automatiquement.
+- La section « Emojis personnalisés » liste les emojis personnalisés,
+  quel que soit celui qui les a choisis. L'👑 _administrateur_ peut en changer
+  un, ce qui le remplace dans toutes les 📝 _listes_, ou le retirer, ce qui
+  rétablit l'emoji attribué automatiquement.
 - Tout 🛒 _élément_ ajouté sans emoji reconnu apparaît dans la section
-  « En attente » ; l'👑 _administrateur_ peut lui attribuer un emoji
-  personnalisé, ce qui le déplace dans « Emojis personnalisés » et l'applique
-  dans toutes les 📝 _listes_.
+  « En attente », tant qu'il n'a pas d'emoji personnalisé. L'👑 _administrateur_
+  peut lui en attribuer un, ce qui le déplace dans « Emojis personnalisés » et
+  l'applique dans toutes les 📝 _listes_.
 - Un 🛒 _élément_ qui reçoit un emoji personnalisé, y compris depuis une
-  📝 _liste_ (EMJ-005), quitte la section « En attente ».
+  📝 _liste_, quitte la section « En attente ».
 - Retirer l'emoji personnalisé d'un 🛒 _élément_ qui n'a pas d'emoji attribué
   automatiquement le remet dans la section « En attente ».
 
@@ -134,10 +136,11 @@ il peut être inadapté (un classeur « souple » reçoit l'emoji d'une soupe). 
 son 👥 _groupe_, à faire ou fait. Un 🎟️ _invité_ ne le peut pas, ni un
 🧑‍🤝‍🧑 _membre_ pour un 🛒 _élément_ d'un 👥 _groupe_ dont il ne fait pas partie.
 
-- Le nouvel emoji devient un emoji personnalisé (voir EMJ-002) : il s'applique
-  à tous les 🛒 _éléments_ de même nom, sans tenir compte des majuscules, des
-  accents ni du singulier ou du pluriel, dans toutes les 📝 _listes_ de tous
-  les 👥 _groupes_, y compris ceux ajoutés ensuite.
+- Le nouvel emoji devient un emoji personnalisé, que l'👑 _administrateur_
+  retrouve dans son « Catalogue » (EMJ-002). Il s'applique à tous les
+  🛒 _éléments_ de même nom, sans tenir compte des majuscules, des accents ni du
+  singulier ou du pluriel, dans toutes les 📝 _listes_ de tous les 👥 _groupes_,
+  y compris ceux ajoutés ensuite.
 
 ```gherkin
 Scénario: Un membre corrige l'emoji d'un élément deviné à tort
