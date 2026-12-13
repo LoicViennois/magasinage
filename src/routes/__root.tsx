@@ -19,6 +19,7 @@ import { ResilientConvexAuthProvider } from "#/features/auth/convex-auth-provide
 import { getAuth, getClientAuth } from "#/features/auth/session";
 import { setSessionHint } from "#/features/offline/storage";
 import { Toaster } from "#/components/ui/toast";
+import { ProduceField } from "#/components/app/produce-field";
 import { themeScript } from "#/features/theme/theme";
 
 export const Route = createRootRouteWithContext<{
@@ -114,6 +115,7 @@ function RootComponent() {
       client={context.convexQueryClient.convexClient}
       initialToken={context.token}
     >
+      <ProduceField />
       <Toaster>
         <Outlet />
       </Toaster>

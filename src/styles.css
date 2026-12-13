@@ -34,6 +34,11 @@
   /* Citron: initials and status stickers. */
   --citron: #ffd23f;
   --citron-foreground: #15211c;
+  /* The produce backdrop (components/app/produce-field.tsx). */
+  --produce-ink: #15211c;
+  --produce-green: #047857;
+  --produce-citron: #b07d00;
+  --produce-opacity: 0.2;
 
   --background: var(--bg);
   --foreground: var(--ink);
@@ -87,6 +92,10 @@
   --destructive-foreground: #ff8a6b;
   --input: #6e8279;
   --popover: #1b2622;
+  --produce-ink: #e8eeeb;
+  --produce-green: #3dd68c;
+  --produce-citron: #ffd23f;
+  --produce-opacity: 0.18;
 }
 
 @theme inline {
@@ -163,11 +172,12 @@
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground antialiased;
-  }
+  /* Only the root is painted, so the produce backdrop shows through the body. */
   html {
-    @apply font-sans;
+    @apply bg-background font-sans;
+  }
+  body {
+    @apply text-foreground antialiased;
   }
   button:not(:disabled, [aria-disabled="true"], [data-disabled]),
   [role="button"]:not(:disabled, [aria-disabled="true"], [data-disabled]),
@@ -204,6 +214,56 @@
   border-bottom: 1px solid var(--line);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
+}
+
+/* ---------- Produce backdrop (components/app/produce-field.tsx) ---------- */
+
+.produce-stall {
+  opacity: var(--produce-opacity);
+  transition: opacity 250ms;
+}
+
+.produce-ink,
+.produce-green,
+.produce-citron {
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.produce-ink {
+  stroke: var(--produce-ink);
+}
+
+.produce-green {
+  stroke: var(--produce-green);
+}
+
+.produce-citron {
+  stroke: var(--produce-citron);
+}
+
+/* A new piece lands on the stall: it pops in bright, then settles among the rest. */
+.produce-added {
+  stroke-opacity: var(--brightness);
+  opacity: var(--produce-opacity);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: produce-drop 1.2s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@keyframes produce-drop {
+  from {
+    opacity: 0.9;
+    stroke-width: 2.2;
+    transform: scale(2.2) rotate(-25deg);
+  }
+  to {
+    opacity: var(--produce-opacity);
+    stroke-width: 1.6;
+    transform: scale(1) rotate(0);
+  }
 }
 
 /* Crossed off the list with a straight pen line, drawn left to right once. */
