@@ -2202,6 +2202,48 @@ test("a member corrects the emoji of an item from the list, a guest cannot @EMJ-
   await removeOverride.click();
 });
 
+test("removing the custom emoji of an unknown item puts it back in pending @EMJ-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Garage");
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Garage" }),
+  ).toBeVisible();
+
+  const itemName = `Machin${Date.now()}`;
+  await addItems(admin, itemName);
+  await admin
+    .getByRole("button", {
+      name: new RegExp(`^Changer l’emoji de « ${itemName} » \\(`),
+    })
+    .click();
+  const picker = admin.getByRole("dialog", {
+    name: `Emoji pour « ${itemName} »`,
+  });
+  await picker.getByLabel("Chercher ou saisir un emoji").fill("ananas");
+  await picker.getByRole("button", { name: "Ananas (🍍)" }).click();
+  await expect(picker).toBeHidden();
+
+  // Given a custom emoji, the item leaves the pending section.
+  await open(admin, "/account");
+  const catalog = admin.getByRole("region", { name: "Catalogue" });
+  const pending = catalog.getByRole("region", { name: /En attente/ });
+  const custom = catalog.getByRole("region", { name: /Emojis personnalisés/ });
+  await expect(custom.getByText(itemName)).toBeVisible();
+  await expect(pending.getByText(itemName)).toHaveCount(0);
+
+  // Without it, nothing is guessed for the item: it is pending again.
+  await custom
+    .getByRole("button", {
+      name: `Retirer l’emoji personnalisé de « ${itemName} »`,
+    })
+    .click();
+  await expect(custom.getByText(itemName)).toHaveCount(0);
+  await expect(pending.getByText(itemName)).toBeVisible();
+});
+
 test("forgetting an item whose emoji was changed from the list removes it from the suggestions @EMJ-004", async ({
   browser,
 }) => {

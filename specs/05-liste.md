@@ -103,6 +103,8 @@ tous les 👥 _groupes_. Seul l'👑 _administrateur_ le gère, depuis la sectio
   dans toutes les 📝 _listes_.
 - Un 🛒 _élément_ qui reçoit un emoji personnalisé, y compris depuis une
   📝 _liste_ (EMJ-005), quitte la section « En attente ».
+- Retirer l'emoji personnalisé d'un 🛒 _élément_ qui n'a pas d'emoji attribué
+  automatiquement le remet dans la section « En attente ».
 
 ```gherkin
 Scénario: L'👑 admin personnalise un emoji et un élément en attente
@@ -115,6 +117,8 @@ Scénario: L'👑 admin personnalise un emoji et un élément en attente
   Et son nouvel emoji s'affiche dans la 📝 liste
   Quand l'👑 admin retire l'emoji personnalisé de "Lait"
   Alors "Lait" retrouve son emoji automatique dans la 📝 liste
+  Quand l'👑 admin retire l'emoji personnalisé de "Truc inconnu"
+  Alors "Truc inconnu" revient dans la section « En attente »
 ```
 
 ## EMJ-003 — L'👑 _administrateur_ retrouve n'importe quel 🛒 _élément_ des 📝 _listes_

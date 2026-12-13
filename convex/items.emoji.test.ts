@@ -436,6 +436,49 @@ describe("forgetting an item that has a custom emoji", () => {
   });
 });
 
+describe("removing a custom emoji", () => {
+  test("an item with no automatic emoji goes back to pending, one with a default does not @EMJ-002", async () => {
+    const t = setup();
+    const admin = await createUser(t, "Admin", "admin");
+    const bob = await createUser(t, "Bob", "user");
+    const groupId = await bob.as.mutation(api.groups.create, { name: "G" });
+    const truc = await bob.as.mutation(api.items.add, {
+      groupId,
+      text: "Truc inconnu",
+    });
+    const lait = await bob.as.mutation(api.items.add, {
+      groupId,
+      text: "Lait",
+    });
+    await bob.as.mutation(api.emojiCatalog.setItemEmoji, {
+      itemId: truc,
+      emoji: "🎁",
+    });
+    await bob.as.mutation(api.emojiCatalog.setItemEmoji, {
+      itemId: lait,
+      emoji: "🥥",
+    });
+    expect((await admin.as.query(api.emojiCatalog.get, {})).pending).toEqual(
+      [],
+    );
+
+    for (const normalizedText of ["truc inconnu", "lait"]) {
+      await admin.as.mutation(api.emojiCatalog.removeOverride, {
+        normalizedText,
+      });
+    }
+
+    const catalog = await admin.as.query(api.emojiCatalog.get, {});
+    expect(catalog.overrides).toEqual([]);
+    expect(catalog.pending).toEqual([
+      expect.objectContaining({
+        normalizedText: "truc inconnu",
+        label: "Truc inconnu",
+      }),
+    ]);
+  });
+});
+
 describe("finding a remembered item to forget it", () => {
   test("any suggested item can be found by name and forgotten, whatever its emoji @EMJ-004", async () => {
     const t = setup();
@@ -445,21 +488,14 @@ describe("finding a remembered item to forget it", () => {
     const groupA = await bob.as.mutation(api.groups.create, { name: "A" });
     const groupB = await cleo.as.mutation(api.groups.create, { name: "B" });
 
-    // Neither pending nor custom: its custom emoji was set, then removed.
+    // Neither pending nor custom: its emoji is guessed from "souple".
     const itemId = await bob.as.mutation(api.items.add, {
       groupId: groupA,
-      text: "Truc inconnu",
+      text: "Classeur souple",
     });
     await cleo.as.mutation(api.items.add, {
       groupId: groupB,
-      text: "TRUC INCONNU",
-    });
-    await bob.as.mutation(api.emojiCatalog.setItemEmoji, {
-      itemId,
-      emoji: "🎁",
-    });
-    await admin.as.mutation(api.emojiCatalog.removeOverride, {
-      normalizedText: "truc inconnu",
+      text: "CLASSEUR SOUPLE",
     });
     await bob.as.mutation(api.items.remove, { itemId });
     const catalog = await admin.as.query(api.emojiCatalog.get, {});
@@ -472,25 +508,27 @@ describe("finding a remembered item to forget it", () => {
           query,
         })
       ).map((s) => s.text);
-    expect(await suggested()).toContain("Truc inconnu");
+    expect(await suggested()).toContain("Classeur souple");
 
     // Found once, although both groups remember it.
     const found = await admin.as.query(api.emojiCatalog.searchHistory, {
-      search: "truc",
+      search: "classeur",
     });
     expect(found).toEqual([
       expect.objectContaining({
-        normalizedText: "truc inconnu",
-        emoji: "🛒",
+        normalizedText: "classeur souple",
+        emoji: matchDefaultEmoji("Classeur souple"),
       }),
     ]);
 
     await admin.as.mutation(api.emojiCatalog.forgetItem, {
       normalizedText: found[0].normalizedText,
     });
-    expect(await suggested()).not.toContain("Truc inconnu");
+    expect(await suggested()).not.toContain("Classeur souple");
     expect(
-      await admin.as.query(api.emojiCatalog.searchHistory, { search: "truc" }),
+      await admin.as.query(api.emojiCatalog.searchHistory, {
+        search: "classeur",
+      }),
     ).toEqual([]);
   });
 

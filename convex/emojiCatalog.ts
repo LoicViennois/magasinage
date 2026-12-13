@@ -72,26 +72,11 @@ export function resolveDisplayEmoji(
 }
 
 /**
- * Resolves the emoji for a newly added item. Uses the exact same override
- * lookup as `items.list` (including singular/plural matching). If neither a
- * global override nor a default catalog keyword matches, records the item in
- * `pendingEmojis` so the administrator can assign it a custom emoji.
+ * Records an item that has no recognised emoji in the pending queue, so the
+ * administrator can give it one or forget it. Counts it again when it is
+ * already queued.
  */
-export async function resolveItemEmojiForAdd(
-  ctx: MutationCtx,
-  text: string,
-): Promise<string> {
-  const overrides = await loadOverridesMap(ctx);
-  const overrideEmoji = lookupOverrideEmoji(text, overrides);
-  if (overrideEmoji !== undefined) {
-    return overrideEmoji;
-  }
-
-  const defaultEmoji = matchDefaultEmoji(text);
-  if (defaultEmoji !== null) {
-    return defaultEmoji;
-  }
-
+async function recordPending(ctx: MutationCtx, text: string) {
   const normalizedText = normalizeItemName(text);
   const pending = await ctx.db
     .query("pendingEmojis")
@@ -114,6 +99,30 @@ export async function resolveItemEmojiForAdd(
       lastSeenAt: now,
     });
   }
+}
+
+/**
+ * Resolves the emoji for a newly added item. Uses the exact same override
+ * lookup as `items.list` (including singular/plural matching). If neither a
+ * global override nor a default catalog keyword matches, records the item in
+ * `pendingEmojis` so the administrator can assign it a custom emoji.
+ */
+export async function resolveItemEmojiForAdd(
+  ctx: MutationCtx,
+  text: string,
+): Promise<string> {
+  const overrides = await loadOverridesMap(ctx);
+  const overrideEmoji = lookupOverrideEmoji(text, overrides);
+  if (overrideEmoji !== undefined) {
+    return overrideEmoji;
+  }
+
+  const defaultEmoji = matchDefaultEmoji(text);
+  if (defaultEmoji !== null) {
+    return defaultEmoji;
+  }
+
+  await recordPending(ctx, text);
 
   return DEFAULT_ITEM_EMOJI;
 }
@@ -285,7 +294,10 @@ export const setItemEmoji = authedMutation({
   },
 });
 
-/** Admin only: removes a custom emoji override, restoring any default emoji. */
+/**
+ * Admin only: removes a custom emoji override, restoring any default emoji,
+ * or putting the item back in the pending queue when it has none.
+ */
 export const removeOverride = authedMutation({
   args: { normalizedText: v.string() },
   returns: v.null(),
@@ -301,6 +313,10 @@ export const removeOverride = authedMutation({
       .unique();
     if (existing) {
       await ctx.db.delete("emojiOverrides", existing._id);
+      // With no automatic emoji to fall back on, the item is pending again.
+      if (matchDefaultEmoji(existing.label) === null) {
+        await recordPending(ctx, existing.label);
+      }
     }
     return null;
   },
