@@ -228,16 +228,19 @@ function useCollapsedStores() {
 
 /**
  * Adds items one after the other: after each one the field empties and
- * keeps the focus (and the phone keyboard) for the next. Below the field,
- * suggests common items and items often bought together with those already
- * on the list.
+ * keeps the focus (and the phone keyboard) for the next. Suggests common
+ * items and items often bought together with those already on the list:
+ * below the field, or above it (`suggestionsAbove`) so that, in a bottom
+ * sheet, the field stays right on top of the phone keyboard.
  */
 export function AddItemForm({
   groupId,
   autoFocus = false,
+  suggestionsAbove = false,
 }: {
   groupId: Id<"groups">;
   autoFocus?: boolean;
+  suggestionsAbove?: boolean;
 }) {
   const addItem = useMutation(api.items.add);
   // Saved data shown without network cannot be changed (spec UI-007).
@@ -288,95 +291,106 @@ export function AddItemForm({
       .slice(0, 10);
   const hasPaired = visibleSuggestions.some((s) => s.reason === "paired");
 
-  return (
-    <div className="flex flex-col gap-3">
-      <form onSubmit={(event) => void onSubmit(event)} className="flex gap-2">
-        <Label htmlFor="new-item" className="sr-only">
-          {m.items.addLabel}
-        </Label>
-        <Input
-          ref={input}
-          id="new-item"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          maxLength={200}
-          autoComplete="off"
-          autoFocus={autoFocus}
-          disabled={!live}
-          className="h-12"
-        />
-        <Button
-          type="submit"
-          size="lg"
-          disabled={pending || !live || !text.trim()}
-          // A press would move the focus to the button, and the phone keyboard
-          // would close then open again: the field keeps the focus instead.
-          onPointerDown={(event) => event.preventDefault()}
-          onMouseDown={(event) => event.preventDefault()}
-          className="text-sm"
-        >
-          <Plus aria-hidden="true" />
-          {m.items.add}
-        </Button>
-      </form>
-
-      {visibleSuggestions.length > 0 && (
-        <section
-          aria-label={m.items.suggestions.heading}
-          className="flex flex-col gap-2"
-        >
-          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span className="font-medium">{m.items.suggestions.heading}</span>
-            {hasPaired && (
-              <span className="inline-flex items-center gap-1">
+  const suggestionsNode = visibleSuggestions.length > 0 && (
+    <section
+      aria-label={m.items.suggestions.heading}
+      className="flex flex-col gap-2"
+    >
+      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span className="font-medium">{m.items.suggestions.heading}</span>
+        {hasPaired && (
+          <span className="inline-flex items-center gap-1">
+            <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
+            {m.items.suggestions.pairedHint}
+          </span>
+        )}
+      </div>
+      <div
+        className={cn(
+          "flex flex-wrap gap-2",
+          // Keeps the field and the heading in view above the keyboard.
+          suggestionsAbove &&
+            "-m-1 max-h-[min(14rem,30dvh)] overflow-y-auto p-1",
+        )}
+      >
+        {visibleSuggestions.map((suggestion) => {
+          const paired = suggestion.reason === "paired";
+          return (
+            <button
+              key={suggestion.text}
+              type="button"
+              disabled={pending}
+              aria-label={m.items.suggestions.add(suggestion.text)}
+              onPointerDown={(event) => event.preventDefault()}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() =>
+                void submitValue(suggestion.text, query.length > 0)
+              }
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
+                paired
+                  ? "border-primary/40 bg-secondary font-medium text-secondary-foreground hover:bg-secondary/80"
+                  : "border-border bg-card text-foreground hover:bg-accent",
+              )}
+            >
+              {paired && (
                 <Sparkles
                   aria-hidden="true"
-                  className="size-3.5 text-primary"
+                  className="size-3.5 shrink-0 text-primary"
                 />
-                {m.items.suggestions.pairedHint}
+              )}
+              <span
+                aria-hidden="true"
+                className="shrink-0 text-base leading-none"
+              >
+                {suggestion.emoji}
               </span>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {visibleSuggestions.map((suggestion) => {
-              const paired = suggestion.reason === "paired";
-              return (
-                <button
-                  key={suggestion.text}
-                  type="button"
-                  disabled={pending}
-                  aria-label={m.items.suggestions.add(suggestion.text)}
-                  onPointerDown={(event) => event.preventDefault()}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() =>
-                    void submitValue(suggestion.text, query.length > 0)
-                  }
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
-                    paired
-                      ? "border-primary/40 bg-secondary font-medium text-secondary-foreground hover:bg-secondary/80"
-                      : "border-border bg-card text-foreground hover:bg-accent",
-                  )}
-                >
-                  {paired && (
-                    <Sparkles
-                      aria-hidden="true"
-                      className="size-3.5 shrink-0 text-primary"
-                    />
-                  )}
-                  <span
-                    aria-hidden="true"
-                    className="shrink-0 text-base leading-none"
-                  >
-                    {suggestion.emoji}
-                  </span>
-                  <span>{suggestion.text}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
+              <span>{suggestion.text}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+
+  const formNode = (
+    <form onSubmit={(event) => void onSubmit(event)} className="flex gap-2">
+      <Label htmlFor="new-item" className="sr-only">
+        {m.items.addLabel}
+      </Label>
+      <Input
+        ref={input}
+        id="new-item"
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        placeholder={m.items.placeholder}
+        maxLength={200}
+        autoComplete="off"
+        autoFocus={autoFocus}
+        disabled={!live}
+        className="h-12"
+      />
+      <Button
+        type="submit"
+        size="lg"
+        disabled={pending || !live || !text.trim()}
+        // A press would move the focus to the button, and the phone keyboard
+        // would close then open again: the field keeps the focus instead.
+        onPointerDown={(event) => event.preventDefault()}
+        onMouseDown={(event) => event.preventDefault()}
+        className="text-sm"
+      >
+        <Plus aria-hidden="true" />
+        {m.items.add}
+      </Button>
+    </form>
+  );
+
+  return (
+    <div className="flex flex-col gap-3">
+      {suggestionsAbove && suggestionsNode}
+      {formNode}
+      {!suggestionsAbove && suggestionsNode}
     </div>
   );
 }

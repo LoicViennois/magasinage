@@ -2127,6 +2127,28 @@ test("items get automatic emojis and only the admin manages the emoji catalog @E
     .click();
 });
 
+test("the item sheet keeps its field with a placeholder under the suggestions, like the store sheet", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Champ bas");
+  await admin.getByRole("button", { name: "Ajouter un élément" }).click();
+  const sheet = admin.getByRole("dialog", { name: "Ajouter un élément" });
+  const field = sheet.getByLabel("Élément", { exact: true });
+  await expect(field).toHaveAttribute("placeholder", "Nom de l'élément");
+  const suggestions = sheet.getByRole("region", { name: "Suggestions" });
+  await expect(suggestions).toBeVisible();
+  const suggestionsBox = await suggestions.boundingBox();
+  const fieldBox = await field.boundingBox();
+  expect(suggestionsBox).not.toBeNull();
+  expect(fieldBox).not.toBeNull();
+  expect(suggestionsBox!.y + suggestionsBox!.height).toBeLessThanOrEqual(
+    fieldBox!.y,
+  );
+  await expectNoA11yViolations(admin);
+});
+
 test("hitting + suggests common items, excludes active ones, and prioritizes items bought together @SUG-001 @SUG-002 @UI-002", async ({
   browser,
 }) => {

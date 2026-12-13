@@ -197,6 +197,7 @@ export const en = {
   },
   items: {
     addLabel: "Item",
+    placeholder: "Item name",
     addTitle: "Add an item",
     add: "Add",
     empty: "Nothing on the list.",
