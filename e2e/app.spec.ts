@@ -114,6 +114,22 @@ test.describe("signed out", () => {
       .getByRole("link", { name: "D’autres projets de Loïc Viennois" });
     await expect(link).toHaveAttribute("href", "https://www.loicviennois.com/");
   });
+
+  test("tapping the page's background drops produce there @UI-014", async ({
+    page,
+  }) => {
+    await open(page, "/login");
+    await expect(page.getByTestId("produce-field")).toBeAttached();
+    const added = page.getByTestId("added-produce").locator("path");
+    await expect(added).toHaveCount(0);
+
+    const viewport = page.viewportSize()!;
+    await page.mouse.click(viewport.width / 2, viewport.height - 40);
+    await expect(added).toHaveCount(1);
+
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(added).toHaveCount(1);
+  });
 });
 
 test("the account page puts its title on the awning", async ({ browser }) => {

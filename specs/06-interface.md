@@ -215,3 +215,20 @@ Scénario: Rita découvre les autres projets
   Alors elle voit le lien « D’autres projets de Loïc Viennois »
   Et il mène à https://www.loicviennois.com/
 ```
+
+## UI-014 — Un étal de fruits et légumes en fond de page
+
+Comme le ciel étoilé de loicviennois.com, chaque page a son fond : de petits
+dessins de fruits et légumes, discrets, toujours aux mêmes places. Toucher le
+fond de la page, hors de tout contrôle, y dépose un nouveau dessin, qui
+apparaît en grand puis se fond parmi les autres. Toucher un contrôle n'en
+dépose aucun.
+
+```gherkin
+Scénario: Rita tapote le fond de la page
+  Étant donné que Rita a ouvert la page de connexion
+  Quand elle touche le fond de la page, sous le formulaire
+  Alors un nouveau dessin apparaît sous son doigt
+  Quand elle touche le bouton « Se connecter »
+  Alors aucun nouveau dessin n'apparaît
+```
