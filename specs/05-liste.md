@@ -213,10 +213,21 @@ zone « Nouveau magasin » apparaissent en bas de la 📝 _liste_ pour y dépose
 l'🛒 _élément_ (en nommant le nouveau 🏪 _magasin_ au dépôt).
 
 - Le 🏪 _magasin_ créé ainsi suit les mêmes règles (50 au plus, noms uniques).
+- Un 🛒 _élément_ peut aussi être déposé sur le titre d'un 🏪 _magasin_ replié :
+  il rejoint ce 🏪 _magasin_, en dernière place, sans le déplier.
 
 ```gherkin
 Scénario: Gus crée la boulangerie en y déposant le pain
   Étant donné que la 📝 liste contient "Lait" et "Pain"
   Quand Gus dépose "Pain" sur la zone "Nouveau magasin" et saisit "Boulangerie"
   Alors la 📝 liste affiche "Lait", puis le 🏪 magasin "Boulangerie" contenant "Pain"
+```
+
+```gherkin
+Scénario: Gus dépose le beurre sur la boulangerie repliée
+  Étant donné que la 📝 liste contient "Beurre" et le 🏪 magasin "Boulangerie" replié contenant "Pain"
+  Quand Gus dépose "Beurre" sur le titre de "Boulangerie"
+  Alors la 📝 liste n'affiche plus "Beurre" hors 🏪 magasin
+  Et le titre du 🏪 magasin "Boulangerie" indique 2 🛒 éléments
+  Et "Boulangerie" reste repliée
 ```

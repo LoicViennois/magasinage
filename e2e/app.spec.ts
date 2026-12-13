@@ -2245,7 +2245,7 @@ test("hitting + suggests common items, excludes active ones, and prioritizes ite
 async function dragToStoreDropZone(
   page: Page,
   handle: Locator,
-  targetName: string,
+  target: string | Locator,
 ) {
   const start = await handle.boundingBox();
   expect(start).toBeTruthy();
@@ -2266,7 +2266,10 @@ async function dragToStoreDropZone(
   // A finger rests a moment on a row before the row follows it.
   await page.waitForTimeout(400);
   await touch("touchMove", x, y + 12);
-  const dropZone = page.locator(`[data-empty-store-drop="${targetName}"]`);
+  const dropZone =
+    typeof target === "string"
+      ? page.locator(`[data-empty-store-drop="${target}"]`)
+      : target;
   await expect(dropZone).toBeVisible();
   const box = await dropZone.boundingBox();
   expect(box).toBeTruthy();
@@ -2394,6 +2397,52 @@ test("stores appear dynamically on drag, reorder with items, and remember item s
     storeSection.getByRole("checkbox", { name: "Baguette" }),
   ).toBeVisible();
   await expect(storeSection.locator("svg.lucide-store")).toBeVisible();
+  await expectNoA11yViolations(admin);
+});
+
+test("dropping an item on a collapsed store title moves it there without expanding @MAG-004", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Magasin replie");
+
+  await addItems(admin, "Pain", "Beurre");
+  await dragToStoreDropZone(
+    admin,
+    admin.getByRole("button", { name: "Déplacer « Pain »" }),
+    "Nouveau magasin",
+  );
+  const newStoreDialog = admin.getByRole("dialog", { name: "Nouveau magasin" });
+  await expect(newStoreDialog).toBeVisible();
+  await newStoreDialog.getByLabel("Nom du magasin").fill("Boulangerie");
+  await newStoreDialog.getByRole("button", { name: "Créer" }).click();
+  await expect(newStoreDialog).toBeHidden();
+
+  const storeSection = admin.getByRole("region", { name: "Boulangerie" });
+  const toggle = storeSection.getByRole("button", { name: "Boulangerie (1)" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await admin.waitForTimeout(400);
+
+  await dragToStoreDropZone(
+    admin,
+    admin.getByRole("button", { name: "Déplacer « Beurre »" }),
+    toggle,
+  );
+
+  await expect(
+    storeSection.getByRole("button", { name: "Boulangerie (2)" }),
+  ).toHaveAttribute("aria-expanded", "false");
+  await expect(
+    admin.getByRole("button", { name: "Déplacer « Beurre »" }),
+  ).toBeHidden();
+  await storeSection.getByRole("button", { name: "Boulangerie (2)" }).click();
+  await expect(storeSection.getByRole("checkbox")).toHaveCount(2);
+  await expect(storeSection.getByRole("checkbox").last()).toHaveAccessibleName(
+    "Beurre",
+  );
   await expectNoA11yViolations(admin);
 });
 
