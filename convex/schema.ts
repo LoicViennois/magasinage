@@ -36,6 +36,10 @@ export default defineSchema({
     groupId: v.id("groups"),
     userId: v.id("users"),
     role: roleValidator,
+    // Index in the member color palette, different for each member of the
+    // group while colors last. Memberships from before colors existed have
+    // none until `fillMemberColors` runs.
+    color: v.optional(v.number()),
   })
     .index("by_groupId_and_userId", ["groupId", "userId"])
     .index("by_userId", ["userId"]),

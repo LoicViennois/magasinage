@@ -271,6 +271,7 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
                         <PersonAvatar
                           name={member.name}
                           image={member.image}
+                          color={member.color}
                           className="size-9"
                         />
                         <div className="min-w-0 flex-1">

@@ -9,6 +9,7 @@ import {
   getUser,
   requireAccount,
 } from "./lib/functions";
+import { insertMembership } from "./lib/memberColors";
 import { enforceRateLimit } from "./lib/rateLimit";
 import { generateToken } from "./lib/tokens";
 
@@ -153,7 +154,7 @@ export const accept = authedMutation({
     const existing = await getMembership(ctx, group._id, ctx.user._id);
     if (!existing) {
       await assertCanJoin(ctx, group._id, ctx.user._id);
-      await ctx.db.insert("memberships", {
+      await insertMembership(ctx, {
         groupId: group._id,
         userId: ctx.user._id,
         role: "member",
