@@ -244,7 +244,7 @@ export function ExpenseDetailModal({
               <ExpenseIconBadge className="size-12" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-lg font-bold">{displayed.label}</p>
-                <p className="lettering text-2xl leading-tight text-primary tabular-nums">
+                <p className="font-digits text-2xl leading-tight font-bold text-emerald-text">
                   {formatMinorAmount(displayed.amountMinor, currency, locale)}
                 </p>
               </div>

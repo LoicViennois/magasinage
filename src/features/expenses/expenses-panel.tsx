@@ -265,7 +265,7 @@ export function ExpensesPanel({ group }: { group: Group }) {
                       </div>
                       <span
                         className={cn(
-                          "shrink-0 font-semibold tabular-nums",
+                          "shrink-0 font-semibold font-digits",
                           isSettlement
                             ? "text-muted-foreground"
                             : "text-foreground",

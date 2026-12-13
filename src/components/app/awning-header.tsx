@@ -5,21 +5,24 @@ import { buttonVariants } from "#/components/ui/button";
 import { appConfig } from "#/config";
 import { m } from "#/i18n";
 import { useAwningBackLink, useAwningTitle } from "./awning-title";
+import { HomeLink } from "./home-link";
 
 /**
- * The app's storefront: a striped awning with the shop's name on it.
- * `children` are the controls on its right (theme, account). A page can
- * put its own title there instead, with a way back (useSetAwningTitle).
+ * The app's top bar, like the other loicviennois.com apps: logo and name on
+ * frosted glass. `children` are the controls on its right (theme, account),
+ * followed by the link to the other projects. A page can put its own title
+ * there instead, with a way back (useSetAwningTitle).
  */
 export function AwningHeader({ children }: { children?: ReactNode }) {
   const title = useAwningTitle();
   return (
-    <header className="awning sticky top-0 z-20">
-      <div className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-4 px-4">
+    <header className="app-bar sticky top-0 z-20">
+      <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-4">
         {title === null ? <Wordmark /> : <PageTitle title={title} />}
-        {children && (
-          <div className="flex shrink-0 items-center gap-1">{children}</div>
-        )}
+        <div className="flex shrink-0 items-center sm:gap-1">
+          {children}
+          <HomeLink />
+        </div>
       </div>
     </header>
   );
@@ -28,7 +31,7 @@ export function AwningHeader({ children }: { children?: ReactNode }) {
 function PageTitle({ title }: { title: string }) {
   const backLink = useAwningBackLink();
   const backClassName = buttonVariants({
-    variant: "awning",
+    variant: "ghost",
     size: "icon",
     className: "-ml-2 shrink-0",
   });
@@ -49,10 +52,9 @@ function PageTitle({ title }: { title: string }) {
           <ArrowLeft aria-hidden="true" className="size-6" />
         </Link>
       )}
-      {/* Trimmed to its capitals, so they sit in the middle of the bar,
-          at the same height as the app name. The even padding gives the
-          accents and descenders room inside the truncating box. */}
-      <h1 className="-my-[0.3em] min-w-0 truncate py-[0.3em] lettering text-[1.85rem] leading-none [text-box:trim-both_cap_alphabetic]">
+      {/* The even padding gives the accents and descenders room inside
+          the truncating box. */}
+      <h1 className="-my-[0.3em] min-w-0 truncate py-[0.3em] lettering text-lg leading-none sm:text-xl">
         {title}
       </h1>
     </div>
@@ -63,21 +65,24 @@ function Wordmark() {
   return (
     <Link
       to="/"
-      className="flex items-center gap-2 rounded-lg pr-1 lettering text-[1.85rem] leading-none outline-none focus-visible:ring-3 focus-visible:ring-white/60"
+      className="flex items-center gap-2.5 rounded-lg pr-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <BagMark />
-      {/* Trimmed to its capitals, so they sit in the middle of the bar. */}
-      <span className="[text-box:trim-both_cap_alphabetic]">
+      <span className="lettering text-lg leading-none sm:text-xl">
         {appConfig.name}
       </span>
     </Link>
   );
 }
 
-/** The bag from the app icon, drawn white to sit on the awning. */
+/** The bag from the app icon, in the app's accent. */
 function BagMark() {
   return (
-    <svg viewBox="80 70 352 352" className="size-8 shrink-0" aria-hidden="true">
+    <svg
+      viewBox="80 70 352 352"
+      className="size-7 shrink-0 text-primary"
+      aria-hidden="true"
+    >
       <path
         d="M188 188V154c0-37.6 30.4-68 68-68s68 30.4 68 68v34"
         fill="none"
@@ -92,7 +97,7 @@ function BagMark() {
       <path
         d="M196 312l42 42 82-88"
         fill="none"
-        stroke="var(--awning)"
+        stroke="var(--primary-foreground)"
         strokeWidth="34"
         strokeLinecap="round"
         strokeLinejoin="round"

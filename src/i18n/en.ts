@@ -142,6 +142,7 @@ export const en = {
     home: "Home",
     build: "Version",
     skipToContent: "Skip to content",
+    moreProjects: "More projects by Loïc Viennois",
   },
   groups: {
     title: "Your groups",

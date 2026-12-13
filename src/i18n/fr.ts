@@ -146,6 +146,7 @@ export const fr: Messages = {
     home: "Accueil",
     build: "Version",
     skipToContent: "Aller au contenu",
+    moreProjects: "D’autres projets de Loïc Viennois",
   },
   groups: {
     title: "Vos groupes",
