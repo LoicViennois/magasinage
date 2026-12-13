@@ -138,7 +138,7 @@ test("the account menu shows the running build @UI-009 @UI-002", async ({
   await expect(build).toBeVisible();
   await expect(build).toHaveAttribute(
     "href",
-    /^https:\/\/github\.com\/LoicViennois\/magasinage\/commit\/[0-9a-f]{40}$/,
+    "https://github.com/LoicViennois/magasinage/commits/main",
   );
   await expectNoA11yViolations(page);
 });

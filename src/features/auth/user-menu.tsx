@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
 import { m } from "#/i18n";
-import { commitSha, commitUrl, shortSha } from "#/lib/build-info";
+import { commitSha, historyUrl, shortSha } from "#/lib/build-info";
 import { useSignOut } from "./use-sign-out";
 
 export function UserMenu() {
@@ -63,7 +63,7 @@ export function UserMenu() {
         <DropdownMenuItem
           render={
             <a
-              href={commitUrl}
+              href={historyUrl}
               title={commitSha}
               target="_blank"
               rel="noopener"

@@ -154,15 +154,16 @@ attendant, la page ouverte continue de fonctionner avec sa version.
 ## UI-009 — Le numéro de build est visible
 
 Le menu du 👤 _compte_ affiche le numéro de la version de l'app qui tourne :
-« Version » suivi des 7 premiers caractères du commit déployé. Il mène à ce
-commit sur GitHub, pour savoir exactement quel code est en ligne.
+« Version » suivi des 7 premiers caractères du commit déployé. Il mène à
+l'historique de la branche principale sur GitHub, pour retrouver ce commit et
+voir ce qui a été livré depuis.
 
 ```gherkin
 Scénario : vérifier la version en ligne
   Étant donné que je suis connecté
   Quand j'ouvre le menu du 👤 compte
   Alors je vois « Version » suivi du numéro de build
-  Et il mène au commit correspondant sur GitHub
+  Et il mène à l'historique de la branche principale sur GitHub
 ```
 
 ## UI-010 — L'écran de lancement est vert, quel que soit le thème
