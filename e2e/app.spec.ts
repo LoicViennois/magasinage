@@ -105,6 +105,15 @@ test.describe("signed out", () => {
     await page.getByRole("menuitemradio", { name: "Système" }).click();
     await expect(html).toHaveClass(/\bdark\b/);
   });
+  test("the top bar links to the author's other projects @UI-013", async ({
+    page,
+  }) => {
+    await open(page, "/login");
+    const link = page
+      .getByRole("banner")
+      .getByRole("link", { name: "D’autres projets de Loïc Viennois" });
+    await expect(link).toHaveAttribute("href", "https://www.loicviennois.com/");
+  });
 });
 
 test("the account page puts its title on the awning", async ({ browser }) => {
