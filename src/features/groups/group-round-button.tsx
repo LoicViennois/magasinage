@@ -220,7 +220,7 @@ export function GroupRoundButton({
       ) : tab === "stores" ? (
         <AddStoreForm groupId={group._id} autoFocus />
       ) : (
-        <AddItemForm groupId={group._id} autoFocus />
+        <AddItemForm groupId={group._id} autoFocus suggestionsAbove />
       )}
     </AddSheet>
   );

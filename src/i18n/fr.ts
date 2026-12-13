@@ -203,6 +203,7 @@ export const fr: Messages = {
   },
   items: {
     addLabel: "Élément",
+    placeholder: "Nom de l'élément",
     addTitle: "Ajouter un élément",
     add: "Ajouter",
     empty: "La liste est vide.",

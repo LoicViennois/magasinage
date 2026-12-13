@@ -2127,6 +2127,41 @@ test("items get automatic emojis and only the admin manages the emoji catalog @E
     .click();
 });
 
+test("the item sheet keeps its field with a placeholder under three rows of suggestions, like the store sheet", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Champ bas");
+  await admin.getByRole("button", { name: "Ajouter un élément" }).click();
+  const sheet = admin.getByRole("dialog", { name: "Ajouter un élément" });
+  const field = sheet.getByLabel("Élément", { exact: true });
+  await expect(field).toHaveAttribute("placeholder", "Nom de l'élément");
+  const suggestions = sheet.getByRole("region", { name: "Suggestions" });
+  await expect(suggestions).toBeVisible();
+  await expect
+    .poll(async () => {
+      // The sheet may still be sliding or growing: measure both together.
+      const above = await suggestions.boundingBox();
+      const below = await field.boundingBox();
+      return above && below ? below.y - (above.y + above.height) : -1;
+    })
+    .toBeGreaterThanOrEqual(0);
+  // Three rows of suggestions, no more and no less: the others are hidden.
+  const rows = async () => {
+    const tops = new Set<number>();
+    for (const chip of await suggestions.getByRole("button").all()) {
+      const box = await chip.boundingBox();
+      if (box) {
+        tops.add(Math.round(box.y));
+      }
+    }
+    return tops.size;
+  };
+  await expect.poll(rows).toBe(3);
+  await expectNoA11yViolations(admin);
+});
+
 test("hitting + suggests common items, excludes active ones, and prioritizes items bought together @SUG-001 @SUG-002 @UI-002", async ({
   browser,
 }) => {
