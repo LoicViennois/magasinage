@@ -495,6 +495,34 @@ describe("expenses", () => {
     expect(filtered.map((s) => s.label)).toContain("Épicerie bio");
   });
 
+  test("falls back to the usual labels when the query matches nothing @EXP-005", async () => {
+    const { ana, groupId } = await setupGroupWithTwoMembers();
+
+    await ana.as.mutation(api.expenses.add, {
+      groupId,
+      label: "Épicerie bio",
+      amountMinor: 1200,
+    });
+
+    const unmatched = await ana.as.query(api.expenses.labelSuggestions, {
+      groupId,
+      query: "zzzqx",
+    });
+    expect(unmatched.length).toBeGreaterThan(0);
+    expect(unmatched[0]).toMatchObject({
+      label: "Épicerie bio",
+      reason: "frequent",
+    });
+    expect(unmatched.map((s) => s.label)).toContain("Pharmacie");
+
+    // A query that matches something stays strictly filtered.
+    const matched = await ana.as.query(api.expenses.labelSuggestions, {
+      groupId,
+      query: "pharm",
+    });
+    expect(matched.map((s) => s.label)).toEqual(["Pharmacie"]);
+  });
+
   test("validating a settlement zeroes balances without increasing total expenses, and deleting it restores balances @EXP-006 @EXP-007", async () => {
     const { t, ana, bob, groupId } = await setupGroupWithTwoMembers();
     const charlie = await createUser(t, "Charlie", "user");

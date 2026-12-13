@@ -890,60 +890,68 @@ export const labelSuggestions = authedQuery({
       score: number;
     };
 
-    const seen = new Set<string>();
-    const candidates: Array<Candidate> = [];
-
-    for (const stat of stats) {
-      const rank = queryMatchRank(stat.label, normalizedQuery);
-      if (rank === null || seen.has(stat.normalizedLabel)) {
-        continue;
+    const collectCandidates = (query: string): Array<Candidate> => {
+      const seen = new Set<string>();
+      const candidates: Array<Candidate> = [];
+      for (const stat of stats) {
+        const rank = queryMatchRank(stat.label, query);
+        if (rank === null || seen.has(stat.normalizedLabel)) {
+          continue;
+        }
+        seen.add(stat.normalizedLabel);
+        candidates.push({
+          label: stat.label,
+          reason: "frequent",
+          matchRank: rank,
+          tier: 0,
+          score: stat.count,
+        });
       }
-      seen.add(stat.normalizedLabel);
-      candidates.push({
-        label: stat.label,
-        reason: "frequent",
-        matchRank: rank,
-        tier: 0,
-        score: stat.count,
-      });
-    }
 
-    for (const [index, store] of stores.entries()) {
-      const key = normalizeItemName(store.name);
-      const rank = queryMatchRank(store.name, normalizedQuery);
-      if (rank === null || seen.has(key)) {
-        continue;
+      for (const [index, store] of stores.entries()) {
+        const key = normalizeItemName(store.name);
+        const rank = queryMatchRank(store.name, query);
+        if (rank === null || seen.has(key)) {
+          continue;
+        }
+        seen.add(key);
+        candidates.push({
+          label: store.name,
+          reason: "store",
+          matchRank: rank,
+          tier: 1,
+          score: stores.length - index,
+        });
       }
-      seen.add(key);
-      candidates.push({
-        label: store.name,
-        reason: "store",
-        matchRank: rank,
-        tier: 1,
-        score: stores.length - index,
-      });
-    }
 
-    for (const [index, common] of COMMON_EXPENSE_LABELS.entries()) {
-      const key = normalizeItemName(common);
-      const rank = queryMatchRank(common, normalizedQuery);
-      if (rank === null || seen.has(key)) {
-        continue;
+      for (const [index, common] of COMMON_EXPENSE_LABELS.entries()) {
+        const key = normalizeItemName(common);
+        const rank = queryMatchRank(common, query);
+        if (rank === null || seen.has(key)) {
+          continue;
+        }
+        seen.add(key);
+        candidates.push({
+          label: common,
+          reason: "common",
+          matchRank: rank,
+          tier: 2,
+          score: COMMON_EXPENSE_LABELS.length - index,
+        });
       }
-      seen.add(key);
-      candidates.push({
-        label: common,
-        reason: "common",
-        matchRank: rank,
-        tier: 2,
-        score: COMMON_EXPENSE_LABELS.length - index,
-      });
-    }
 
-    candidates.sort(
-      (a, b) =>
-        a.matchRank - b.matchRank || a.tier - b.tier || b.score - a.score,
-    );
+      return candidates.sort(
+        (a, b) =>
+          a.matchRank - b.matchRank || a.tier - b.tier || b.score - a.score,
+      );
+    };
+
+    // Never leave the strip empty: when nothing matches the query, fall back
+    // to the unfiltered usual labels.
+    let candidates = collectCandidates(normalizedQuery);
+    if (candidates.length === 0 && normalizedQuery) {
+      candidates = collectCandidates("");
+    }
 
     return candidates.slice(0, limit).map(({ label, reason }) => ({
       label,

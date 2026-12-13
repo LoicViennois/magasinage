@@ -108,6 +108,8 @@ Supermarché, Marché, Pharmacie, Restaurant…).
 
 - Dès qu'un 🧑‍🤝‍🧑 _membre_ saisit un libellé, les propositions se filtrent sans
   distinguer les majuscules ni les accents.
+- Si aucun libellé connu ne correspond à la saisie, l'app propose à la place les
+  libellés courants non filtrés : il y a toujours des propositions.
 - Toucher une proposition remplit aussitôt le champ libellé.
 
 ## EXP-006 — Calculer les 🧾 _dépenses_ totales, les soldes et les 🤝 _remboursements_ optimaux

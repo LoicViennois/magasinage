@@ -2634,6 +2634,12 @@ test("shared expenses sync in real time with common labels, optimal reimbursemen
     .getByRole("button", { name: "Désélectionner « Courses »" })
     .click();
   await expect(sheet.getByLabel("Libellé", { exact: true })).toHaveValue("");
+  // A label that matches nothing falls back to the usual labels instead of an empty strip.
+  await sheet.getByLabel("Libellé", { exact: true }).fill("zzzqx");
+  await expect(
+    sheet.getByRole("button", { name: "Utiliser « Pharmacie »" }),
+  ).toBeVisible();
+  await sheet.getByLabel("Libellé", { exact: true }).fill("");
   await sheet.getByRole("button", { name: "Utiliser « Courses »" }).click();
   await sheet.getByLabel("Montant").fill("40,00");
   await sheet.getByRole("button", { name: "Enregistrer" }).click();
