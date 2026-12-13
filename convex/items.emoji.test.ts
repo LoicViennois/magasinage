@@ -435,3 +435,77 @@ describe("forgetting an item that has a custom emoji", () => {
     ).rejects.toEqual(errorCode("FORBIDDEN"));
   });
 });
+
+describe("finding a remembered item to forget it", () => {
+  test("any suggested item can be found by name and forgotten, whatever its emoji @EMJ-004", async () => {
+    const t = setup();
+    const admin = await createUser(t, "Admin", "admin");
+    const bob = await createUser(t, "Bob", "user");
+    const cleo = await createUser(t, "Cleo", "user");
+    const groupA = await bob.as.mutation(api.groups.create, { name: "A" });
+    const groupB = await cleo.as.mutation(api.groups.create, { name: "B" });
+
+    // Neither pending nor custom: its custom emoji was set, then removed.
+    const itemId = await bob.as.mutation(api.items.add, {
+      groupId: groupA,
+      text: "Truc inconnu",
+    });
+    await cleo.as.mutation(api.items.add, {
+      groupId: groupB,
+      text: "TRUC INCONNU",
+    });
+    await bob.as.mutation(api.emojiCatalog.setItemEmoji, {
+      itemId,
+      emoji: "🎁",
+    });
+    await admin.as.mutation(api.emojiCatalog.removeOverride, {
+      normalizedText: "truc inconnu",
+    });
+    await bob.as.mutation(api.items.remove, { itemId });
+    const catalog = await admin.as.query(api.emojiCatalog.get, {});
+    expect(catalog.pending).toEqual([]);
+    expect(catalog.overrides).toEqual([]);
+    const suggested = async (query?: string) =>
+      (
+        await bob.as.query(api.items.suggestions, {
+          groupId: groupA,
+          query,
+        })
+      ).map((s) => s.text);
+    expect(await suggested()).toContain("Truc inconnu");
+
+    // Found once, although both groups remember it.
+    const found = await admin.as.query(api.emojiCatalog.searchHistory, {
+      search: "truc",
+    });
+    expect(found).toEqual([
+      expect.objectContaining({
+        normalizedText: "truc inconnu",
+        emoji: "🛒",
+      }),
+    ]);
+
+    await admin.as.mutation(api.emojiCatalog.forgetItem, {
+      normalizedText: found[0].normalizedText,
+    });
+    expect(await suggested()).not.toContain("Truc inconnu");
+    expect(
+      await admin.as.query(api.emojiCatalog.searchHistory, { search: "truc" }),
+    ).toEqual([]);
+  });
+
+  test("an empty search finds nothing and only the admin can search @EMJ-004", async () => {
+    const t = setup();
+    const admin = await createUser(t, "Admin", "admin");
+    const bob = await createUser(t, "Bob", "user");
+    const groupId = await bob.as.mutation(api.groups.create, { name: "G" });
+    await bob.as.mutation(api.items.add, { groupId, text: "Classeur" });
+
+    expect(
+      await admin.as.query(api.emojiCatalog.searchHistory, { search: "  " }),
+    ).toEqual([]);
+    await expect(
+      bob.as.query(api.emojiCatalog.searchHistory, { search: "classeur" }),
+    ).rejects.toEqual(errorCode("FORBIDDEN"));
+  });
+});

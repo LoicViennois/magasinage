@@ -376,7 +376,7 @@ export const en = {
   emojiCatalog: {
     sectionTitle: "Catalog",
     sectionHint:
-      "Members change an item’s emoji from the list, for every list. Here, give pending items an emoji, and change or remove custom emojis.",
+      "Members change an item’s emoji from the list, for every list. Here, give pending items an emoji, change or remove custom emojis, and forget remembered suggestions.",
     pendingTitle: (count: number) => `Pending (${count})`,
     pendingEmpty: "No unknown items waiting for an emoji.",
     pendingCount: (count: number) =>
@@ -389,6 +389,12 @@ export const en = {
     defaultEmojiHint: (emoji: string) => `Default: ${emoji}`,
     forgetItem: (label: string) => `Forget “${label}” (emoji and suggestions)`,
     removeOverride: (label: string) => `Remove custom emoji for “${label}”`,
+    historyTitle: "Remembered suggestions",
+    historyHint:
+      "Search an item suggested when adding to forget it, even without a custom emoji.",
+    historySearchLabel: "Search remembered suggestions",
+    historySearchPlaceholder: "Search an item (thing, binder…)",
+    historyEmpty: "No remembered suggestion matches.",
     overrideSaved: (label: string, emoji: string) =>
       `Saved ${emoji} for “${label}”`,
     overrideRemoved: (label: string) => `Removed custom emoji for “${label}”`,

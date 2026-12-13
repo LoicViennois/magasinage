@@ -2259,6 +2259,58 @@ test("forgetting an item whose emoji was changed from the list removes it from t
   ).toHaveCount(0);
 });
 
+test("the admin finds a remembered suggestion by name and forgets it @EMJ-004", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Bureau");
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Bureau" }),
+  ).toBeVisible();
+  const groupUrl = admin.url();
+
+  // "souple" gives the item a guessed emoji, so it is neither pending nor
+  // custom. Removed from the list, it is still suggested.
+  const word = `Reliure${Date.now()}`;
+  const itemName = `Classeur souple ${word}`;
+  await addItems(admin, itemName);
+  await removeItem(admin, itemName);
+  await expect(admin.getByText("La liste est vide.")).toBeVisible();
+  await admin.getByRole("button", { name: "Ajouter un élément" }).click();
+  await expect(
+    admin
+      .getByRole("dialog", { name: "Ajouter un élément" })
+      .getByRole("button", { name: `Ajouter « ${itemName} »` }),
+  ).toBeVisible();
+
+  await open(admin, "/account");
+  const catalog = admin.getByRole("region", { name: "Catalogue" });
+  await expect(
+    catalog.getByRole("region", { name: /En attente/ }).getByText(itemName),
+  ).toHaveCount(0);
+  const history = catalog.getByRole("region", {
+    name: "Suggestions mémorisées",
+  });
+  await history.getByLabel("Rechercher une suggestion mémorisée").fill(word);
+  await expect(history.getByText(itemName)).toBeVisible();
+  await expectNoA11yViolations(admin);
+  await history
+    .getByRole("button", { name: new RegExp(`^Oublier « ${itemName} »`) })
+    .click();
+  await expect(history.getByText(itemName)).toHaveCount(0);
+
+  await open(admin, groupUrl);
+  await admin.getByRole("button", { name: "Ajouter un élément" }).click();
+  const sheet = admin.getByRole("dialog", { name: "Ajouter un élément" });
+  await expect(
+    sheet.getByRole("region", { name: "Suggestions" }),
+  ).toBeVisible();
+  await expect(
+    sheet.getByRole("button", { name: `Ajouter « ${itemName} »` }),
+  ).toHaveCount(0);
+});
+
 test("ignoring a pending item removes it from the suggestions @EMJ-004", async ({
   browser,
 }) => {

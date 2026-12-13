@@ -142,7 +142,9 @@ export default defineSchema({
     .index("by_groupId_and_normalizedText", ["groupId", "normalizedText"])
     .index("by_groupId_and_count", ["groupId", "count"])
     // Lets the administrator forget an item in every group at once.
-    .index("by_normalizedText", ["normalizedText"]),
+    .index("by_normalizedText", ["normalizedText"])
+    // Lets the administrator find any remembered item by name.
+    .searchIndex("search_text", { searchField: "text" }),
 
   // Symmetric co-occurrence counts (itemA < itemB) for items added on the
   // same list, so items often bought together are suggested first.

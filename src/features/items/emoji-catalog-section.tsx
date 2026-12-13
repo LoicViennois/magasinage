@@ -1,18 +1,22 @@
+import { useDeferredValue, useId, useState } from "react";
 import { useMutation } from "convex/react";
 import { RotateCcw, Trash2, X } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import { useSessionQuery } from "#/features/offline/queries";
 import { DEFAULT_ITEM_EMOJI } from "#convex/lib/itemEmoji";
 import { Button } from "#/components/ui/button";
+import { Input } from "#/components/ui/input";
+import { Label } from "#/components/ui/label";
 import { m } from "#/i18n";
 import { notifyError, notifySuccess } from "#/lib/notify";
 import { ItemEmojiPicker } from "./emoji-picker";
 
 /**
  * Admin only: the emoji catalog shared by every group, on `/account`. Members
- * change an item's emoji from the list itself; the admin keeps two sections:
+ * change an item's emoji from the list itself; the admin keeps three sections:
  * - Pending items added without a recognised emoji: give one, or forget them
- * - Custom emojis: change or remove them
+ * - Custom emojis: change, remove or forget them
+ * - Remembered suggestions (searchable): forget any item groups suggest
  */
 export function EmojiCatalogSection() {
   const catalog = useSessionQuery(api.emojiCatalog.get, {});
@@ -190,7 +194,86 @@ export function EmojiCatalogSection() {
               </ul>
             )}
           </section>
+          <HistorySearch onForget={onForgetItem} />
         </>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Searches the items that groups remember and suggest, so the admin can forget
+ * any of them, even one that is neither pending nor custom.
+ */
+function HistorySearch({
+  onForget,
+}: {
+  onForget: (normalizedText: string) => Promise<void>;
+}) {
+  const searchId = useId();
+  const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search.trim());
+  const results = useSessionQuery(
+    api.emojiCatalog.searchHistory,
+    deferredSearch ? { search: deferredSearch } : "skip",
+  );
+
+  return (
+    <section aria-labelledby="emoji-history-heading" className="space-y-3">
+      <h3 id="emoji-history-heading" className="text-base font-semibold">
+        {m.emojiCatalog.historyTitle}
+      </h3>
+      <div>
+        <Label htmlFor={searchId} className="sr-only">
+          {m.emojiCatalog.historySearchLabel}
+        </Label>
+        <Input
+          id={searchId}
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={m.emojiCatalog.historySearchPlaceholder}
+          autoComplete="off"
+        />
+      </div>
+      {!deferredSearch ? (
+        <p className="text-sm text-muted-foreground">
+          {m.emojiCatalog.historyHint}
+        </p>
+      ) : results === undefined ? null : results.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {m.emojiCatalog.historyEmpty}
+        </p>
+      ) : (
+        <ul className="divide-y divide-dashed overflow-hidden rounded-3xl border bg-card">
+          {results.map((item) => (
+            <li
+              key={item.normalizedText}
+              className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  data-emoji={item.emoji}
+                  className="text-xl leading-none before:content-[attr(data-emoji)]"
+                />
+                <span className="min-w-0 break-words font-medium">
+                  {item.label}
+                </span>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={m.emojiCatalog.forgetItem(item.label)}
+                title={m.emojiCatalog.forgetItem(item.label)}
+                className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => void onForget(item.normalizedText)}
+              >
+                <X aria-hidden="true" />
+              </Button>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );

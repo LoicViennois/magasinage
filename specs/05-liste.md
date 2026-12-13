@@ -154,7 +154,10 @@ page 👤 _compte_, l'👑 _administrateur_ oublie un 🛒 _élément_ :
 - en l'oubliant dans la section « Emojis personnalisés », ce qui retire aussi
   son emoji personnalisé. C'est le cas d'un 🛒 _élément_ dont un
   🧑‍🤝‍🧑 _membre_ a changé l'emoji depuis la 📝 _liste_ (EMJ-005), qui a donc
-  quitté « En attente ».
+  quitté « En attente » ;
+- en le cherchant par son nom dans la section « Suggestions mémorisées », qui
+  retrouve tout 🛒 _élément_ proposé lors de l'ajout, quel que soit son emoji,
+  même s'il n'est ni « En attente » ni dans « Emojis personnalisés ».
 
 Un 🛒 _élément_ oublié quitte la section, n'est plus proposé lors de l'ajout,
 dans aucun 👥 _groupe_, et reprend son emoji attribué automatiquement. Les
@@ -174,6 +177,13 @@ Scénario: L'👑 admin oublie un élément dont l'emoji a été changé depuis 
   Quand l'👑 admin l'oublie dans la section « Emojis personnalisés » de son 👤 compte
   Alors "Pantalon de travail" disparaît de la section « Emojis personnalisés »
   Et le panneau d'ajout ne le propose plus
+
+Scénario: L'👑 admin retrouve par son nom un élément proposé sans emoji personnalisé
+  Étant donné que le 🧑‍🤝‍🧑 membre a ajouté "Truc" puis l'a retiré de la 📝 liste
+  Et que le panneau d'ajout propose "Truc"
+  Quand l'👑 admin cherche "truc" dans la section « Suggestions mémorisées » de son 👤 compte
+  Et l'oublie
+  Alors le panneau d'ajout ne propose plus "Truc"
 ```
 
 ## SUG-001 — Proposer les 🛒 _éléments_ courants lors de l'ajout

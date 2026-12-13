@@ -23,6 +23,8 @@ import { cleanText } from "./lib/validation";
 const MAX_EMOJI_OVERRIDES = 1000;
 const MAX_PENDING_EMOJIS = 200;
 const MAX_FORGOTTEN_STATS = 500;
+const MAX_HISTORY_MATCHES = 100;
+const MAX_HISTORY_RESULTS = 30;
 
 const overrideValidator = v.object({
   _id: v.id("emojiOverrides"),
@@ -142,6 +144,54 @@ export const get = authedQuery({
       (row) => lookupOverrideEmoji(row.label, overrideMap) === undefined,
     );
     return { pending, overrides };
+  },
+});
+
+/**
+ * Admin only: finds the items that groups remember (and so may suggest) by
+ * name, deduplicated by normalized text, with the emoji they display. This
+ * reaches any suggested item, whether or not it is pending or custom.
+ */
+export const searchHistory = authedQuery({
+  args: { search: v.string() },
+  returns: v.array(
+    v.object({
+      normalizedText: v.string(),
+      label: v.string(),
+      emoji: v.string(),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    requireAdmin(ctx.user);
+    const search = args.search.trim().slice(0, 200);
+    if (!search) {
+      return [];
+    }
+    const [matches, overrides] = await Promise.all([
+      ctx.db
+        .query("itemStats")
+        .withSearchIndex("search_text", (q) => q.search("text", search))
+        .take(MAX_HISTORY_MATCHES),
+      loadOverridesMap(ctx),
+    ]);
+    const results = new Map<
+      string,
+      { normalizedText: string; label: string; emoji: string }
+    >();
+    for (const stat of matches) {
+      if (results.has(stat.normalizedText)) {
+        continue;
+      }
+      results.set(stat.normalizedText, {
+        normalizedText: stat.normalizedText,
+        label: stat.text,
+        emoji: resolveDisplayEmoji(stat.text, overrides),
+      });
+      if (results.size >= MAX_HISTORY_RESULTS) {
+        break;
+      }
+    }
+    return [...results.values()];
   },
 });
 
