@@ -156,7 +156,7 @@ export const en = {
     listTab: "List",
     expensesTab: "Expenses",
     storesTab: "Stores",
-    membersTab: "Members",
+    membersTab: "Settings",
     views: "Group navigation",
     membersCount: (count: number) =>
       count === 1 ? "1 member" : `${count} members`,
@@ -219,6 +219,8 @@ export const en = {
     changeEmoji: (text: string, emoji: string) =>
       `Change emoji for “${text}” (${emoji})`,
     emojiPickerTitle: (text: string) => `Emoji for “${text}”`,
+    emojiNeedsAccount:
+      "Create an account to change the emojis of your groups’ items.",
     emojiSearchLabel: "Search or enter an emoji",
     emojiSearchPlaceholder: "Search (apple, milk…) or paste an emoji",
     emojiUseCustom: (emoji: string) => `Use ${emoji}`,
@@ -374,30 +376,16 @@ export const en = {
     expenseUpdated: (label: string) => `Expense “${label}” updated`,
   },
   emojiCatalog: {
-    sectionTitle: "Catalog",
+    sectionTitle: "Item catalog",
     sectionHint:
-      "Members change an item’s emoji from the list, for every list. Here, give pending items an emoji, change or remove custom emojis, and forget remembered suggestions.",
-    pendingTitle: (count: number) => `Pending (${count})`,
-    pendingEmpty: "No unknown items waiting for an emoji.",
-    pendingCount: (count: number) =>
-      count === 1 ? "Added once" : `Added ${count} times`,
-    assignEmoji: (label: string) => `Assign an emoji to “${label}”`,
-    dismissPending: (label: string) =>
-      `Dismiss “${label}” from the pending list`,
-    customTitle: (count: number) => `Custom emojis (${count})`,
-    customEmpty: "No custom emojis yet.",
-    defaultEmojiHint: (emoji: string) => `Default: ${emoji}`,
-    forgetItem: (label: string) => `Forget “${label}” (emoji and suggestions)`,
-    removeOverride: (label: string) => `Remove custom emoji for “${label}”`,
-    historyTitle: "Remembered suggestions",
-    historyHint:
-      "Search an item suggested when adding to forget it, even without a custom emoji.",
-    historySearchLabel: "Search remembered suggestions",
-    historySearchPlaceholder: "Search an item (thing, binder…)",
-    historyEmpty: "No remembered suggestion matches.",
-    overrideSaved: (label: string, emoji: string) =>
-      `Saved ${emoji} for “${label}”`,
-    overrideRemoved: (label: string) => `Removed custom emoji for “${label}”`,
+      "Items suggested when adding in this group, with their emoji. Tap an emoji to change it in this group. Remove an added item so it is no longer suggested.",
+    searchLabel: "Search the catalog",
+    searchPlaceholder: "Search an item (milk, binder…)",
+    empty: "No item matches.",
+    defaultBadge: "Default",
+    remove: (label: string) => `Remove “${label}” from the catalog`,
+    removed: (label: string) => `Removed “${label}” from the catalog`,
+    showMore: (count: number) => `Show more (${count} more)`,
   },
   invite: {
     title: "Join a group",

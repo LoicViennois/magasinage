@@ -16,7 +16,6 @@ import { AlternativeSignIn } from "#/features/auth/alternative-sign-in";
 import { SignupInviteSection } from "#/features/auth/signup-invite-section";
 import { SignUpForm } from "#/features/auth/sign-up-form";
 import { UpdateNameForm } from "#/features/auth/update-name-form";
-import { EmojiCatalogSection } from "#/features/items/emoji-catalog-section";
 import { m } from "#/i18n";
 
 export const Route = createFileRoute("/_authed/account")({
@@ -50,7 +49,6 @@ function AccountPage() {
         </Card>
         {me.kind === "admin" && <SignupInviteSection />}
         {me.kind === "admin" && <AccountListSection />}
-        {me.kind === "admin" && <EmojiCatalogSection />}
       </div>
     );
   }

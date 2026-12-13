@@ -14,6 +14,7 @@ import { Skeleton } from "#/components/ui/skeleton";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
 import { notifyError } from "#/lib/notify";
+import { GroupCatalogSection } from "#/features/items/group-catalog-section";
 import { ConfirmButton } from "./confirm-button";
 import { InviteLinkActions } from "./invite-link-actions";
 
@@ -121,6 +122,8 @@ export function MembersPanel({
 
       {/* Shown while the user loads too, so the section never pops in. */}
       {me !== null && !isGuest && <InviteSection group={group} links={links} />}
+
+      <GroupCatalogSection groupId={group._id} isGuest={isGuest} />
 
       <section className="flex flex-wrap gap-2 border-t pt-6">
         <LeaveOrDelete group={group} />

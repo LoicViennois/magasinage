@@ -340,6 +340,15 @@ export const deleteGroupData = internalMutation({
     for (const doc of itemStats) {
       await ctx.db.delete("itemStats", doc._id);
     }
+    const groupEmojis = await ctx.db
+      .query("groupEmojis")
+      .withIndex("by_groupId_and_normalizedText", (q) =>
+        q.eq("groupId", args.groupId),
+      )
+      .take(CLEANUP_BATCH_SIZE);
+    for (const doc of groupEmojis) {
+      await ctx.db.delete("groupEmojis", doc._id);
+    }
     const itemCooccurrences = await ctx.db
       .query("itemCooccurrences")
       .withIndex("by_groupId_and_itemA_and_itemB", (q) =>
@@ -393,6 +402,7 @@ export const deleteGroupData = internalMutation({
       items.length === CLEANUP_BATCH_SIZE ||
       itemOrders.length === CLEANUP_BATCH_SIZE ||
       itemStats.length === CLEANUP_BATCH_SIZE ||
+      groupEmojis.length === CLEANUP_BATCH_SIZE ||
       itemCooccurrences.length === CLEANUP_BATCH_SIZE ||
       expenseSettings.length === CLEANUP_BATCH_SIZE ||
       expenses.length === CLEANUP_BATCH_SIZE ||

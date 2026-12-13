@@ -112,24 +112,14 @@ export default defineSchema({
     .index("by_groupId_and_normalizedText", ["groupId", "normalizedText"])
     .index("by_groupId_and_rank", ["groupId", "rank"]),
 
-  // Global custom emoji overrides managed by the administrator in the catalog.
-  emojiOverrides: defineTable({
+  // The emoji a group chose for an item name, from the list or its catalog.
+  // Other groups keep the automatic emoji.
+  groupEmojis: defineTable({
+    groupId: v.id("groups"),
     normalizedText: v.string(),
     label: v.string(),
     emoji: v.string(),
-    defaultEmoji: v.optional(v.string()),
-  }).index("by_normalizedText", ["normalizedText"]),
-
-  // Items added by users that had no default emoji match, awaiting admin
-  // assignment in the catalog.
-  pendingEmojis: defineTable({
-    normalizedText: v.string(),
-    label: v.string(),
-    count: v.number(),
-    lastSeenAt: v.number(),
-  })
-    .index("by_normalizedText", ["normalizedText"])
-    .index("by_lastSeenAt", ["lastSeenAt"]),
+  }).index("by_groupId_and_normalizedText", ["groupId", "normalizedText"]),
 
   // Per-group frequency of added items, powering common-item suggestions.
   itemStats: defineTable({
@@ -140,11 +130,7 @@ export default defineSchema({
     lastAddedAt: v.number(),
   })
     .index("by_groupId_and_normalizedText", ["groupId", "normalizedText"])
-    .index("by_groupId_and_count", ["groupId", "count"])
-    // Lets the administrator forget an item in every group at once.
-    .index("by_normalizedText", ["normalizedText"])
-    // Lets the administrator find any remembered item by name.
-    .searchIndex("search_text", { searchField: "text" }),
+    .index("by_groupId_and_count", ["groupId", "count"]),
 
   // Symmetric co-occurrence counts (itemA < itemB) for items added on the
   // same list, so items often bought together are suggested first.

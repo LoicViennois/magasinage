@@ -56,7 +56,7 @@ import { toast } from "#/components/ui/toast";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
 import { notifyError, notifySuccess } from "#/lib/notify";
-import { ItemEmojiPicker } from "./emoji-picker";
+import { GuestEmojiButton, ItemEmojiPicker } from "./emoji-picker";
 import { CreateStoreForItemDialog, StoreIconBadge } from "./store-manager";
 import type { StoreEntry } from "./store-manager";
 import { SwipeRow } from "./swipe-row";
@@ -1259,10 +1259,9 @@ function ItemRow({
 
   const addItem = useMutation(api.items.add);
   const moveItem = useMutation(api.items.move);
-  const setEmoji = useMutation(api.emojiCatalog.setItemEmoji);
+  const setEmoji = useMutation(api.emojiCatalog.setEmoji);
   // Guests can use the list but not change its emojis.
   const me = useCachedQuery(api.users.me);
-  const canChangeEmoji = me !== undefined && me !== null && me.kind !== "guest";
 
   /** Removes the item, and offers to put it back where it was. */
   const removeWithUndo = () => {
@@ -1349,21 +1348,26 @@ function ItemRow({
     >
       {/* Outside the drag zone: a tap changes the emoji, a long press on the
           label moves the row. */}
-      {canChangeEmoji ? (
-        <ItemEmojiPicker
+      {me?.kind === "guest" ? (
+        <GuestEmojiButton
           itemText={item.text}
           emoji={emoji}
           disabled={!live}
-          triggerClassName="-ml-2 mr-1 h-11 px-2"
-          onSelect={(next) => {
-            void setEmoji({ itemId: item._id, emoji: next }).catch(notifyError);
-          }}
+          className="-ml-2 mr-1 h-11 px-2"
         />
       ) : (
-        <span
-          aria-hidden="true"
-          data-emoji={emoji}
-          className="-ml-2 mr-1 flex h-11 shrink-0 items-center px-2 text-xl leading-none select-none before:content-[attr(data-emoji)]"
+        <ItemEmojiPicker
+          itemText={item.text}
+          emoji={emoji}
+          disabled={!live || me === undefined}
+          triggerClassName="-ml-2 mr-1 h-11 px-2"
+          onSelect={(next) => {
+            void setEmoji({
+              groupId: item.groupId,
+              label: item.text,
+              emoji: next,
+            }).catch(notifyError);
+          }}
         />
       )}
       <div

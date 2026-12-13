@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { cn } from "cn";
 import { EMOJI_CATALOG, filterEmojiCatalog } from "#convex/lib/itemEmoji";
 import type { EmojiCategoryId, EmojiEntry } from "#convex/lib/itemEmoji";
@@ -20,6 +21,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "#/components/ui/popover";
+import { toast } from "#/components/ui/toast";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
 
@@ -37,7 +39,8 @@ const HAS_PICTOGRAPH = /\p{Extended_Pictographic}/u;
 
 /**
  * Trigger button + responsive picker (bottom sheet on phone, popover on
- * desktop) that changes an item's emoji, in the list and in the admin catalog.
+ * desktop) that changes an item's emoji, in the list and in the group's
+ * catalog.
  */
 export function ItemEmojiPicker({
   itemText,
@@ -216,5 +219,59 @@ function EmojiPickerBody({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * The emoji as a guest sees it: a tap invites them to create an account,
+ * since only members with an account change emojis.
+ */
+export function GuestEmojiButton({
+  itemText,
+  emoji,
+  className,
+  disabled = false,
+}: {
+  itemText: string;
+  emoji: string;
+  /** Replaces the button's default size (`size-9`). */
+  className?: string;
+  disabled?: boolean;
+}) {
+  const navigate = useNavigate();
+  const label = m.items.changeEmoji(itemText, emoji);
+
+  const invite = () => {
+    const toastId = toast.add({
+      title: m.items.emojiNeedsAccount,
+      timeout: 8000,
+      actionProps: {
+        children: m.guest.createAccount,
+        onClick: () => {
+          toast.close(toastId);
+          void navigate({ to: "/account" });
+        },
+      },
+    });
+  };
+
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={invite}
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-xl transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none",
+        className ?? "size-9",
+      )}
+    >
+      <span
+        aria-hidden="true"
+        data-emoji={emoji}
+        className="text-xl leading-none before:content-[attr(data-emoji)]"
+      />
+    </button>
   );
 }

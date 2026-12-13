@@ -87,110 +87,70 @@ Les tests lisent ce tableau : ajouter une ligne ajoute un cas de test.
 | Piles AA        | `🔋`  |
 | Truc inconnu    | `🛒`  |
 
-## EMJ-002 — L'👑 _administrateur_ passe en revue les emojis personnalisés
+## EMJ-002 — L'👑 _administrateur_ gère le catalogue d'emojis
 
-Tout 🧑‍🤝‍🧑 _membre_ qui a un 👤 _compte_ choisit l'emoji d'un 🛒 _élément_ depuis
-la 📝 _liste_ (EMJ-005) ; ce choix est un emoji personnalisé, commun à tous les
-👥 _groupes_. L'👑 _administrateur_ les passe en revue depuis la section
-« Catalogue » de sa page 👤 _compte_. Cette section n'existe que pour lui : un
-🙂 _utilisateur_ ou un 🎟️ _invité_ ne la voit pas.
-
-- La section « Emojis personnalisés » liste les emojis personnalisés,
-  quel que soit celui qui les a choisis. L'👑 _administrateur_ peut en changer
-  un, ce qui le remplace dans toutes les 📝 _listes_, ou le retirer, ce qui
-  rétablit l'emoji attribué automatiquement.
-- Tout 🛒 _élément_ ajouté sans emoji reconnu apparaît dans la section
-  « En attente », tant qu'il n'a pas d'emoji personnalisé. L'👑 _administrateur_
-  peut lui en attribuer un, ce qui le déplace dans « Emojis personnalisés » et
-  l'applique dans toutes les 📝 _listes_.
-- Un 🛒 _élément_ qui reçoit un emoji personnalisé, y compris depuis une
-  📝 _liste_, quitte la section « En attente ».
-- Retirer l'emoji personnalisé d'un 🛒 _élément_ qui n'a pas d'emoji attribué
-  automatiquement le remet dans la section « En attente ».
-
-```gherkin
-Scénario: L'👑 admin personnalise un emoji et un élément en attente
-  Étant donné que l'👑 admin a ajouté "Lait" et "Truc inconnu" à une 📝 liste
-  Et qu'un 🧑‍🤝‍🧑 membre a changé l'emoji de "Lait" depuis la 📝 liste
-  Quand l'👑 admin ouvre la section « Catalogue » de son 👤 compte
-  Alors "Lait" apparaît dans « Emojis personnalisés » et "Truc inconnu" dans « En attente »
-  Quand l'👑 admin attribue un emoji personnalisé à "Truc inconnu"
-  Alors "Truc inconnu" apparaît dans « Emojis personnalisés »
-  Et son nouvel emoji s'affiche dans la 📝 liste
-  Quand l'👑 admin retire l'emoji personnalisé de "Lait"
-  Alors "Lait" retrouve son emoji automatique dans la 📝 liste
-  Quand l'👑 admin retire l'emoji personnalisé de "Truc inconnu"
-  Alors "Truc inconnu" revient dans la section « En attente »
-```
+Statut : obsolète depuis le 2026-12-14. Remplacée par EMJ-005 et EMJ-006.
 
 ## EMJ-003 — L'👑 _administrateur_ retrouve n'importe quel 🛒 _élément_ des 📝 _listes_
 
-Statut : obsolète depuis le 2026-12-13. Remplacée par EMJ-005.
+Statut : obsolète depuis le 2026-12-14. Remplacée par EMJ-005.
 
-## EMJ-005 — Un 🧑‍🤝‍🧑 _membre_ change l'emoji d'un 🛒 _élément_ depuis la 📝 _liste_
+## EMJ-004 — Ignorer un 🛒 _élément_ en attente l'oublie
+
+Statut : obsolète depuis le 2026-12-14. Remplacée par EMJ-006.
+
+## EMJ-005 — Un 🧑‍🤝‍🧑 _membre_ change l'emoji d'un 🛒 _élément_ pour son 👥 _groupe_
 
 L'emoji attribué automatiquement à un 🛒 _élément_ vient d'un mot de son nom :
 il peut être inadapté (un classeur « souple » reçoit l'emoji d'une soupe). Tout
 🧑‍🤝‍🧑 _membre_ d'un 👥 _groupe_ qui a un 👤 _compte_ (👑 _administrateur_ ou
-🙂 _utilisateur_) peut donc changer l'emoji d'un 🛒 _élément_ de la 📝 _liste_ de
-son 👥 _groupe_, à faire ou fait. Un 🎟️ _invité_ ne le peut pas, ni un
-🧑‍🤝‍🧑 _membre_ pour un 🛒 _élément_ d'un 👥 _groupe_ dont il ne fait pas partie.
+🙂 _utilisateur_) peut donc changer l'emoji d'un 🛒 _élément_, depuis la
+📝 _liste_ du 👥 _groupe_ (à faire ou fait) ou depuis son catalogue (EMJ-006).
 
-- Le nouvel emoji devient un emoji personnalisé, que l'👑 _administrateur_
-  retrouve dans son « Catalogue » (EMJ-002). Il s'applique à tous les
-  🛒 _éléments_ de même nom, sans tenir compte des majuscules, des accents ni du
-  singulier ou du pluriel, dans toutes les 📝 _listes_ de tous les 👥 _groupes_,
-  y compris ceux ajoutés ensuite.
+- Le choix ne vaut que pour ce 👥 _groupe_ : il s'applique à tous ses
+  🛒 _éléments_ de même nom, sans tenir compte des majuscules, des accents ni
+  du singulier ou du pluriel, y compris ceux ajoutés ensuite, et aux
+  propositions faites lors de l'ajout. Les autres 👥 _groupes_ gardent leur
+  emoji.
+- Un 🎟️ _invité_ ne peut pas changer un emoji : l'app l'invite à créer un
+  👤 _compte_. Une personne qui n'est pas 🧑‍🤝‍🧑 _membre_ du 👥 _groupe_ ne le
+  peut pas non plus.
 
 ```gherkin
-Scénario: Un membre corrige l'emoji d'un élément deviné à tort
-  Étant donné qu'un 🧑‍🤝‍🧑 membre a ajouté "Classeur plastique souple" à la 📝 liste
-  Quand il change l'emoji de ce 🛒 élément depuis la 📝 liste
-  Alors le 🛒 élément affiche le nouvel emoji dans la 📝 liste
-  Et un autre 🧑‍🤝‍🧑 membre du 👥 groupe le voit aussi
-  Et l'👑 admin le retrouve dans « Emojis personnalisés »
+Scénario: Un membre corrige l'emoji d'un élément pour son groupe
+  Étant donné que "Classeur plastique souple" est dans la 📝 liste du 👥 groupe "Papeterie" et du 👥 groupe "Bureau"
+  Quand un 🧑‍🤝‍🧑 membre de "Papeterie" change l'emoji de ce 🛒 élément depuis la 📝 liste
+  Alors le 🛒 élément affiche le nouvel emoji dans la 📝 liste de "Papeterie"
+  Et un 🎟️ invité de "Papeterie" le voit aussi, mais est invité à créer un 👤 compte s'il veut le changer
+  Et la 📝 liste de "Bureau" garde l'emoji attribué automatiquement
 ```
 
-## EMJ-004 — L'👑 _administrateur_ oublie un 🛒 _élément_
+## EMJ-006 — Le catalogue des 🛒 _éléments_ d'un 👥 _groupe_
 
-Un 🛒 _élément_ ajouté une seule fois, comme « Pantalon de travail », peut ne
-pas mériter d'emoji ni de suggestion. Depuis la section « Catalogue » de sa
-page 👤 _compte_, l'👑 _administrateur_ oublie un 🛒 _élément_ :
+Chaque 👥 _groupe_ a un catalogue de 🛒 _éléments_, que ses 🧑‍🤝‍🧑 _membres_
+consultent avec l'emoji de chaque 🛒 _élément_ pour ce 👥 _groupe_.
 
-- en l'ignorant dans la section « En attente » ;
-- en l'oubliant dans la section « Emojis personnalisés », ce qui retire aussi
-  son emoji personnalisé. C'est le cas d'un 🛒 _élément_ dont un
-  🧑‍🤝‍🧑 _membre_ a changé l'emoji depuis la 📝 _liste_ (EMJ-005), qui a donc
-  quitté « En attente » ;
-- en le cherchant par son nom dans la section « Suggestions mémorisées », qui
-  retrouve tout 🛒 _élément_ proposé lors de l'ajout, quel que soit son emoji,
-  même s'il n'est ni « En attente » ni dans « Emojis personnalisés ».
-
-Un 🛒 _élément_ oublié quitte la section, n'est plus proposé lors de l'ajout,
-dans aucun 👥 _groupe_, et reprend son emoji attribué automatiquement. Les
-🛒 _éléments_ déjà présents dans les 📝 _listes_ restent en place.
+- Il réunit les 🛒 _éléments_ par défaut de l'app et les 🛒 _éléments_ du
+  👥 _groupe_ : ceux qu'il a déjà ajoutés à sa 📝 _liste_ ou dont il a choisi
+  l'emoji. Chacun n'y figure qu'une fois ; un 🛒 _élément_ du 👥 _groupe_ qui
+  porte le nom d'un 🛒 _élément_ par défaut compte comme 🛒 _élément_ par
+  défaut.
+- Un 🧑‍🤝‍🧑 _membre_ qui a un 👤 _compte_ peut retirer du catalogue un
+  🛒 _élément_ du 👥 _groupe_ : le 👥 _groupe_ l'oublie. Il quitte le
+  catalogue, n'est plus proposé lors de l'ajout dans ce 👥 _groupe_ et perd
+  l'emoji choisi. Les 🛒 _éléments_ déjà dans la 📝 _liste_ restent, et les
+  autres 👥 _groupes_ ne sont pas concernés.
+- Un 🛒 _élément_ par défaut ne peut pas être retiré du catalogue.
+- Un 🎟️ _invité_ ne peut rien retirer du catalogue.
 
 ```gherkin
-Scénario: L'👑 admin ignore un élément en attente et il n'est plus suggéré
-  Étant donné que le 🧑‍🤝‍🧑 membre a ajouté "Pantalon de travail" puis l'a coché
+Scénario: Un membre retire du catalogue un élément ajouté une seule fois
+  Étant donné qu'un 🧑‍🤝‍🧑 membre a ajouté "Pantalon de travail" à la 📝 liste puis l'a retiré
   Et que le panneau d'ajout propose "Pantalon de travail"
-  Quand l'👑 admin ignore "Pantalon de travail" dans la section « En attente » de son 👤 compte
-  Alors "Pantalon de travail" disparaît de la section « En attente »
+  Quand il retire "Pantalon de travail" du catalogue du 👥 groupe
+  Alors "Pantalon de travail" n'est plus dans le catalogue
   Et le panneau d'ajout ne le propose plus
-
-Scénario: L'👑 admin oublie un élément dont l'emoji a été changé depuis la liste
-  Étant donné que le 🧑‍🤝‍🧑 membre a ajouté "Pantalon de travail", changé son emoji depuis la 📝 liste, puis l'a coché
-  Et que le panneau d'ajout propose "Pantalon de travail"
-  Quand l'👑 admin l'oublie dans la section « Emojis personnalisés » de son 👤 compte
-  Alors "Pantalon de travail" disparaît de la section « Emojis personnalisés »
-  Et le panneau d'ajout ne le propose plus
-
-Scénario: L'👑 admin retrouve par son nom un élément proposé sans emoji personnalisé
-  Étant donné que le 🧑‍🤝‍🧑 membre a ajouté "Truc" puis l'a retiré de la 📝 liste
-  Et que le panneau d'ajout propose "Truc"
-  Quand l'👑 admin cherche "truc" dans la section « Suggestions mémorisées » de son 👤 compte
-  Et l'oublie
-  Alors le panneau d'ajout ne propose plus "Truc"
+  Et "Lait", 🛒 élément par défaut, reste dans le catalogue sans pouvoir être retiré
 ```
 
 ## SUG-001 — Proposer les 🛒 _éléments_ courants lors de l'ajout
@@ -201,8 +161,8 @@ ordinateur), l'app propose des 🛒 _éléments_ courants pour le 👥 _groupe_
 des produits du quotidien).
 
 - Dès qu'un 🧑‍🤝‍🧑 _membre_ commence à saisir un nom, les suggestions se filtrent
-  et s'enrichissent à partir de l'historique du 👥 _groupe_ et du catalogue
-  d'emojis (éléments par défaut et emojis personnalisés).
+  et s'enrichissent à partir du catalogue du 👥 _groupe_ (EMJ-006) : son
+  historique, les 🛒 _éléments_ par défaut et ceux dont il a choisi l'emoji.
 - Un 🛒 _élément_ déjà présent dans la 📝 _liste_ (à faire) n'est jamais
   proposé, sans tenir compte des majuscules, des accents ni du singulier ou du
   pluriel.

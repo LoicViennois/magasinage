@@ -219,7 +219,7 @@ test("the admin shares a group with a guest, who later creates an account @GRP-0
   await expect(admin.getByText("Lait")).toBeVisible();
   await expectNoA11yViolations(admin);
 
-  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -272,7 +272,7 @@ test("an owner confirms before removing a member", async ({ browser }) => {
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/");
   await createGroup(admin, "Colocation");
-  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -348,7 +348,7 @@ test("a guest creates an account from a sign-up link and keeps their groups @ACC
   await expect(
     admin.getByRole("heading", { level: 1, name: "Voisins" }),
   ).toBeVisible();
-  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -623,7 +623,7 @@ test("a guest gets no sign-in link for an address without an account @ACC-011", 
   await expect(
     admin.getByRole("heading", { level: 1, name: "Voisins" }),
   ).toBeVisible();
-  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -731,7 +731,7 @@ test("a user changes their name on the account page @ACC-010 @UI-002", async ({
   await open(user, "/account");
   await expect(user.getByLabel("Nom", { exact: true })).toHaveValue("Samuel");
   await open(user, groupUrl);
-  await user.getByRole("tab", { name: "Membres" }).click();
+  await user.getByRole("tab", { name: "Paramètres" }).click();
   await expect(user.getByText("Samuel")).toBeVisible();
 });
 
@@ -966,7 +966,7 @@ test.describe("sharing an invite link", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: groupName }),
     ).toBeVisible();
-    await page.getByRole("tab", { name: "Membres" }).click();
+    await page.getByRole("tab", { name: "Paramètres" }).click();
     await page
       .getByRole("button", { name: "Créer un lien d’invitation" })
       .click();
@@ -1102,7 +1102,7 @@ test("the current invite link stays visible until it is revoked @INV-007 @INV-00
   await expect(
     admin.getByRole("heading", { level: 1, name: "Liens" }),
   ).toBeVisible();
-  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
   const create = admin.getByRole("button", {
     name: "Créer un lien d’invitation",
   });
@@ -1112,7 +1112,7 @@ test("the current invite link stays visible until it is revoked @INV-007 @INV-00
 
   // Still there after a reload, with its expiry date, and no second link.
   await admin.reload();
-  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
   await expect(remove).toBeVisible();
   expect(await copyInviteLink(admin)).toBe(link);
   await expect(admin.getByText(/^Expire le \d+ \S+$/)).toBeVisible();
@@ -1305,7 +1305,7 @@ test.describe("on a phone", () => {
     expect(widths.page).toBeLessThanOrEqual(widths.screen);
 
     // It stays on the members too, there to invite, and on the list again.
-    await admin.getByRole("tab", { name: "Membres" }).click();
+    await admin.getByRole("tab", { name: "Paramètres" }).click();
     await expect(admin.locator("[data-slot=round-button]")).toHaveCount(1);
     await expect(
       admin.getByRole("button", { name: "Nouveau lien d’invitation" }),
@@ -1325,7 +1325,7 @@ test.describe("on a phone", () => {
     // The bar is at the bottom of the screen, not above the list.
     const bar = admin.getByRole("tablist", { name: "Navigation du groupe" });
     const list = bar.getByRole("tab", { name: "Liste" });
-    const members = bar.getByRole("tab", { name: "Membres" });
+    const members = bar.getByRole("tab", { name: "Paramètres" });
     await expect(list).toHaveAttribute("aria-selected", "true");
     const viewport = admin.viewportSize();
     const box = await bar.boundingBox();
@@ -1433,7 +1433,7 @@ test.describe("on a phone", () => {
       );
 
     // A running invite link makes the members taller still.
-    await admin.getByRole("tab", { name: "Membres" }).click();
+    await admin.getByRole("tab", { name: "Paramètres" }).click();
     await admin
       .getByRole("button", { name: "Créer un lien d’invitation" })
       .click();
@@ -1530,7 +1530,7 @@ test.describe("on a phone", () => {
     await storeSheet.getByRole("button", { name: "Terminé" }).click();
     await expect(storeSheet).toBeHidden();
 
-    await admin.getByRole("tab", { name: "Membres" }).click();
+    await admin.getByRole("tab", { name: "Paramètres" }).click();
     const create = admin.getByRole("button", {
       name: "Nouveau lien d’invitation",
     });
@@ -1586,7 +1586,7 @@ test.describe("on a phone", () => {
     });
     await open(admin, "/");
     await createGroup(admin, "Rond sans partage");
-    await admin.getByRole("tab", { name: "Membres" }).click();
+    await admin.getByRole("tab", { name: "Paramètres" }).click();
     await admin
       .getByRole("button", { name: "Nouveau lien d’invitation" })
       .click();
@@ -1608,7 +1608,7 @@ test.describe("on a phone", () => {
     const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
     await open(admin, "/");
     await createGroup(admin, "Rond invité");
-    await admin.getByRole("tab", { name: "Membres" }).click();
+    await admin.getByRole("tab", { name: "Paramètres" }).click();
     await admin
       .getByRole("button", { name: "Nouveau lien d’invitation" })
       .click();
@@ -1626,7 +1626,7 @@ test.describe("on a phone", () => {
       guest.getByRole("button", { name: "Ajouter un magasin" }),
     ).toBeVisible();
 
-    await guest.getByRole("tab", { name: "Membres" }).click();
+    await guest.getByRole("tab", { name: "Paramètres" }).click();
     await expect(
       guest.getByRole("heading", { name: "2 membres" }),
     ).toBeVisible();
@@ -1672,7 +1672,7 @@ test("a computer keeps the add forms in the page", async ({ browser }) => {
   await expect(admin.getByText("Papeterie", { exact: true })).toBeVisible();
   await expectNoA11yViolations(admin);
 
-  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
   await expect(admin.getByRole("heading", { name: "1 membre" })).toBeVisible();
   await expect(admin.getByRole("checkbox", { name: "Stylos" })).toBeHidden();
   await expectNoA11yViolations(admin);
@@ -1746,7 +1746,7 @@ test("members reorder the list by its handles, and everyone sees the new order @
   await expect(itemsToDo(admin)).toHaveText(["Lait", "Pain", "Oeufs"]);
   await expectNoA11yViolations(admin);
 
-  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -1991,106 +1991,144 @@ test("re-added items return to their manually sorted order @ORD-001", async ({
   await expect(itemsToDo(viewer)).toHaveText(["Yaourt soja", "Œufs"]);
 });
 
-test("items get automatic emojis and only the admin manages the emoji catalog @EMJ-001 @EMJ-002 @UI-002", async ({
+test("items get automatic emojis, and a member changes one for their group only @EMJ-001 @EMJ-005 @UI-002", async ({
   browser,
 }) => {
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
-  await open(admin, "/account");
-  const signupLink = await createSignupLink(admin, `Nora ${Date.now()}`);
-
-  const email = uniqueEmail("nora");
-  const user = await newUserPage(browser);
-  await open(user, signupLink);
-  await fillSignUp(
-    user,
-    { name: "Nora", email, password: "password-1234" },
-    "Créer le compte",
-  );
-  await open(user, await linkFromEmail(email, /Confirm/));
+  await open(admin, "/");
+  await createGroup(admin, "Épicerie");
   await expect(
-    user.getByRole("heading", { level: 1, name: "Vos groupes" }),
+    admin.getByRole("heading", { level: 1, name: "Épicerie" }),
   ).toBeVisible();
+  const groupUrl = admin.url();
 
-  // A regular user does not see the admin catalog on their account page.
-  await open(user, "/account");
-  await expect(user.getByRole("heading", { name: "Catalogue" })).toHaveCount(0);
-
-  // Regular user adds known and unknown items, each with an emoji.
-  await open(user, "/");
-  await createGroup(user, "Épicerie");
-  await expect(
-    user.getByRole("heading", { level: 1, name: "Épicerie" }),
-  ).toBeVisible();
-  const groupUrl = user.url();
-
+  // Known and unknown items, each with an emoji.
   const unknownItem = `Truc inconnu ${Date.now()}`;
-  await addItems(user, "Lait", "Œufs", unknownItem);
+  await addItems(admin, "Lait", "Œufs", unknownItem);
   const emojiOf = (page: Page, text: string, emoji: string) =>
     page
       .getByRole("listitem")
       .filter({ hasText: text })
       .locator(`[data-emoji="${emoji}"]`);
-  await expect(emojiOf(user, "Lait", "🥛")).toBeVisible();
-  await expect(emojiOf(user, "Œufs", "🥚")).toBeVisible();
-  await expect(emojiOf(user, unknownItem, "🛒")).toBeVisible();
+  await expect(emojiOf(admin, "Lait", "🥛")).toBeVisible();
+  await expect(emojiOf(admin, "Œufs", "🥚")).toBeVisible();
+  await expect(emojiOf(admin, unknownItem, "🛒")).toBeVisible();
 
-  // The user changes the emoji of "Lait" from the list.
-  await user
+  // A tap on the emoji of "Lait" opens the picker.
+  await admin
     .getByRole("button", { name: "Changer l’emoji de « Lait » (🥛)" })
     .click();
-  const milkPicker = user.getByRole("dialog", { name: "Emoji pour « Lait »" });
-  await expect(milkPicker).toBeVisible();
-  await expectNoA11yViolations(user);
-  await milkPicker.getByLabel("Chercher ou saisir un emoji").fill("coco");
-  await milkPicker.getByRole("button", { name: "Noix de coco (🥥)" }).click();
-  await expect(milkPicker).toBeHidden();
-  await expect(emojiOf(user, "Lait", "🥥")).toBeVisible();
-
-  // Admin sees "Lait" among the custom emojis, and the unknown item pending.
-  await open(admin, "/account");
-  const catalog = admin.getByRole("region", { name: "Catalogue" });
-  await expect(catalog).toBeVisible();
+  const picker = admin.getByRole("dialog", { name: "Emoji pour « Lait »" });
+  await expect(picker).toBeVisible();
   await expectNoA11yViolations(admin);
-  const pending = catalog.getByRole("region", { name: /En attente/ });
-  const custom = catalog.getByRole("region", { name: /Emojis personnalisés/ });
+  await picker.getByLabel("Chercher ou saisir un emoji").fill("coco");
+  await picker.getByRole("button", { name: "Noix de coco (🥥)" }).click();
+  await expect(picker).toBeHidden();
+  await expect(emojiOf(admin, "Lait", "🥥")).toBeVisible();
+  // The item is still checked with its checkbox, not by its emoji.
+  await expect(itemsToDo(admin)).toHaveText(["Lait", "Œufs", unknownItem]);
+
+  // Another group keeps the automatic emoji.
+  await open(admin, "/");
+  await createGroup(admin, "Bureau");
   await expect(
-    custom.getByRole("button", { name: "Changer l’emoji de « Lait » (🥥)" }),
+    admin.getByRole("heading", { level: 1, name: "Bureau" }),
   ).toBeVisible();
-  await expect(pending.getByText(unknownItem)).toBeVisible();
+  await addItems(admin, "Lait");
+  await expect(emojiOf(admin, "Lait", "🥛")).toBeVisible();
 
-  // Assigning an emoji to the pending item moves it to the custom emojis.
-  await pending
-    .getByRole("button", { name: `Attribuer un emoji à « ${unknownItem} »` })
+  // The choice is saved for the group: it is there on the next visit.
+  await open(admin, groupUrl);
+  await expect(emojiOf(admin, "Lait", "🥥")).toBeVisible();
+
+  // A guest of the group sees it, and is invited to create an account to
+  // change an emoji.
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
-  const pendingPicker = admin.getByRole("dialog", {
-    name: `Emoji pour « ${unknownItem} »`,
-  });
-  await expect(pendingPicker).toBeVisible();
-  await pendingPicker.getByLabel("Chercher ou saisir un emoji").fill("ananas");
-  await pendingPicker.getByRole("button", { name: "Ananas (🍍)" }).click();
-  await expect(pendingPicker).toBeHidden();
-  await expect(pending.getByText(unknownItem)).toHaveCount(0);
-  await expect(custom.getByText(unknownItem)).toBeVisible();
-
-  // The user's list updates in real time.
-  await open(user, groupUrl);
-  await expect(emojiOf(user, unknownItem, "🍍")).toBeVisible();
-
-  // Removing the "Lait" override restores its automatic emoji everywhere.
-  await custom
-    .getByRole("button", { name: "Retirer l’emoji personnalisé de « Lait »" })
+  const inviteLink = await copyInviteLink(admin);
+  const guest = await newUserPage(browser);
+  await open(guest, inviteLink);
+  await guest.getByLabel("Votre prénom").fill("Gus");
+  await guest.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await expect(emojiOf(guest, "Lait", "🥥")).toBeVisible();
+  await guest
+    .getByRole("button", { name: "Changer l’emoji de « Lait » (🥥)" })
     .click();
   await expect(
-    custom.getByRole("button", { name: "Changer l’emoji de « Lait » (🥥)" }),
+    guest.getByRole("dialog", { name: "Emoji pour « Lait »" }),
   ).toHaveCount(0);
-  await expect(emojiOf(user, "Lait", "🥛")).toBeVisible();
+  await expect(
+    guest.getByText(
+      "Créez un compte pour changer les emojis des éléments de vos groupes.",
+    ),
+  ).toBeVisible();
+  await guest.getByRole("button", { name: "Créer un compte" }).click();
+  await expect(guest).toHaveURL(/\/account$/);
+});
 
-  // Clean up the unknown item override as well.
-  await custom
-    .getByRole("button", {
-      name: `Retirer l’emoji personnalisé de « ${unknownItem} »`,
-    })
+test("the group's catalog lists default and added items, and a member removes an added item @EMJ-006 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Vestiaire");
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Vestiaire" }),
+  ).toBeVisible();
+
+  // An item bought once, then checked off, is suggested for the next trip.
+  const itemName = `Zorglub${Date.now()}`;
+  await addItems(admin, itemName);
+  await admin.getByRole("checkbox", { name: itemName }).click();
+  await admin.getByRole("button", { name: "Ajouter un élément" }).click();
+  let sheet = admin.getByRole("dialog", { name: "Ajouter un élément" });
+  await expect(
+    sheet.getByRole("button", { name: `Ajouter « ${itemName} »` }),
+  ).toBeVisible();
+  await sheet.getByRole("button", { name: "Terminé" }).click();
+  await expect(sheet).toBeHidden();
+
+  // The settings tab lists it with the app's default items.
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  const catalog = admin.getByRole("region", {
+    name: "Catalogue des éléments",
+  });
+  await expect(catalog).toBeVisible();
+  await expect(catalog.getByText(itemName)).toBeVisible();
+  await expectNoA11yViolations(admin);
+
+  // A search finds a default item: it cannot be removed.
+  const search = catalog.getByLabel("Rechercher dans le catalogue");
+  await search.fill("lait");
+  const milk = catalog
+    .getByRole("listitem")
+    .filter({ has: admin.getByText("Lait", { exact: true }) });
+  await expect(milk).toHaveCount(1);
+  await expect(milk.getByText("Par défaut")).toBeVisible();
+  await expect(
+    catalog.getByRole("button", { name: "Retirer « Lait » du catalogue" }),
+  ).toHaveCount(0);
+  await expect(catalog.getByText(itemName)).toHaveCount(0);
+
+  // The added item can be removed: it is no longer suggested.
+  await search.fill("zorglub");
+  await catalog
+    .getByRole("button", { name: `Retirer « ${itemName} » du catalogue` })
     .click();
+  await expect(catalog.getByText(itemName)).toHaveCount(0);
+  await expect(catalog.getByText("Aucun élément ne correspond.")).toBeVisible();
+
+  await admin.getByRole("tab", { name: "Liste" }).click();
+  await admin.getByRole("button", { name: "Ajouter un élément" }).click();
+  sheet = admin.getByRole("dialog", { name: "Ajouter un élément" });
+  await expect(
+    sheet.getByRole("region", { name: "Suggestions" }),
+  ).toBeVisible();
+  await expect(
+    sheet.getByRole("button", { name: `Ajouter « ${itemName} »` }),
+  ).toHaveCount(0);
 });
 
 test("the item sheet keeps its field with a placeholder under three rows of suggestions, like the store sheet", async ({
@@ -2126,276 +2164,6 @@ test("the item sheet keeps its field with a placeholder under three rows of sugg
   };
   await expect.poll(rows).toBe(3);
   await expectNoA11yViolations(admin);
-});
-
-test("a member corrects the emoji of an item from the list, a guest cannot @EMJ-005 @UI-002", async ({
-  browser,
-}) => {
-  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
-  await open(admin, "/");
-  await createGroup(admin, "Papeterie");
-  await expect(
-    admin.getByRole("heading", { level: 1, name: "Papeterie" }),
-  ).toBeVisible();
-  const groupUrl = admin.url();
-
-  // "souple" makes the app guess a wrong emoji for this item.
-  const itemName = `Classeur plastique souple ${Date.now()}`;
-  await addItems(admin, itemName);
-  await expect(itemsToDo(admin)).toHaveText([itemName]);
-
-  // A tap on its emoji opens the picker.
-  const row = admin.getByRole("listitem").filter({ hasText: itemName });
-  await row
-    .getByRole("button", {
-      name: new RegExp(`^Changer l’emoji de « ${itemName} » \\(`),
-    })
-    .click();
-  const picker = admin.getByRole("dialog", {
-    name: `Emoji pour « ${itemName} »`,
-  });
-  await expect(picker).toBeVisible();
-  await picker.getByLabel("Chercher ou saisir un emoji").fill("ananas");
-  await picker.getByRole("button", { name: "Ananas (🍍)" }).click();
-  await expect(picker).toBeHidden();
-  await expect(row.locator('[data-emoji="🍍"]')).toBeVisible();
-
-  // The item is still checked with its checkbox, not by its emoji.
-  await expect(itemsToDo(admin)).toHaveText([itemName]);
-  await expectNoA11yViolations(admin);
-
-  // A guest of the group sees the new emoji but has no button to change it.
-  await admin.getByRole("tab", { name: "Membres" }).click();
-  await admin
-    .getByRole("button", { name: "Créer un lien d’invitation" })
-    .click();
-  const inviteLink = await copyInviteLink(admin);
-  const guest = await newUserPage(browser);
-  await open(guest, inviteLink);
-  await guest.getByLabel("Votre prénom").fill("Gus");
-  await guest.getByRole("button", { name: "Rejoindre en invité" }).click();
-  await expect(
-    guest
-      .getByRole("listitem")
-      .filter({ hasText: itemName })
-      .locator('[data-emoji="🍍"]'),
-  ).toBeVisible();
-  await expect(
-    guest.getByRole("button", { name: /Changer l’emoji/ }),
-  ).toHaveCount(0);
-
-  // The change is saved for the admin's next visit, and listed in the catalog.
-  await open(admin, groupUrl);
-  await expect(
-    admin
-      .getByRole("listitem")
-      .filter({ hasText: itemName })
-      .locator('[data-emoji="🍍"]'),
-  ).toBeVisible();
-  await open(admin, "/account");
-  const removeOverride = admin
-    .getByRole("region", { name: "Catalogue" })
-    .getByRole("button", {
-      name: `Retirer l’emoji personnalisé de « ${itemName} »`,
-    });
-  await expect(removeOverride).toBeVisible();
-  await removeOverride.click();
-});
-
-test("removing the custom emoji of an unknown item puts it back in pending @EMJ-002", async ({
-  browser,
-}) => {
-  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
-  await open(admin, "/");
-  await createGroup(admin, "Garage");
-  await expect(
-    admin.getByRole("heading", { level: 1, name: "Garage" }),
-  ).toBeVisible();
-
-  const itemName = `Machin${Date.now()}`;
-  await addItems(admin, itemName);
-  await admin
-    .getByRole("button", {
-      name: new RegExp(`^Changer l’emoji de « ${itemName} » \\(`),
-    })
-    .click();
-  const picker = admin.getByRole("dialog", {
-    name: `Emoji pour « ${itemName} »`,
-  });
-  await picker.getByLabel("Chercher ou saisir un emoji").fill("ananas");
-  await picker.getByRole("button", { name: "Ananas (🍍)" }).click();
-  await expect(picker).toBeHidden();
-
-  // Given a custom emoji, the item leaves the pending section.
-  await open(admin, "/account");
-  const catalog = admin.getByRole("region", { name: "Catalogue" });
-  const pending = catalog.getByRole("region", { name: /En attente/ });
-  const custom = catalog.getByRole("region", { name: /Emojis personnalisés/ });
-  await expect(custom.getByText(itemName)).toBeVisible();
-  await expect(pending.getByText(itemName)).toHaveCount(0);
-
-  // Without it, nothing is guessed for the item: it is pending again.
-  await custom
-    .getByRole("button", {
-      name: `Retirer l’emoji personnalisé de « ${itemName} »`,
-    })
-    .click();
-  await expect(custom.getByText(itemName)).toHaveCount(0);
-  await expect(pending.getByText(itemName)).toBeVisible();
-});
-
-test("forgetting an item whose emoji was changed from the list removes it from the suggestions @EMJ-004", async ({
-  browser,
-}) => {
-  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
-  await open(admin, "/");
-  await createGroup(admin, "Atelier");
-  await expect(
-    admin.getByRole("heading", { level: 1, name: "Atelier" }),
-  ).toBeVisible();
-  const groupUrl = admin.url();
-
-  // An item with an emoji changed from the list, then checked off, is suggested.
-  const itemName = `Zorglub${Date.now()}`;
-  await addItems(admin, itemName);
-  await admin
-    .getByRole("button", {
-      name: new RegExp(`^Changer l’emoji de « ${itemName} » \\(`),
-    })
-    .click();
-  const picker = admin.getByRole("dialog", {
-    name: `Emoji pour « ${itemName} »`,
-  });
-  await picker.getByLabel("Chercher ou saisir un emoji").fill("ananas");
-  await picker.getByRole("button", { name: "Ananas (🍍)" }).click();
-  await expect(picker).toBeHidden();
-  await admin.getByRole("checkbox", { name: itemName }).click();
-  await admin.getByRole("button", { name: "Ajouter un élément" }).click();
-  const suggestion = admin
-    .getByRole("dialog", { name: "Ajouter un élément" })
-    .getByRole("button", { name: `Ajouter « ${itemName} »` });
-  await expect(suggestion).toBeVisible();
-
-  // It is not pending, but the admin can forget it among the custom emojis.
-  await open(admin, "/account");
-  const catalog = admin.getByRole("region", { name: "Catalogue" });
-  await expect(
-    catalog.getByRole("region", { name: /En attente/ }).getByText(itemName),
-  ).toHaveCount(0);
-  const custom = catalog.getByRole("region", { name: /Emojis personnalisés/ });
-  await expect(custom.getByText(itemName)).toBeVisible();
-  await custom
-    .getByRole("button", { name: new RegExp(`^Oublier « ${itemName} »`) })
-    .click();
-  await expect(custom.getByText(itemName)).toHaveCount(0);
-  await expectNoA11yViolations(admin);
-
-  await open(admin, groupUrl);
-  await admin.getByRole("button", { name: "Ajouter un élément" }).click();
-  const sheet = admin.getByRole("dialog", { name: "Ajouter un élément" });
-  await expect(
-    sheet.getByRole("region", { name: "Suggestions" }),
-  ).toBeVisible();
-  await expect(
-    sheet.getByRole("button", { name: `Ajouter « ${itemName} »` }),
-  ).toHaveCount(0);
-});
-
-test("the admin finds a remembered suggestion by name and forgets it @EMJ-004", async ({
-  browser,
-}) => {
-  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
-  await open(admin, "/");
-  await createGroup(admin, "Bureau");
-  await expect(
-    admin.getByRole("heading", { level: 1, name: "Bureau" }),
-  ).toBeVisible();
-  const groupUrl = admin.url();
-
-  // "souple" gives the item a guessed emoji, so it is neither pending nor
-  // custom. Removed from the list, it is still suggested.
-  const word = `Reliure${Date.now()}`;
-  const itemName = `Classeur souple ${word}`;
-  await addItems(admin, itemName);
-  await removeItem(admin, itemName);
-  await expect(admin.getByText("La liste est vide.")).toBeVisible();
-  await admin.getByRole("button", { name: "Ajouter un élément" }).click();
-  await expect(
-    admin
-      .getByRole("dialog", { name: "Ajouter un élément" })
-      .getByRole("button", { name: `Ajouter « ${itemName} »` }),
-  ).toBeVisible();
-
-  await open(admin, "/account");
-  const catalog = admin.getByRole("region", { name: "Catalogue" });
-  await expect(
-    catalog.getByRole("region", { name: /En attente/ }).getByText(itemName),
-  ).toHaveCount(0);
-  const history = catalog.getByRole("region", {
-    name: "Suggestions mémorisées",
-  });
-  await history.getByLabel("Rechercher une suggestion mémorisée").fill(word);
-  await expect(history.getByText(itemName)).toBeVisible();
-  await expectNoA11yViolations(admin);
-  await history
-    .getByRole("button", { name: new RegExp(`^Oublier « ${itemName} »`) })
-    .click();
-  await expect(history.getByText(itemName)).toHaveCount(0);
-
-  await open(admin, groupUrl);
-  await admin.getByRole("button", { name: "Ajouter un élément" }).click();
-  const sheet = admin.getByRole("dialog", { name: "Ajouter un élément" });
-  await expect(
-    sheet.getByRole("region", { name: "Suggestions" }),
-  ).toBeVisible();
-  await expect(
-    sheet.getByRole("button", { name: `Ajouter « ${itemName} »` }),
-  ).toHaveCount(0);
-});
-
-test("ignoring a pending item removes it from the suggestions @EMJ-004", async ({
-  browser,
-}) => {
-  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
-  await open(admin, "/");
-  await createGroup(admin, "Vestiaire");
-  await expect(
-    admin.getByRole("heading", { level: 1, name: "Vestiaire" }),
-  ).toBeVisible();
-  const groupUrl = admin.url();
-
-  // An item bought once, then checked off, is suggested for the next trip.
-  const itemName = `Zorglub${Date.now()}`;
-  await addItems(admin, itemName);
-  await admin.getByRole("checkbox", { name: itemName }).click();
-  await admin.getByRole("button", { name: "Ajouter un élément" }).click();
-  const suggestion = admin
-    .getByRole("dialog", { name: "Ajouter un élément" })
-    .getByRole("button", { name: `Ajouter « ${itemName} »` });
-  await expect(suggestion).toBeVisible();
-
-  // Ignoring it in the catalog's pending section forgets it.
-  await open(admin, "/account");
-  const pending = admin
-    .getByRole("region", { name: "Catalogue" })
-    .getByRole("region", { name: /En attente/ });
-  await expect(pending.getByText(itemName)).toBeVisible();
-  await pending
-    .getByRole("button", {
-      name: `Ignorer « ${itemName} » de la liste d’attente`,
-    })
-    .click();
-  await expect(pending.getByText(itemName)).toHaveCount(0);
-
-  await open(admin, groupUrl);
-  await admin.getByRole("button", { name: "Ajouter un élément" }).click();
-  const sheet = admin.getByRole("dialog", { name: "Ajouter un élément" });
-  await expect(
-    sheet.getByRole("region", { name: "Suggestions" }),
-  ).toBeVisible();
-  await expect(
-    sheet.getByRole("button", { name: `Ajouter « ${itemName} »` }),
-  ).toHaveCount(0);
 });
 
 test("hitting + suggests common items, excludes active ones, and prioritizes items bought together @SUG-001 @SUG-002 @UI-002", async ({
@@ -2866,7 +2634,7 @@ test("interactive controls show consistent cursors on desktop @UI-012", async ({
     "cursor",
     "pointer",
   );
-  await expect(admin.getByRole("tab", { name: "Membres" })).toHaveCSS(
+  await expect(admin.getByRole("tab", { name: "Paramètres" })).toHaveCSS(
     "cursor",
     "pointer",
   );
@@ -2913,17 +2681,17 @@ test("shared expenses sync in real time with common labels, optimal reimbursemen
     admin.getByRole("heading", { level: 1, name: "Coloc" }),
   ).toBeVisible();
 
-  // Verify tab order: Liste, Comptes, Magasins, Membres.
+  // Verify tab order: Liste, Comptes, Magasins, Paramètres.
   const bar = admin.getByRole("tablist", { name: "Navigation du groupe" });
   await expect(bar.getByRole("tab")).toHaveText([
     "Liste",
     "Comptes",
     "Magasins",
-    "Membres",
+    "Paramètres",
   ]);
 
   // Invite Gus as a guest member.
-  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -3046,7 +2814,7 @@ test("expense settings configure currency and default split, and each expense ca
 
   await open(admin, "/");
   await createGroup(admin, "Budget");
-  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -3114,7 +2882,7 @@ test("amount splits preserve exact typed cents on add and edit @EXP-003", async 
 
   await open(admin, "/");
   await createGroup(admin, "Travaux");
-  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -3241,7 +3009,7 @@ test("removing or adding a member keeps past expenses and balances unchanged @EX
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/");
   await createGroup(admin, "Vacances");
-  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -3270,7 +3038,7 @@ test("removing or adding a member keeps past expenses and balances unchanged @EX
   await expect(admin.getByText(/On vous doit 40,00\s*€/)).toBeVisible();
 
   // Remove Gus: the confirmation dialog states that past expenses and balances stay unchanged.
-  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
   await admin.getByRole("button", { name: "Retirer Gus du groupe" }).click();
   const dialog = admin.getByRole("alertdialog", {
     name: "Retirer Gus du groupe",
