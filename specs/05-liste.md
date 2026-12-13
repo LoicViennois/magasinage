@@ -114,6 +114,50 @@ Scénario: L'👑 admin personnalise un emoji par défaut et un élément en att
   Et leurs nouveaux emojis s'affichent dans la 📝 liste
 ```
 
+## EMJ-003 — L'👑 _administrateur_ retrouve n'importe quel 🛒 _élément_ des 📝 _listes_
+
+L'emoji attribué automatiquement à un 🛒 _élément_ vient d'un mot de son nom :
+il peut être inadapté (un classeur « souple » reçoit l'emoji d'une soupe). Un
+🛒 _élément_ dont le nom exact n'est pas dans la section « Par défaut » doit
+donc rester atteignable depuis la section « Catalogue » de la page 👤 _compte_
+de l'👑 _administrateur_.
+
+- La section « Articles des listes » propose un champ de recherche sur le nom
+  des 🛒 _éléments_ déjà ajoutés aux 📝 _listes_ de tous les 👥 _groupes_, à
+  faire ou faits, avec leur emoji actuel.
+- Chaque nom n'apparaît qu'une fois, sans tenir compte des majuscules ni des
+  accents, même s'il figure dans plusieurs 📝 _listes_.
+- Attribuer un emoji à un résultat l'enregistre comme emoji personnalisé et
+  l'applique dans toutes les 📝 _listes_, comme dans EMJ-002.
+- Seul l'👑 _administrateur_ peut faire cette recherche.
+
+```gherkin
+Scénario: L'👑 admin corrige l'emoji d'un élément deviné à tort
+  Étant donné qu'un 🧑‍🤝‍🧑 membre a ajouté "Classeur plastique souple 50 pages" à une 📝 liste
+  Quand l'👑 admin cherche "classeur" dans la section « Articles des listes » de son 👤 compte
+  Et attribue un autre emoji au résultat
+  Alors le 🛒 élément affiche ce nouvel emoji dans la 📝 liste
+  Et il apparaît dans « Emojis personnalisés »
+```
+
+## EMJ-004 — Ignorer un 🛒 _élément_ en attente l'oublie
+
+Un 🛒 _élément_ ajouté une seule fois, comme « Pantalon de travail », peut ne
+pas mériter d'emoji ni de suggestion. Quand l'👑 _administrateur_ ignore un
+🛒 _élément_ de la section « En attente », l'app l'oublie : il quitte la
+section « En attente » et n'est plus proposé lors de l'ajout, dans aucun
+👥 _groupe_. Les 🛒 _éléments_ déjà présents dans les 📝 _listes_ restent en
+place.
+
+```gherkin
+Scénario: L'👑 admin ignore un élément en attente et il n'est plus suggéré
+  Étant donné que le 🧑‍🤝‍🧑 membre a ajouté "Pantalon de travail" puis l'a coché
+  Et que le panneau d'ajout propose "Pantalon de travail"
+  Quand l'👑 admin ignore "Pantalon de travail" dans la section « En attente » de son 👤 compte
+  Alors "Pantalon de travail" disparaît de la section « En attente »
+  Et le panneau d'ajout ne le propose plus
+```
+
 ## SUG-001 — Proposer les 🛒 _éléments_ courants lors de l'ajout
 
 À l'ouverture du panneau d'ajout (bouton `+` sur téléphone ou formulaire sur

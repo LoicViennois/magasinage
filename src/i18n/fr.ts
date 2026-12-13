@@ -398,6 +398,12 @@ export const fr: Messages = {
     defaultEmojiHint: (emoji: string) => `Par défaut : ${emoji}`,
     removeOverride: (label: string) =>
       `Retirer l’emoji personnalisé de « ${label} »`,
+    listItemsTitle: "Articles des listes",
+    listItemsHint:
+      "Cherchez un élément déjà ajouté dans une liste pour changer son emoji.",
+    listItemsSearchLabel: "Rechercher un article des listes",
+    listItemsSearchPlaceholder: "Rechercher un article (classeur, veste…)",
+    listItemsEmpty: "Aucun article des listes ne correspond.",
     defaultsTitle: "Par défaut",
     searchLabel: "Rechercher un élément par défaut",
     searchPlaceholder: "Rechercher un élément (lait, pain, pommes…)",

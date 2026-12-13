@@ -387,6 +387,12 @@ export const en = {
     customEmpty: "No custom emojis yet.",
     defaultEmojiHint: (emoji: string) => `Default: ${emoji}`,
     removeOverride: (label: string) => `Remove custom emoji for “${label}”`,
+    listItemsTitle: "List items",
+    listItemsHint:
+      "Search an item already added to a list to change its emoji.",
+    listItemsSearchLabel: "Search list items",
+    listItemsSearchPlaceholder: "Search an item (binder, jacket…)",
+    listItemsEmpty: "No list item matches.",
     defaultsTitle: "Default emojis",
     searchLabel: "Search default items",
     searchPlaceholder: "Search an item (milk, bread, apples…)",

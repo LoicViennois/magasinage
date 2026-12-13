@@ -1,5 +1,6 @@
 import { describe, expect, inject, test } from "vitest";
 import { api } from "./_generated/api";
+import { matchDefaultEmoji } from "./lib/itemEmoji";
 import { createUser, setup } from "./test.setup";
 
 const errorCode = (code: string) =>
@@ -215,5 +216,130 @@ describe("item emojis", () => {
         }),
       ).rejects.toEqual(errorCode("FORBIDDEN"));
     }
+  });
+});
+
+describe("catalog search over list items", () => {
+  const errorCode = (code: string) =>
+    expect.objectContaining({ data: expect.objectContaining({ code }) });
+
+  test("admin finds items from every group, deduplicated, and fixes a wrong guess @EMJ-003", async () => {
+    const t = setup();
+    const admin = await createUser(t, "Admin", "admin");
+    const bob = await createUser(t, "Bob", "user");
+    const cleo = await createUser(t, "Cleo", "user");
+    const groupA = await bob.as.mutation(api.groups.create, { name: "A" });
+    const groupB = await cleo.as.mutation(api.groups.create, { name: "B" });
+
+    const name = "Classeur plastique souple 50 pages";
+    await bob.as.mutation(api.items.add, { groupId: groupA, text: name });
+    await cleo.as.mutation(api.items.add, {
+      groupId: groupB,
+      text: name.toUpperCase(),
+    });
+    await cleo.as.mutation(api.items.add, { groupId: groupB, text: "Lait" });
+
+    const results = await admin.as.query(api.emojiCatalog.searchListItems, {
+      search: "classeur",
+    });
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({
+      normalizedText: "classeur plastique souple 50 pages",
+      emoji: matchDefaultEmoji(name),
+      isCustom: false,
+    });
+
+    // Done items stay searchable.
+    const list = await bob.as.query(api.items.list, { groupId: groupA });
+    await bob.as.mutation(api.items.setCompleted, {
+      itemId: list.active[0]._id,
+      completed: true,
+    });
+    expect(
+      await admin.as.query(api.emojiCatalog.searchListItems, {
+        search: "classeur",
+      }),
+    ).toHaveLength(1);
+
+    await admin.as.mutation(api.emojiCatalog.setOverride, {
+      label: results[0].label,
+      emoji: "📁",
+    });
+    const after = await admin.as.query(api.emojiCatalog.searchListItems, {
+      search: "classeur",
+    });
+    expect(after[0]).toMatchObject({ emoji: "📁", isCustom: true });
+    const listB = await cleo.as.query(api.items.list, { groupId: groupB });
+    expect(listB.active.find((i) => i.text === name.toUpperCase())?.emoji).toBe(
+      "📁",
+    );
+  });
+
+  test("an empty search returns nothing and only the admin can search @EMJ-003", async () => {
+    const t = setup();
+    const admin = await createUser(t, "Admin", "admin");
+    const bob = await createUser(t, "Bob", "user");
+    const groupId = await bob.as.mutation(api.groups.create, { name: "G" });
+    await bob.as.mutation(api.items.add, { groupId, text: "Classeur" });
+
+    expect(
+      await admin.as.query(api.emojiCatalog.searchListItems, { search: "  " }),
+    ).toEqual([]);
+    await expect(
+      bob.as.query(api.emojiCatalog.searchListItems, { search: "classeur" }),
+    ).rejects.toThrow(errorCode("FORBIDDEN"));
+  });
+});
+
+describe("ignoring a pending item", () => {
+  test("forgets the item in every group so it is no longer suggested @EMJ-004", async () => {
+    const t = setup();
+    const admin = await createUser(t, "Admin", "admin");
+    const bob = await createUser(t, "Bob", "user");
+    const cleo = await createUser(t, "Cleo", "user");
+    const groupA = await bob.as.mutation(api.groups.create, { name: "A" });
+    const groupB = await cleo.as.mutation(api.groups.create, { name: "B" });
+
+    for (const [user, groupId] of [
+      [bob, groupA],
+      [cleo, groupB],
+    ] as const) {
+      const itemId = await user.as.mutation(api.items.add, {
+        groupId,
+        text: "Pantalon de travail",
+      });
+      await user.as.mutation(api.items.setCompleted, {
+        itemId,
+        completed: true,
+      });
+      await user.as.mutation(api.items.add, { groupId, text: "Tablier" });
+    }
+    const suggested = async (user: typeof bob, groupId: typeof groupA) =>
+      (await user.as.query(api.items.suggestions, { groupId })).map(
+        (s) => s.text,
+      );
+    expect(await suggested(bob, groupA)).toContain("Pantalon de travail");
+
+    await admin.as.mutation(api.emojiCatalog.dismissPending, {
+      normalizedText: "pantalon de travail",
+    });
+
+    expect((await admin.as.query(api.emojiCatalog.get, {})).pending).toEqual([
+      expect.objectContaining({ normalizedText: "tablier" }),
+    ]);
+    expect(await suggested(bob, groupA)).not.toContain("Pantalon de travail");
+    expect(await suggested(cleo, groupB)).not.toContain("Pantalon de travail");
+    expect(
+      await bob.as.query(api.items.suggestions, {
+        groupId: groupA,
+        query: "pantalon",
+      }),
+    ).toEqual([]);
+    // Items already on a list stay there.
+    expect(
+      (await bob.as.query(api.items.list, { groupId: groupA })).completed.map(
+        (i) => i.text,
+      ),
+    ).toEqual(["Pantalon de travail"]);
   });
 });

@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useDeferredValue, useId, useMemo, useState } from "react";
 import { useMutation } from "convex/react";
 import { RotateCcw, Trash2, X } from "lucide-react";
 import { api } from "#convex/_generated/api";
@@ -24,9 +24,11 @@ const SHOW_MORE_STEP = 24;
 const MAX_SEARCH_RESULTS = 50;
 
 /**
- * Admin only: global emoji catalog on `/account` with three sub-sections:
+ * Admin only: global emoji catalog on `/account` with four sub-sections:
  * - Pending unknown items added by users without a default emoji
  * - Custom emojis (overrides of default items and assigned pending items)
+ * - Items already added to any list (searchable), including those whose
+ *   emoji was guessed from a keyword
  * - Default items (searchable)
  */
 export function EmojiCatalogSection() {
@@ -230,6 +232,8 @@ export function EmojiCatalogSection() {
             )}
           </section>
 
+          <ListItemsSearch onSetOverride={onSetOverride} />
+
           {/* Default items with search */}
           <section
             aria-labelledby="emoji-defaults-heading"
@@ -293,6 +297,72 @@ export function EmojiCatalogSection() {
             )}
           </section>
         </>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Searches the items already added to any list, so the admin can correct an
+ * emoji guessed from a keyword (e.g. a "flexible binder" shown as a soup).
+ */
+function ListItemsSearch({
+  onSetOverride,
+}: {
+  onSetOverride: (label: string, emoji: string) => Promise<void>;
+}) {
+  const searchId = useId();
+  const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search.trim());
+  const results = useSessionQuery(
+    api.emojiCatalog.searchListItems,
+    deferredSearch ? { search: deferredSearch } : "skip",
+  );
+
+  return (
+    <section aria-labelledby="emoji-list-items-heading" className="space-y-3">
+      <h3 id="emoji-list-items-heading" className="text-base font-semibold">
+        {m.emojiCatalog.listItemsTitle}
+      </h3>
+      <div>
+        <Label htmlFor={searchId} className="sr-only">
+          {m.emojiCatalog.listItemsSearchLabel}
+        </Label>
+        <Input
+          id={searchId}
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={m.emojiCatalog.listItemsSearchPlaceholder}
+          autoComplete="off"
+        />
+      </div>
+      {!deferredSearch ? (
+        <p className="text-sm text-muted-foreground">
+          {m.emojiCatalog.listItemsHint}
+        </p>
+      ) : results === undefined ? null : results.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {m.emojiCatalog.listItemsEmpty}
+        </p>
+      ) : (
+        <ul className="divide-y divide-dashed overflow-hidden rounded-3xl border bg-card">
+          {results.map((item) => (
+            <li
+              key={item.normalizedText}
+              className="flex items-center gap-2 px-4 py-2.5 text-sm"
+            >
+              <ItemEmojiPicker
+                itemText={item.label}
+                emoji={item.emoji}
+                onSelect={(emoji) => void onSetOverride(item.label, emoji)}
+              />
+              <span className="min-w-0 break-words font-medium">
+                {item.label}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );
