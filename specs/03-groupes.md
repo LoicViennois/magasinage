@@ -61,3 +61,32 @@ Le serveur renvoie le nom, l'avatar, la sorte et le rôle de chaque
 🧑‍🤝‍🧑 _membre_, jamais son e-mail, même à un 🔑 _propriétaire_. Un
 🙂 _utilisateur_ ne voit que son propre e-mail. Seul l'👑 _administrateur_
 voit les e-mails des 👤 _comptes_, caviardés (ACC-015).
+
+## GRP-010 — Chaque 🧑‍🤝‍🧑 _membre_ a sa 🎨 _couleur de membre_
+
+En entrant dans un 👥 _groupe_ (en le créant, ou par un ✉️ _lien d'invitation_,
+y compris pour un 🎟️ _invité_), un 🧑‍🤝‍🧑 _membre_ reçoit une 🎨 _couleur de membre_
+différente de celle des autres 🧑‍🤝‍🧑 _membres_ du 👥 _groupe_. Elle ne change
+plus tant qu'il en fait partie, même quand d'autres 🧑‍🤝‍🧑 _membres_ s'en vont.
+Les 🧑‍🤝‍🧑 _membres_ entrés avant l'arrivée des 🎨 _couleurs de membre_ reçoivent la leur
+dès qu'un 🧑‍🤝‍🧑 _membre_ ouvre le 👥 _groupe_, dans l'ordre de leur arrivée.
+
+## GRP-011 — Une personne garde sa 🎨 _couleur de membre_ d'un 👥 _groupe_ à l'autre
+
+Quand la 🎨 _couleur de membre_ qu'une personne a déjà dans ses autres 👥 _groupes_
+(la plus ancienne) est libre dans le 👥 _groupe_ qu'elle rejoint, elle la
+garde. Sinon elle reçoit une autre 🎨 _couleur de membre_ libre : la règle d'unicité
+(GRP-010) l'emporte.
+
+## GRP-012 — Au-delà de 10 🧑‍🤝‍🧑 _membres_, les 🎨 _couleurs de membre_ se partagent
+
+Un 👥 _groupe_ peut compter plus de 🧑‍🤝‍🧑 _membres_ que de 🎨 _couleurs de membre_
+(10). Un nouvel arrivant reçoit alors une 🎨 _couleur de membre_ parmi les moins
+utilisées du 👥 _groupe_, de sorte que le partage reste équilibré.
+
+## GRP-013 — Les 🧑‍🤝‍🧑 _membres_ voient la 🎨 _couleur de membre_ de chacun
+
+Le serveur renvoie la 🎨 _couleur de membre_ de chaque 🧑‍🤝‍🧑 _membre_ avec le
+👥 _groupe_. Elle accompagne l'avatar du 🧑‍🤝‍🧑 _membre_ partout où le
+👥 _groupe_ le montre : liste des 🧑‍🤝‍🧑 _membres_, 🧾 _dépenses_ et
+⚖️ _répartitions_, et l'avatar du 🧑‍🤝‍🧑 _membre_ connecté dans l'en-tête.
