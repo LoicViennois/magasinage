@@ -39,6 +39,11 @@
   --produce-green: #047857;
   --produce-citron: #b07d00;
   --produce-opacity: 0.12;
+  /* Épinette and émeraude: the stripes of the top bar. */
+  --awning: #0f3d2a;
+  --awning-stripe: #135036;
+  --awning-foreground: #ffffff;
+  --awning-accent: #5fe0a1;
 
   --background: var(--bg);
   --foreground: var(--ink);
@@ -96,6 +101,8 @@
   --produce-green: #3dd68c;
   --produce-citron: #ffd23f;
   --produce-opacity: 0.1;
+  --awning: #10402b;
+  --awning-stripe: #18583c;
 }
 
 @theme inline {
@@ -109,6 +116,9 @@
   --color-line: var(--line);
   --color-tint: var(--tint);
   --color-emerald-text: var(--emerald-text);
+  --color-awning: var(--awning);
+  --color-awning-foreground: var(--awning-foreground);
+  --color-awning-accent: var(--awning-accent);
   --color-citron: var(--citron);
   --color-citron-foreground: var(--citron-foreground);
   --color-background: var(--background);
@@ -208,12 +218,18 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The top bar: the page seen through frosted glass, over a hairline. */
+/*
+ * The top bar: the grocer's striped green awning, cut straight. White
+ * lettering and controls sit on it (button variant "awning").
+ */
 @utility app-bar {
-  background-color: color-mix(in srgb, var(--bg) 85%, transparent);
-  border-bottom: 1px solid var(--line);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  --stripe: 2rem;
+  color: var(--awning-foreground);
+  background: repeating-linear-gradient(
+    90deg,
+    var(--awning) 0 var(--stripe),
+    var(--awning-stripe) var(--stripe) calc(var(--stripe) * 2)
+  );
 }
 
 /* ---------- Produce backdrop (components/app/produce-field.tsx) ---------- */

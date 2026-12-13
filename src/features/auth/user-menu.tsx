@@ -24,7 +24,7 @@ export function UserMenu() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" size="icon" />}>
+      <DropdownMenuTrigger render={<Button variant="awning" size="icon" />}>
         <span className="sr-only">{m.auth.accountMenu}</span>
         <span aria-hidden="true">
           {me ? (

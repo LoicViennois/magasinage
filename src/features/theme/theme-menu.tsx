@@ -29,7 +29,7 @@ export function ThemeMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="ghost" size="icon" aria-label={m.theme.menu} />
+          <Button variant="awning" size="icon" aria-label={m.theme.menu} />
         }
       >
         {/* The icon follows the applied theme, set by the `dark` class. */}
