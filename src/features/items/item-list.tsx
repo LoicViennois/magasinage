@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   DndContext,
@@ -253,7 +253,7 @@ export function AddItemForm({
   const query = normalizeItemName(text);
   const suggestions = useSessionQuery(api.items.suggestions, {
     groupId,
-    limit: 10,
+    limit: 30,
     query: trimmedQuery || undefined,
   });
   const lastSuggestions = useRef<NonNullable<typeof suggestions>>([]);
@@ -288,8 +288,32 @@ export function AddItemForm({
     suggestions ??
     lastSuggestions.current
       .filter((s) => !query || normalizeItemName(s.text).includes(query))
-      .slice(0, 10);
+      .slice(0, 30);
   const hasPaired = visibleSuggestions.some((s) => s.reason === "paired");
+
+  // The suggestions fill exactly three rows: the box has that fixed height,
+  // and the chips that wrap onto a fourth row are hidden (and so leave the tab
+  // order) instead of scrolling.
+  const chipsBox = useRef<HTMLDivElement>(null);
+  const [fitCount, setFitCount] = useState(Infinity);
+  useLayoutEffect(() => {
+    const box = chipsBox.current;
+    if (!box) {
+      return;
+    }
+    const measure = () => {
+      const fitting = Array.from(box.children).filter(
+        (chip) =>
+          chip instanceof HTMLElement &&
+          chip.offsetTop + chip.offsetHeight <= box.clientHeight,
+      ).length;
+      setFitCount(fitting);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [visibleSuggestions]);
 
   const suggestionsNode = visibleSuggestions.length > 0 && (
     <section
@@ -306,14 +330,11 @@ export function AddItemForm({
         )}
       </div>
       <div
-        className={cn(
-          "flex flex-wrap gap-2",
-          // Keeps the field and the heading in view above the keyboard.
-          suggestionsAbove &&
-            "-m-1 max-h-[min(14rem,30dvh)] overflow-y-auto p-1",
-        )}
+        ref={chipsBox}
+        // Room around the chips for their focus ring.
+        className="relative -m-1 flex h-[8.25rem] flex-wrap content-start gap-2 overflow-hidden p-1"
       >
-        {visibleSuggestions.map((suggestion) => {
+        {visibleSuggestions.map((suggestion, index) => {
           const paired = suggestion.reason === "paired";
           return (
             <button
@@ -327,10 +348,11 @@ export function AddItemForm({
                 void submitValue(suggestion.text, query.length > 0)
               }
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
+                "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
                 paired
                   ? "border-primary/40 bg-secondary font-medium text-secondary-foreground hover:bg-secondary/80"
                   : "border-border bg-card text-foreground hover:bg-accent",
+                index >= fitCount && "invisible",
               )}
             >
               {paired && (

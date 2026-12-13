@@ -2127,7 +2127,7 @@ test("items get automatic emojis and only the admin manages the emoji catalog @E
     .click();
 });
 
-test("the item sheet keeps its field with a placeholder under the suggestions, like the store sheet", async ({
+test("the item sheet keeps its field with a placeholder under three rows of suggestions, like the store sheet", async ({
   browser,
 }) => {
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
@@ -2139,13 +2139,26 @@ test("the item sheet keeps its field with a placeholder under the suggestions, l
   await expect(field).toHaveAttribute("placeholder", "Nom de l'élément");
   const suggestions = sheet.getByRole("region", { name: "Suggestions" });
   await expect(suggestions).toBeVisible();
-  const suggestionsBox = await suggestions.boundingBox();
-  const fieldBox = await field.boundingBox();
-  expect(suggestionsBox).not.toBeNull();
-  expect(fieldBox).not.toBeNull();
-  expect(suggestionsBox!.y + suggestionsBox!.height).toBeLessThanOrEqual(
-    fieldBox!.y,
-  );
+  await expect
+    .poll(async () => {
+      // The sheet may still be sliding or growing: measure both together.
+      const above = await suggestions.boundingBox();
+      const below = await field.boundingBox();
+      return above && below ? below.y - (above.y + above.height) : -1;
+    })
+    .toBeGreaterThanOrEqual(0);
+  // Three rows of suggestions, no more and no less: the others are hidden.
+  const rows = async () => {
+    const tops = new Set<number>();
+    for (const chip of await suggestions.getByRole("button").all()) {
+      const box = await chip.boundingBox();
+      if (box) {
+        tops.add(Math.round(box.y));
+      }
+    }
+    return tops.size;
+  };
+  await expect.poll(rows).toBe(3);
   await expectNoA11yViolations(admin);
 });
 
