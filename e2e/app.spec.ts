@@ -2202,6 +2202,63 @@ test("a member corrects the emoji of an item from the list, a guest cannot @EMJ-
   await removeOverride.click();
 });
 
+test("forgetting an item whose emoji was changed from the list removes it from the suggestions @EMJ-004", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Atelier");
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Atelier" }),
+  ).toBeVisible();
+  const groupUrl = admin.url();
+
+  // An item with an emoji changed from the list, then checked off, is suggested.
+  const itemName = `Zorglub${Date.now()}`;
+  await addItems(admin, itemName);
+  await admin
+    .getByRole("button", {
+      name: new RegExp(`^Changer l’emoji de « ${itemName} » \\(`),
+    })
+    .click();
+  const picker = admin.getByRole("dialog", {
+    name: `Emoji pour « ${itemName} »`,
+  });
+  await picker.getByLabel("Chercher ou saisir un emoji").fill("ananas");
+  await picker.getByRole("button", { name: "Ananas (🍍)" }).click();
+  await expect(picker).toBeHidden();
+  await admin.getByRole("checkbox", { name: itemName }).click();
+  await admin.getByRole("button", { name: "Ajouter un élément" }).click();
+  const suggestion = admin
+    .getByRole("dialog", { name: "Ajouter un élément" })
+    .getByRole("button", { name: `Ajouter « ${itemName} »` });
+  await expect(suggestion).toBeVisible();
+
+  // It is not pending, but the admin can forget it among the custom emojis.
+  await open(admin, "/account");
+  const catalog = admin.getByRole("region", { name: "Catalogue" });
+  await expect(
+    catalog.getByRole("region", { name: /En attente/ }).getByText(itemName),
+  ).toHaveCount(0);
+  const custom = catalog.getByRole("region", { name: /Emojis personnalisés/ });
+  await expect(custom.getByText(itemName)).toBeVisible();
+  await custom
+    .getByRole("button", { name: new RegExp(`^Oublier « ${itemName} »`) })
+    .click();
+  await expect(custom.getByText(itemName)).toHaveCount(0);
+  await expectNoA11yViolations(admin);
+
+  await open(admin, groupUrl);
+  await admin.getByRole("button", { name: "Ajouter un élément" }).click();
+  const sheet = admin.getByRole("dialog", { name: "Ajouter un élément" });
+  await expect(
+    sheet.getByRole("region", { name: "Suggestions" }),
+  ).toBeVisible();
+  await expect(
+    sheet.getByRole("button", { name: `Ajouter « ${itemName} »` }),
+  ).toHaveCount(0);
+});
+
 test("ignoring a pending item removes it from the suggestions @EMJ-004", async ({
   browser,
 }) => {

@@ -387,6 +387,7 @@ export const en = {
     customTitle: (count: number) => `Custom emojis (${count})`,
     customEmpty: "No custom emojis yet.",
     defaultEmojiHint: (emoji: string) => `Default: ${emoji}`,
+    forgetItem: (label: string) => `Forget “${label}” (emoji and suggestions)`,
     removeOverride: (label: string) => `Remove custom emoji for “${label}”`,
     overrideSaved: (label: string, emoji: string) =>
       `Saved ${emoji} for “${label}”`,

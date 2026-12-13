@@ -256,6 +256,19 @@ export const removeOverride = authedMutation({
   },
 });
 
+/** Deletes an item's history in every group, so it is no longer suggested. */
+async function forgetItemStats(ctx: MutationCtx, normalizedText: string) {
+  for (const key of [normalizedText, ...singularKeyVariants(normalizedText)]) {
+    const stats = await ctx.db
+      .query("itemStats")
+      .withIndex("by_normalizedText", (q) => q.eq("normalizedText", key))
+      .take(MAX_FORGOTTEN_STATS);
+    for (const stat of stats) {
+      await ctx.db.delete("itemStats", stat._id);
+    }
+  }
+}
+
 /**
  * Admin only: dismisses a pending unknown item. The item is forgotten: it
  * leaves the queue and its history in every group, so it is no longer
@@ -277,18 +290,42 @@ export const dismissPending = authedMutation({
     if (pending) {
       await ctx.db.delete("pendingEmojis", pending._id);
     }
-    for (const key of [
-      normalizedText,
-      ...singularKeyVariants(normalizedText),
-    ]) {
-      const stats = await ctx.db
-        .query("itemStats")
-        .withIndex("by_normalizedText", (q) => q.eq("normalizedText", key))
-        .take(MAX_FORGOTTEN_STATS);
-      for (const stat of stats) {
-        await ctx.db.delete("itemStats", stat._id);
-      }
+    await forgetItemStats(ctx, normalizedText);
+    return null;
+  },
+});
+
+/**
+ * Admin only: forgets an item that has a custom emoji. Its custom emoji, its
+ * pending row and its history in every group are deleted, so it is no longer
+ * suggested. Items already on a list stay there, with their automatic emoji.
+ */
+export const forgetItem = authedMutation({
+  args: { normalizedText: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    requireAdmin(ctx.user);
+    await enforceRateLimit(ctx, "write", ctx.user._id);
+    const normalizedText = normalizeItemName(args.normalizedText);
+    const override = await ctx.db
+      .query("emojiOverrides")
+      .withIndex("by_normalizedText", (q) =>
+        q.eq("normalizedText", normalizedText),
+      )
+      .unique();
+    if (override) {
+      await ctx.db.delete("emojiOverrides", override._id);
     }
+    const pending = await ctx.db
+      .query("pendingEmojis")
+      .withIndex("by_normalizedText", (q) =>
+        q.eq("normalizedText", normalizedText),
+      )
+      .unique();
+    if (pending) {
+      await ctx.db.delete("pendingEmojis", pending._id);
+    }
+    await forgetItemStats(ctx, normalizedText);
     return null;
   },
 });

@@ -396,6 +396,8 @@ export const fr: Messages = {
     customTitle: (count: number) => `Emojis personnalisés (${count})`,
     customEmpty: "Aucun emoji personnalisé pour l’instant.",
     defaultEmojiHint: (emoji: string) => `Par défaut : ${emoji}`,
+    forgetItem: (label: string) =>
+      `Oublier « ${label} » (emoji et suggestions)`,
     removeOverride: (label: string) =>
       `Retirer l’emoji personnalisé de « ${label} »`,
     overrideSaved: (label: string, emoji: string) =>

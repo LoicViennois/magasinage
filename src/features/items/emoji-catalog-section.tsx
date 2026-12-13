@@ -19,6 +19,7 @@ export function EmojiCatalogSection() {
   const setOverride = useMutation(api.emojiCatalog.setOverride);
   const removeOverride = useMutation(api.emojiCatalog.removeOverride);
   const dismissPending = useMutation(api.emojiCatalog.dismissPending);
+  const forgetItem = useMutation(api.emojiCatalog.forgetItem);
 
   const pending = catalog?.pending ?? [];
   const overrides = catalog?.overrides ?? [];
@@ -36,6 +37,14 @@ export function EmojiCatalogSection() {
     try {
       await removeOverride({ normalizedText });
       notifySuccess(m.emojiCatalog.overrideRemoved(label));
+    } catch (error) {
+      notifyError(error);
+    }
+  };
+
+  const onForgetItem = async (normalizedText: string) => {
+    try {
+      await forgetItem({ normalizedText });
     } catch (error) {
       notifyError(error);
     }
@@ -148,22 +157,34 @@ export function EmojiCatalogSection() {
                         )}
                       </div>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={m.emojiCatalog.removeOverride(item.label)}
-                      title={m.emojiCatalog.removeOverride(item.label)}
-                      className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                      onClick={() =>
-                        void onRemoveOverride(item.normalizedText, item.label)
-                      }
-                    >
-                      {item.defaultEmoji ? (
-                        <RotateCcw aria-hidden="true" />
-                      ) : (
-                        <Trash2 aria-hidden="true" />
-                      )}
-                    </Button>
+                    <div className="flex shrink-0 items-center">
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={m.emojiCatalog.removeOverride(item.label)}
+                        title={m.emojiCatalog.removeOverride(item.label)}
+                        className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() =>
+                          void onRemoveOverride(item.normalizedText, item.label)
+                        }
+                      >
+                        {item.defaultEmoji ? (
+                          <RotateCcw aria-hidden="true" />
+                        ) : (
+                          <Trash2 aria-hidden="true" />
+                        )}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={m.emojiCatalog.forgetItem(item.label)}
+                        title={m.emojiCatalog.forgetItem(item.label)}
+                        className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => void onForgetItem(item.normalizedText)}
+                      >
+                        <X aria-hidden="true" />
+                      </Button>
+                    </div>
                   </li>
                 ))}
               </ul>

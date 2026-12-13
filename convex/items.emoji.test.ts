@@ -379,3 +379,59 @@ describe("ignoring a pending item", () => {
     ).toEqual(["Pantalon de travail"]);
   });
 });
+
+describe("forgetting an item that has a custom emoji", () => {
+  test("it leaves the custom emojis and the suggestions of every group @EMJ-004", async () => {
+    const t = setup();
+    const admin = await createUser(t, "Admin", "admin");
+    const bob = await createUser(t, "Bob", "user");
+    const groupId = await bob.as.mutation(api.groups.create, { name: "G" });
+    const itemId = await bob.as.mutation(api.items.add, {
+      groupId,
+      text: "Truc inconnu",
+    });
+    // A member gives it an emoji from the list, so it leaves the pending queue.
+    await bob.as.mutation(api.emojiCatalog.setItemEmoji, {
+      itemId,
+      emoji: "🎁",
+    });
+    expect((await admin.as.query(api.emojiCatalog.get, {})).pending).toEqual(
+      [],
+    );
+    await bob.as.mutation(api.items.setCompleted, { itemId, completed: true });
+    const suggested = async (query?: string) =>
+      (await bob.as.query(api.items.suggestions, { groupId, query })).map(
+        (s) => s.text,
+      );
+    expect(await suggested()).toContain("Truc inconnu");
+    expect(await suggested("truc")).toContain("Truc inconnu");
+
+    await admin.as.mutation(api.emojiCatalog.forgetItem, {
+      normalizedText: "truc inconnu",
+    });
+
+    expect((await admin.as.query(api.emojiCatalog.get, {})).overrides).toEqual(
+      [],
+    );
+    expect(await suggested()).not.toContain("Truc inconnu");
+    expect(await suggested("truc")).not.toContain("Truc inconnu");
+    // The item already on the list stays, with its automatic emoji again.
+    expect(
+      (await bob.as.query(api.items.list, { groupId })).completed.map((i) => [
+        i.text,
+        i.emoji,
+      ]),
+    ).toEqual([["Truc inconnu", "🛒"]]);
+  });
+
+  test("only the admin can forget an item @EMJ-004", async () => {
+    const t = setup();
+    await createUser(t, "Admin", "admin");
+    const bob = await createUser(t, "Bob", "user");
+    await expect(
+      bob.as.mutation(api.emojiCatalog.forgetItem, {
+        normalizedText: "truc inconnu",
+      }),
+    ).rejects.toEqual(errorCode("FORBIDDEN"));
+  });
+});

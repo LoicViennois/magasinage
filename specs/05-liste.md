@@ -144,14 +144,21 @@ Scénario: Un membre corrige l'emoji d'un élément deviné à tort
   Et l'👑 admin le retrouve dans « Emojis personnalisés »
 ```
 
-## EMJ-004 — Ignorer un 🛒 _élément_ en attente l'oublie
+## EMJ-004 — L'👑 _administrateur_ oublie un 🛒 _élément_
 
 Un 🛒 _élément_ ajouté une seule fois, comme « Pantalon de travail », peut ne
-pas mériter d'emoji ni de suggestion. Quand l'👑 _administrateur_ ignore un
-🛒 _élément_ de la section « En attente », l'app l'oublie : il quitte la
-section « En attente » et n'est plus proposé lors de l'ajout, dans aucun
-👥 _groupe_. Les 🛒 _éléments_ déjà présents dans les 📝 _listes_ restent en
-place.
+pas mériter d'emoji ni de suggestion. Depuis la section « Catalogue » de sa
+page 👤 _compte_, l'👑 _administrateur_ oublie un 🛒 _élément_ :
+
+- en l'ignorant dans la section « En attente » ;
+- en l'oubliant dans la section « Emojis personnalisés », ce qui retire aussi
+  son emoji personnalisé. C'est le cas d'un 🛒 _élément_ dont un
+  🧑‍🤝‍🧑 _membre_ a changé l'emoji depuis la 📝 _liste_ (EMJ-005), qui a donc
+  quitté « En attente ».
+
+Un 🛒 _élément_ oublié quitte la section, n'est plus proposé lors de l'ajout,
+dans aucun 👥 _groupe_, et reprend son emoji attribué automatiquement. Les
+🛒 _éléments_ déjà présents dans les 📝 _listes_ restent en place.
 
 ```gherkin
 Scénario: L'👑 admin ignore un élément en attente et il n'est plus suggéré
@@ -159,6 +166,13 @@ Scénario: L'👑 admin ignore un élément en attente et il n'est plus suggér�
   Et que le panneau d'ajout propose "Pantalon de travail"
   Quand l'👑 admin ignore "Pantalon de travail" dans la section « En attente » de son 👤 compte
   Alors "Pantalon de travail" disparaît de la section « En attente »
+  Et le panneau d'ajout ne le propose plus
+
+Scénario: L'👑 admin oublie un élément dont l'emoji a été changé depuis la liste
+  Étant donné que le 🧑‍🤝‍🧑 membre a ajouté "Pantalon de travail", changé son emoji depuis la 📝 liste, puis l'a coché
+  Et que le panneau d'ajout propose "Pantalon de travail"
+  Quand l'👑 admin l'oublie dans la section « Emojis personnalisés » de son 👤 compte
+  Alors "Pantalon de travail" disparaît de la section « Emojis personnalisés »
   Et le panneau d'ajout ne le propose plus
 ```
 
