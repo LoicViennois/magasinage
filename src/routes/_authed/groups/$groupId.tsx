@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ListChecks, Receipt, Store, Users } from "lucide-react";
+import { ListChecks, Receipt, Settings, Store } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import { useCachedQuery } from "#/features/offline/queries";
 import type { Id } from "#convex/_generated/dataModel";
@@ -47,7 +47,7 @@ const viewsOf = (): ReadonlyArray<BottomTab<GroupTab>> => [
   { value: "list", label: m.groups.listTab, icon: ListChecks },
   { value: "expenses", label: m.groups.expensesTab, icon: Receipt },
   { value: "stores", label: m.groups.storesTab, icon: Store },
-  { value: "members", label: m.groups.membersTab, icon: Users },
+  { value: "members", label: m.groups.membersTab, icon: Settings },
 ];
 
 function GroupPage() {

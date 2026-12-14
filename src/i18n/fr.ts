@@ -160,7 +160,7 @@ export const fr: Messages = {
     listTab: "Liste",
     expensesTab: "Comptes",
     storesTab: "Magasins",
-    membersTab: "Membres",
+    membersTab: "Paramètres",
     views: "Navigation du groupe",
     membersCount: (count: number) =>
       count === 1 ? "1 membre" : `${count} membres`,
@@ -225,6 +225,8 @@ export const fr: Messages = {
     changeEmoji: (text: string, emoji: string) =>
       `Changer l’emoji de « ${text} » (${emoji})`,
     emojiPickerTitle: (text: string) => `Emoji pour « ${text} »`,
+    emojiNeedsAccount:
+      "Créez un compte pour changer les emojis des éléments de vos groupes.",
     emojiSearchLabel: "Chercher ou saisir un emoji",
     emojiSearchPlaceholder: "Chercher (pomme, lait…) ou coller un emoji",
     emojiUseCustom: (emoji: string) => `Utiliser ${emoji}`,
@@ -383,36 +385,16 @@ export const fr: Messages = {
     expenseUpdated: (label: string) => `Dépense « ${label} » mise à jour`,
   },
   emojiCatalog: {
-    sectionTitle: "Catalogue",
+    sectionTitle: "Catalogue des éléments",
     sectionHint:
-      "Gérez les emojis attribués aux éléments de toutes les listes.",
-    pendingTitle: (count: number) => `En attente (${count})`,
-    pendingEmpty: "Aucun élément sans emoji par défaut en attente.",
-    pendingCount: (count: number) =>
-      count === 1 ? "Ajouté 1 fois" : `Ajouté ${count} fois`,
-    assignEmoji: (label: string) => `Attribuer un emoji à « ${label} »`,
-    dismissPending: (label: string) =>
-      `Ignorer « ${label} » de la liste d’attente`,
-    customTitle: (count: number) => `Emojis personnalisés (${count})`,
-    customEmpty: "Aucun emoji personnalisé pour l’instant.",
-    defaultEmojiHint: (emoji: string) => `Par défaut : ${emoji}`,
-    removeOverride: (label: string) =>
-      `Retirer l’emoji personnalisé de « ${label} »`,
-    listItemsTitle: "Articles des listes",
-    listItemsHint:
-      "Cherchez un élément déjà ajouté dans une liste pour changer son emoji.",
-    listItemsSearchLabel: "Rechercher un article des listes",
-    listItemsSearchPlaceholder: "Rechercher un article (classeur, veste…)",
-    listItemsEmpty: "Aucun article des listes ne correspond.",
-    defaultsTitle: "Par défaut",
-    searchLabel: "Rechercher un élément par défaut",
-    searchPlaceholder: "Rechercher un élément (lait, pain, pommes…)",
-    searchEmpty: "Aucun élément par défaut ne correspond.",
-    showMore: "Afficher plus d’éléments",
-    overrideSaved: (label: string, emoji: string) =>
-      `Emoji ${emoji} enregistré pour « ${label} »`,
-    overrideRemoved: (label: string) =>
-      `Emoji personnalisé retiré pour « ${label} »`,
+      "Les éléments proposés à l’ajout dans ce groupe, avec leur emoji. Touchez un emoji pour le changer dans ce groupe. Retirez un élément ajouté pour qu’il ne soit plus proposé.",
+    searchLabel: "Rechercher dans le catalogue",
+    searchPlaceholder: "Rechercher un élément (lait, classeur…)",
+    empty: "Aucun élément ne correspond.",
+    defaultBadge: "Par défaut",
+    remove: (label: string) => `Retirer « ${label} » du catalogue`,
+    removed: (label: string) => `« ${label} » retiré du catalogue`,
+    showMore: (count: number) => `Afficher plus (${count} de plus)`,
   },
   invite: {
     title: "Rejoindre un groupe",

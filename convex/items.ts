@@ -13,8 +13,8 @@ import {
 import { normalizeItemName } from "./lib/itemText";
 import { enforceRateLimit } from "./lib/rateLimit";
 import {
-  loadOverrides,
-  loadOverridesMap,
+  loadGroupEmojis,
+  loadGroupEmojiMap,
   resolveDisplayEmoji,
   resolveItemEmojiForAdd,
 } from "./emojiCatalog";
@@ -519,7 +519,7 @@ export const list = authedQuery({
         )
         .order("desc")
         .take(MAX_COMPLETED_SHOWN),
-      loadOverridesMap(ctx),
+      loadGroupEmojiMap(ctx, args.groupId),
     ]);
     const withEmoji = (item: Doc<"items">) => ({
       ...item,
@@ -590,7 +590,7 @@ export const suggestions = authedQuery({
         .withIndex("by_groupId_and_count", (q) => q.eq("groupId", args.groupId))
         .order("desc")
         .take(normalizedQuery ? MAX_ITEM_STATS : 100),
-      loadOverrides(ctx),
+      loadGroupEmojis(ctx, args.groupId),
     ]);
     const overrideMap = buildOverrideMap(overrides);
     const activeKeys = new Set<string>();
@@ -723,7 +723,7 @@ export const suggestions = authedQuery({
       return results;
     }
 
-    // Filtered search across history, custom emoji overrides, common items, and
+    // Filtered search across history, the group's chosen emojis, common items, and
     // the default emoji catalog; sorted by match quality then source priority.
     const candidates: Array<{
       text: string;
@@ -814,7 +814,7 @@ export const add = authedMutation({
     );
     const [order, emoji] = await Promise.all([
       orderAtIndex(ctx, args.groupId, activeInStore, insertIndex),
-      resolveItemEmojiForAdd(ctx, text),
+      resolveItemEmojiForAdd(ctx, args.groupId, text),
     ]);
     const itemId = await ctx.db.insert("items", {
       groupId: args.groupId,

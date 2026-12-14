@@ -56,6 +56,7 @@ import { toast } from "#/components/ui/toast";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
 import { notifyError, notifySuccess } from "#/lib/notify";
+import { GuestEmojiButton, ItemEmojiPicker } from "./emoji-picker";
 import { CreateStoreForItemDialog, StoreIconBadge } from "./store-manager";
 import type { StoreEntry } from "./store-manager";
 import { SwipeRow } from "./swipe-row";
@@ -1258,6 +1259,9 @@ function ItemRow({
 
   const addItem = useMutation(api.items.add);
   const moveItem = useMutation(api.items.move);
+  const setEmoji = useMutation(api.emojiCatalog.setEmoji);
+  // Guests can use the list but not change its emojis.
+  const me = useCachedQuery(api.users.me);
 
   /** Removes the item, and offers to put it back where it was. */
   const removeWithUndo = () => {
@@ -1342,18 +1346,37 @@ function ItemRow({
       removeLabel={m.items.remove(item.text)}
       onRemove={removeWithUndo}
     >
+      {/* Outside the drag zone: a tap changes the emoji, a long press on the
+          label moves the row. */}
+      {me?.kind === "guest" ? (
+        <GuestEmojiButton
+          itemText={item.text}
+          emoji={emoji}
+          disabled={!live}
+          className="-ml-2 mr-1 h-11 px-2"
+        />
+      ) : (
+        <ItemEmojiPicker
+          itemText={item.text}
+          emoji={emoji}
+          disabled={!live || me === undefined}
+          triggerClassName="-ml-2 mr-1 h-11 px-2"
+          onSelect={(next) => {
+            void setEmoji({
+              groupId: item.groupId,
+              label: item.text,
+              emoji: next,
+            }).catch(notifyError);
+          }}
+        />
+      )}
       <div
         {...dragZone}
         className={cn(
-          "flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-lg py-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+          "flex min-h-14 min-w-0 flex-1 items-center rounded-lg py-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
           dragZone?.className,
         )}
       >
-        <span
-          aria-hidden="true"
-          data-emoji={emoji}
-          className="shrink-0 text-xl leading-none select-none before:content-[attr(data-emoji)]"
-        />
         <span
           className={
             item.completed || crossing

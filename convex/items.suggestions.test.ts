@@ -94,8 +94,9 @@ describe("item suggestions", () => {
       emoji: "🥑",
     });
 
-    // Custom admin catalog entries are suggested too.
-    await admin.as.mutation(api.emojiCatalog.setOverride, {
+    // Items given an emoji in the group's catalog are suggested too.
+    await admin.as.mutation(api.emojiCatalog.setEmoji, {
+      groupId,
       label: "Lunettes",
       emoji: "🕶️",
     });
