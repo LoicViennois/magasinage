@@ -1,4 +1,4 @@
-const REPO_URL = "https://github.com/LoicViennois/magasinage";
+export const REPO_URL = "https://github.com/LoicViennois/magasinage";
 
 /** The commit the running app was built from. */
 export const commitSha = __COMMIT_SHA__;

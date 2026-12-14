@@ -5,12 +5,10 @@ import { buttonVariants } from "#/components/ui/button";
 import { appConfig } from "#/config";
 import { m } from "#/i18n";
 import { useAwningBackLink, useAwningTitle } from "./awning-title";
-import { HomeLink } from "./home-link";
 
 /**
  * The app's top bar, like the other loicviennois.com apps: logo and name on
- * frosted glass. `children` are the controls on its right (theme, account),
- * followed by the link to the other projects. A page can put its own title
+ * frosted glass. `children` are the controls on its right. A page can put its own title
  * there instead, with a way back (useSetAwningTitle).
  */
 export function AwningHeader({ children }: { children?: ReactNode }) {
@@ -19,10 +17,9 @@ export function AwningHeader({ children }: { children?: ReactNode }) {
     <header className="app-bar sticky top-0 z-20">
       <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-4">
         {title === null ? <Wordmark /> : <PageTitle title={title} />}
-        <div className="flex shrink-0 items-center sm:gap-1">
-          {children}
-          <HomeLink />
-        </div>
+        {children && (
+          <div className="flex shrink-0 items-center sm:gap-1">{children}</div>
+        )}
       </div>
     </header>
   );

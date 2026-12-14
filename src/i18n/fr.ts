@@ -147,6 +147,7 @@ export const fr: Messages = {
     build: "Version",
     skipToContent: "Aller au contenu",
     moreProjects: "D’autres projets de Loïc Viennois",
+    repository: "Code source sur GitHub",
   },
   groups: {
     title: "Vos groupes",

@@ -143,6 +143,7 @@ export const en = {
     build: "Version",
     skipToContent: "Skip to content",
     moreProjects: "More projects by Loïc Viennois",
+    repository: "Source code on GitHub",
   },
   groups: {
     title: "Your groups",
