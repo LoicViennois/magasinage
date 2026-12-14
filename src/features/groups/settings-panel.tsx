@@ -90,7 +90,7 @@ export function SettingsPanel({
       {/* Shown while the user loads too, so the section never pops in. */}
       {me !== null && !isGuest && <InviteSection group={group} links={links} />}
 
-      <section className="flex flex-wrap gap-2 border-t pt-6">
+      <section className="flex flex-wrap justify-end gap-2 border-t pt-6">
         <LeaveOrDelete group={group} />
       </section>
     </div>
