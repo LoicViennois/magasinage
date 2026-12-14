@@ -147,6 +147,56 @@ test.describe("signed out", () => {
     await page.getByRole("button", { name: "Se connecter" }).click();
     await expect(added).toHaveCount(1);
   });
+
+  test("signed out, the top bar opens About, then the account menu replaces it @UI-015", async ({
+    browser,
+  }) => {
+    const page = await newUserPage(browser);
+    await open(page, "/login");
+    const banner = page.getByRole("banner");
+    const about = banner.getByRole("button", { name: "À propos" });
+    await about.click();
+
+    const dialog = page.getByRole("dialog", { name: "À propos" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("Magasinage");
+    await expect(dialog.getByTestId("commit-link")).toHaveAttribute(
+      "href",
+      /^https:\/\/github\.com\/LoicViennois\/magasinage/,
+    );
+    await expect(
+      dialog.getByRole("link", { name: "Loïc Viennois" }),
+    ).toHaveAttribute("href", "https://www.loicviennois.com/");
+    await expect(
+      dialog.getByRole("link", { name: "Ouvrir une issue sur GitHub" }),
+    ).toHaveAttribute(
+      "href",
+      "https://github.com/LoicViennois/magasinage/issues/new",
+    );
+    await expect(
+      dialog.getByRole("link", { name: "contact@loicviennois.com" }),
+    ).toHaveAttribute("href", /^mailto:contact@loicviennois\.com/);
+    await expect(
+      dialog.getByRole("link", { name: "Me soutenir sur GitHub Sponsors" }),
+    ).toHaveAttribute("href", "https://github.com/sponsors/LoicViennois");
+    await expect(
+      dialog.getByRole("link", { name: "licence MIT" }),
+    ).toHaveAttribute(
+      "href",
+      "https://github.com/LoicViennois/magasinage/blob/main/LICENSE",
+    );
+    await expectNoA11yViolations(page);
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await page.getByLabel("E-mail", { exact: true }).first().fill(ADMIN.email);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(ADMIN.password);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(
+      banner.getByRole("button", { name: "Menu du compte" }),
+    ).toBeVisible();
+    await expect(about).toHaveCount(0);
+  });
 });
 
 test("the account page puts its title on the awning", async ({ browser }) => {
