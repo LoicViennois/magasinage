@@ -201,19 +201,23 @@ poignées et zones déplaçables par glisser-déposer affichent un curseur de
 saisie (`grab`), et les contrôles désactivés n'affichent pas de curseur
 pointeur.
 
-## UI-013 — Un lien mène aux autres projets de l'auteur
+## UI-013 — Hors connexion, la barre du haut mène au code et aux autres projets
 
-Comme sur les autres sites de loicviennois.com, la barre du haut de chaque
-page se termine par le logo de loicviennois.com. Il mène à
+Comme sur les autres sites de loicviennois.com, la barre du haut des pages
+hors connexion montre l'icône GitHub, qui mène au code source de l'app, puis
+le thème, puis le logo de loicviennois.com, qui mène à
 https://www.loicviennois.com/ et s'annonce « D’autres projets de Loïc
-Viennois ».
+Viennois ». Une fois connecté, ces deux liens laissent la place au menu du
+👤 _compte_, pour ne pas surcharger la barre.
 
 ```gherkin
-Scénario: Rita découvre les autres projets
+Scénario: Rita découvre les autres projets, puis se connecte
   Étant donné que Rita a ouvert la page de connexion
-  Quand elle regarde la barre du haut
-  Alors elle voit le lien « D’autres projets de Loïc Viennois »
-  Et il mène à https://www.loicviennois.com/
+  Alors la barre du haut montre le lien « Code source sur GitHub »
+  Et le lien « D’autres projets de Loïc Viennois », qui mène à https://www.loicviennois.com/
+  Quand elle se connecte
+  Alors la barre du haut montre le menu du 👤 compte
+  Et ne montre plus ces deux liens
 ```
 
 ## UI-014 — Un étal de fruits et légumes en fond de page

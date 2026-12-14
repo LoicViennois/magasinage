@@ -105,14 +105,31 @@ test.describe("signed out", () => {
     await page.getByRole("menuitemradio", { name: "Système" }).click();
     await expect(html).toHaveClass(/\bdark\b/);
   });
-  test("the top bar links to the author's other projects @UI-013", async ({
-    page,
+  test("signed out, the top bar links to the code and the other projects, then the account menu replaces them @UI-013", async ({
+    browser,
   }) => {
+    const page = await newUserPage(browser);
     await open(page, "/login");
-    const link = page
-      .getByRole("banner")
-      .getByRole("link", { name: "D’autres projets de Loïc Viennois" });
-    await expect(link).toHaveAttribute("href", "https://www.loicviennois.com/");
+    const banner = page.getByRole("banner");
+    const home = banner.getByRole("link", {
+      name: "D’autres projets de Loïc Viennois",
+    });
+    const github = banner.getByRole("link", { name: "Code source sur GitHub" });
+    await expect(home).toHaveAttribute("href", "https://www.loicviennois.com/");
+    await expect(github).toHaveAttribute(
+      "href",
+      "https://github.com/LoicViennois/magasinage",
+    );
+    await expectNoA11yViolations(page);
+
+    await page.getByLabel("E-mail", { exact: true }).first().fill(ADMIN.email);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(ADMIN.password);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(
+      banner.getByRole("button", { name: "Menu du compte" }),
+    ).toBeVisible();
+    await expect(home).toHaveCount(0);
+    await expect(github).toHaveCount(0);
   });
 
   test("tapping the page's background drops produce there @UI-014", async ({
