@@ -22,8 +22,8 @@ export function AuthLayout({
   return (
     <div className="flex min-h-svh flex-col">
       {/* Signed out, the bar points to the code, About and the other projects, as
-          on the other loicviennois.com apps. Signed in, the account menu
-          takes their place (routes/_authed.tsx). */}
+          on the other loicviennois.com apps. Signed in, About stays and
+          the account menu takes the links' place (routes/_authed.tsx). */}
       <AwningHeader>
         <GitHubLink />
         <AboutDialog />

@@ -153,7 +153,7 @@ export const fr: Messages = {
     title: "À propos",
     build: "version",
     copyright: "Copyright © 2026",
-    feedback: "Donner son avis",
+    feedback: "Donnez votre avis",
     bugOrIdea: "Un bug ou une idée ?",
     openIssue: "Ouvrir une issue sur GitHub",
     sayHi: "Envie de dire bonjour ? Écrivez-moi :",
