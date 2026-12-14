@@ -49,8 +49,8 @@ function formatSplitBadge(entry: ExpenseEntry, currency: CurrencyCode): string {
 
 /**
  * Shared group expenses ("Comptes"): compact clickable summary card (total +
- * personal balance -> opens the dedicated Reimbursements page), discrete gear
- * icon (-> Settings), and the interactive expense/reimbursement list below.
+ * personal balance -> opens the dedicated Reimbursements page), followed by
+ * the interactive expense/reimbursement list (with the desktop Add button).
  */
 export function ExpensesPanel({ group }: { group: Group }) {
   const overview = useCachedQuery(api.expenses.overview, {
@@ -113,22 +113,6 @@ export function ExpensesPanel({ group }: { group: Group }) {
 
   return (
     <div className={cn("flex flex-col gap-5", isPhone && "pb-20")}>
-      {/* Top bar: title (+ desktop Add button) */}
-      <div className="flex items-center justify-between gap-2 pl-1">
-        <h2 className="lettering text-2xl">{m.expenses.title}</h2>
-        {!isPhone && (
-          <Button
-            size="sm"
-            disabled={!live}
-            onClick={() => setAddOpen(true)}
-            className="h-10 rounded-full"
-          >
-            <Plus aria-hidden="true" />
-            {m.expenses.addButton}
-          </Button>
-        )}
-      </div>
-
       {/* Compact clickable summary card -> dedicated Reimbursements page */}
       <Link
         to="/groups/$groupId/reimbursements"
@@ -176,7 +160,23 @@ export function ExpensesPanel({ group }: { group: Group }) {
       </Link>
 
       {/* Expense list */}
-      <section aria-label={m.expenses.historyHeading} className="space-y-3">
+      <section aria-labelledby="expenses-history-heading" className="space-y-3">
+        <div className="flex items-center justify-between gap-2 pl-1">
+          <h2 id="expenses-history-heading" className="lettering text-2xl">
+            {m.expenses.historyHeading}
+          </h2>
+          {!isPhone && (
+            <Button
+              size="sm"
+              disabled={!live}
+              onClick={() => setAddOpen(true)}
+              className="h-10 rounded-full"
+            >
+              <Plus aria-hidden="true" />
+              {m.expenses.addButton}
+            </Button>
+          )}
+        </div>
         {entries.length === 0 && entriesStatus !== "LoadingFirstPage" ? (
           <p className="flex min-h-14 items-center gap-4 rounded-3xl border border-dashed border-input px-5 text-[1.0625rem] text-muted-foreground">
             <Receipt aria-hidden="true" className="size-6 shrink-0" />
