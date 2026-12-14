@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { LogOut, UserRound } from "lucide-react";
 import { api } from "#convex/_generated/api";
+import { useCurrentGroup } from "#/features/groups/current-group";
 import { useCachedQuery } from "#/features/offline/queries";
 import { PersonAvatar } from "#/components/app/person-avatar";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
@@ -20,6 +21,11 @@ import { useSignOut } from "./use-sign-out";
 
 export function UserMenu() {
   const me = useCachedQuery(api.users.me);
+  // On a group's pages, the avatar shows my color in that group.
+  const group = useCurrentGroup();
+  const color = group?.members.find(
+    (member) => member.userId === me?._id,
+  )?.color;
   const signOut = useSignOut();
 
   return (
@@ -28,7 +34,7 @@ export function UserMenu() {
         <span className="sr-only">{m.auth.accountMenu}</span>
         <span aria-hidden="true">
           {me ? (
-            <PersonAvatar name={me.name} image={me.image} />
+            <PersonAvatar name={me.name} image={me.image} color={color} />
           ) : (
             <Avatar>
               <AvatarFallback className="bg-citron" />

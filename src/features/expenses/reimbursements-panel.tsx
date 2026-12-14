@@ -10,6 +10,7 @@ import { RoutePending } from "#/components/app/route-status";
 import { Button } from "#/components/ui/button";
 import { toast } from "#/components/ui/toast";
 import type { Group } from "#/features/groups/members-panel";
+import { colorOfMember } from "#/lib/member-colors";
 import { SwipeRow } from "#/features/items/swipe-row";
 import {
   useCachedQuery,
@@ -207,6 +208,7 @@ export function ReimbursementsPanel({ group }: { group: Group }) {
                 <PersonAvatar
                   name={name}
                   image={member.image}
+                  color={colorOfMember(group.members, member.userId)}
                   className="size-9"
                 />
                 <span className="min-w-0 flex-1 truncate font-semibold">

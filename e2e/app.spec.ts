@@ -365,6 +365,49 @@ test("the admin shares a group with a guest, who later creates an account @GRP-0
   ).toBeVisible();
 });
 
+test("each member of a group has their own color, and the header avatar wears mine @GRP-010 @GRP-013", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Couleurs");
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await copyInviteLink(admin);
+
+  const guest = await newUserPage(browser);
+  await open(guest, inviteLink);
+  await guest.getByLabel("Votre prénom").fill("Lola");
+  await guest.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await expect(guest.getByRole("tab", { name: "Liste" })).toBeVisible();
+
+  const background = (row: Locator) =>
+    row
+      .locator('[data-slot="avatar-fallback"]')
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+  const rowOf = (page: Page, text: string) =>
+    page
+      .getByRole("region", { name: /membres/i })
+      .getByRole("listitem")
+      .filter({ hasText: text });
+  await expect(rowOf(admin, "Lola")).toBeVisible();
+  const mine = await background(rowOf(admin, "(vous)"));
+  const lola = await background(rowOf(admin, "Lola"));
+  expect(mine).not.toBe(lola);
+
+  // The header avatar is the signed-in member's color in this group, and
+  // the guest sees the same colors for the same members.
+  expect(
+    await background(admin.getByRole("button", { name: "Menu du compte" })),
+  ).toBe(mine);
+  await guest.getByRole("tab", { name: "Paramètres" }).click();
+  await expect(rowOf(guest, "(vous)")).toBeVisible();
+  expect(await background(rowOf(guest, "(vous)"))).toBe(lola);
+  expect(await background(rowOf(guest, ADMIN.name))).toBe(mine);
+});
+
 test("an owner confirms before removing a member", async ({ browser }) => {
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/");

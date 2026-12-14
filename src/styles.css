@@ -66,6 +66,28 @@
   --chart-3: var(--destructive);
   --chart-4: var(--ink-soft);
   --chart-5: var(--ink);
+  /* Member colors (src/lib/member-colors.ts): the app's own colors first,
+     as expense splits had them, then market produce. */
+  --member-0: var(--emerald);
+  --member-0-foreground: var(--emerald-ink);
+  --member-1: var(--citron);
+  --member-1-foreground: var(--citron-foreground);
+  --member-2: var(--destructive); /* tomate */
+  --member-2-foreground: var(--surface);
+  --member-3: var(--ink-soft);
+  --member-3-foreground: var(--surface);
+  --member-4: var(--ink);
+  --member-4-foreground: var(--surface);
+  --member-5: #b4530f; /* carotte */
+  --member-5-foreground: #ffffff;
+  --member-6: #3d5a96; /* myrtille */
+  --member-6-foreground: #ffffff;
+  --member-7: #6d3a72; /* aubergine */
+  --member-7-foreground: #ffffff;
+  --member-8: #9b2458; /* betterave */
+  --member-8-foreground: #ffffff;
+  --member-9: #7a4b2a; /* pain */
+  --member-9-foreground: #ffffff;
   --radius: 0.75rem;
   --sidebar: var(--surface);
   --sidebar-foreground: var(--ink);
@@ -96,6 +118,17 @@
   --produce-green: #3dd68c;
   --produce-citron: #ffd23f;
   --produce-opacity: 0.1;
+  /* Member colors: the first five follow the tokens above. */
+  --member-5: #f4a259;
+  --member-5-foreground: #06281a;
+  --member-6: #9fb6ea;
+  --member-6-foreground: #06281a;
+  --member-7: #cfa3d6;
+  --member-7-foreground: #06281a;
+  --member-8: #f08db4;
+  --member-8-foreground: #06281a;
+  --member-9: #d8ab82;
+  --member-9-foreground: #06281a;
 }
 
 @theme inline {
@@ -135,6 +168,26 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-member-0: var(--member-0);
+  --color-member-0-foreground: var(--member-0-foreground);
+  --color-member-1: var(--member-1);
+  --color-member-1-foreground: var(--member-1-foreground);
+  --color-member-2: var(--member-2);
+  --color-member-2-foreground: var(--member-2-foreground);
+  --color-member-3: var(--member-3);
+  --color-member-3-foreground: var(--member-3-foreground);
+  --color-member-4: var(--member-4);
+  --color-member-4-foreground: var(--member-4-foreground);
+  --color-member-5: var(--member-5);
+  --color-member-5-foreground: var(--member-5-foreground);
+  --color-member-6: var(--member-6);
+  --color-member-6-foreground: var(--member-6-foreground);
+  --color-member-7: var(--member-7);
+  --color-member-7-foreground: var(--member-7-foreground);
+  --color-member-8: var(--member-8);
+  --color-member-8-foreground: var(--member-8-foreground);
+  --color-member-9: var(--member-9);
+  --color-member-9-foreground: var(--member-9-foreground);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

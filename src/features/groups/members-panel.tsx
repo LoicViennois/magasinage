@@ -69,6 +69,7 @@ export function MembersPanel({
                 <PersonAvatar
                   name={member.name}
                   image={member.image}
+                  color={member.color}
                   className="size-10"
                 />
                 <p className="min-w-0 flex-1 truncate font-semibold">

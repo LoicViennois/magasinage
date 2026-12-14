@@ -39,37 +39,19 @@ import type { Group } from "#/features/groups/members-panel";
 import { useIsLive } from "#/features/offline/queries";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { locale, m } from "#/i18n";
+import { memberColorStyle } from "#/lib/member-colors";
 import { notifyError, notifySuccess } from "#/lib/notify";
 import { ExpenseIconBadge } from "./expense-form";
 import type { ExpenseEntry } from "./expense-form";
 
-export const SPLIT_SLICE_STYLES = [
-  {
-    bar: "bg-primary",
-    avatar: "bg-primary text-primary-foreground",
-  },
-  {
-    bar: "bg-citron",
-    avatar: "bg-citron text-citron-foreground",
-  },
-  {
-    bar: "bg-chart-3",
-    avatar: "bg-chart-3 text-white dark:text-primary-foreground",
-  },
-  {
-    bar: "bg-chart-4",
-    avatar: "bg-chart-4 text-white dark:text-primary-foreground",
-  },
-  {
-    bar: "bg-chart-5",
-    avatar: "bg-chart-5 text-white dark:text-primary-foreground",
-  },
-] as const;
-
 export function SplitBar({
   rows,
 }: {
-  rows: ReadonlyArray<{ userId: string; percentage: number }>;
+  rows: ReadonlyArray<{
+    userId: string;
+    percentage: number;
+    color?: number;
+  }>;
 }) {
   const totalPct = rows.reduce(
     (sum, r) => sum + (r.percentage > 0 ? r.percentage : 0),
@@ -82,14 +64,14 @@ export function SplitBar({
       aria-hidden="true"
       className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-muted"
     >
-      {rows.map((row, index) =>
+      {rows.map((row) =>
         row.percentage > 0 ? (
           <div
             key={row.userId}
             style={{ width: `${(row.percentage / totalPct) * 100}%` }}
             className={cn(
               "h-full transition-[width] duration-200 first:rounded-l-full last:rounded-r-full",
-              SPLIT_SLICE_STYLES[index % SPLIT_SLICE_STYLES.length].bar,
+              memberColorStyle(row.color).bar,
             )}
           />
         ) : null,
@@ -109,6 +91,7 @@ export type SplitVisualRow = {
   userId: Id<"users">;
   name: string;
   image?: string;
+  color?: number;
   percentage: number;
   amountMinor?: number;
 };
@@ -132,7 +115,7 @@ export function SplitVisualization({
       <SplitBar rows={rows} />
 
       <ul className="divide-y divide-dashed rounded-2xl border bg-card">
-        {rows.map((row, index) => {
+        {rows.map((row) => {
           const isZero =
             row.amountMinor !== undefined
               ? row.amountMinor === 0
@@ -149,12 +132,10 @@ export function SplitVisualization({
                 <PersonAvatar
                   name={row.name}
                   image={row.image}
+                  color={row.color}
                   className="size-7 text-[0.7rem]"
                   fallbackClassName={
-                    !isZero
-                      ? SPLIT_SLICE_STYLES[index % SPLIT_SLICE_STYLES.length]
-                          .avatar
-                      : "bg-muted text-muted-foreground"
+                    isZero ? "bg-muted text-muted-foreground" : undefined
                   }
                 />
                 <span className="truncate text-sm font-medium">{row.name}</span>
@@ -207,8 +188,8 @@ export function ExpenseDetailModal({
   }
   const displayed = expense ?? lastExpenseRef.current;
 
-  const memberImageById = useMemo(
-    () => new Map(group.members.map((member) => [member.userId, member.image])),
+  const memberById = useMemo(
+    () => new Map(group.members.map((member) => [member.userId, member])),
     [group.members],
   );
 
@@ -223,7 +204,8 @@ export function ExpenseDetailModal({
         const splitRows: Array<SplitVisualRow> = displayed.splits.map((s) => ({
           userId: s.userId,
           name: s.name.trim() || m.expenses.formerMember,
-          image: memberImageById.get(s.userId),
+          image: memberById.get(s.userId)?.image,
+          color: memberById.get(s.userId)?.color,
           percentage: s.percentage,
           amountMinor: s.amountMinor,
         }));
@@ -254,7 +236,8 @@ export function ExpenseDetailModal({
               <div className="flex items-center gap-2.5">
                 <PersonAvatar
                   name={payerName}
-                  image={memberImageById.get(displayed.paidBy)}
+                  image={memberById.get(displayed.paidBy)?.image}
+                  color={memberById.get(displayed.paidBy)?.color}
                   className="size-7 text-[0.7rem]"
                 />
                 <span className="truncate font-medium">
@@ -425,9 +408,16 @@ function EditSettlementForm({
   const amountRef = useRef<HTMLInputElement>(null);
 
   const participants = useMemo(() => {
-    const map = new Map<Id<"users">, { name: string; image?: string }>();
+    const map = new Map<
+      Id<"users">,
+      { name: string; image?: string; color?: number }
+    >();
     for (const member of group.members) {
-      map.set(member.userId, { name: member.name, image: member.image });
+      map.set(member.userId, {
+        name: member.name,
+        image: member.image,
+        color: member.color,
+      });
     }
     if (!map.has(settlement.paidBy)) {
       map.set(settlement.paidBy, {
@@ -444,6 +434,7 @@ function EditSettlementForm({
       userId,
       name: profile.name,
       image: profile.image,
+      color: profile.color,
     }));
   }, [group.members, settlement]);
 
@@ -580,6 +571,7 @@ function EditSettlementForm({
                           <PersonAvatar
                             name={selectedFrom.name}
                             image={selectedFrom.image}
+                            color={selectedFrom.color}
                             className="size-6 text-[0.65rem]"
                           />
                           <span className="truncate font-medium">
@@ -604,6 +596,7 @@ function EditSettlementForm({
                         <PersonAvatar
                           name={p.name}
                           image={p.image}
+                          color={p.color}
                           className="size-6 text-[0.65rem]"
                         />
                         <span className="truncate">{p.name}</span>
@@ -645,6 +638,7 @@ function EditSettlementForm({
                           <PersonAvatar
                             name={selectedTo.name}
                             image={selectedTo.image}
+                            color={selectedTo.color}
                             className="size-6 text-[0.65rem]"
                           />
                           <span className="truncate font-medium">
@@ -669,6 +663,7 @@ function EditSettlementForm({
                         <PersonAvatar
                           name={p.name}
                           image={p.image}
+                          color={p.color}
                           className="size-6 text-[0.65rem]"
                         />
                         <span className="truncate">{p.name}</span>

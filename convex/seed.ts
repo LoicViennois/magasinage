@@ -4,6 +4,7 @@ import { env, internalAction, internalMutation } from "./_generated/server";
 import { createAuth } from "./betterAuth/auth";
 import { DEMO_USERS } from "./lib/demo";
 import { guessItemEmoji } from "./lib/itemEmoji";
+import { insertMembership } from "./lib/memberColors";
 
 // Demo data for preview deployments, so every Vercel preview is usable
 // right away. The accounts share the DEMO_PASSWORD environment variable,
@@ -76,13 +77,13 @@ export const createDemoGroup = internalMutation({
       name: "Démo",
       createdBy: owner._id,
     });
-    await ctx.db.insert("memberships", {
+    await insertMembership(ctx, {
       groupId,
       userId: owner._id,
       role: "owner",
     });
     for (const member of members) {
-      await ctx.db.insert("memberships", {
+      await insertMembership(ctx, {
         groupId,
         userId: member._id,
         role: "member",

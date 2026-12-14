@@ -62,6 +62,14 @@ Un 🧑‍🤝‍🧑 _membre_ qui gère le 👥 _groupe_ : le renommer, retirer
 👥 _groupe_ en est le premier 🔑 _propriétaire_. Un 🎟️ _invité_ ne peut pas
 l'être.
 
+## 🎨 Couleur de membre
+
+Formes : couleur de membre, couleurs de membre
+
+Ce qui distingue un 🧑‍🤝‍🧑 _membre_ des autres dans un 👥 _groupe_ : son avatar,
+ses parts d'une ⚖️ _répartition_. Il en existe 10, partagées par tous les
+👥 _groupes_.
+
 ## 📝 Liste
 
 Formes : liste, listes

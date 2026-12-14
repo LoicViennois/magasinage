@@ -50,7 +50,8 @@ import {
 import { useIsMobile } from "#/hooks/use-mobile";
 import { locale, m } from "#/i18n";
 import { notifyError } from "#/lib/notify";
-import { SPLIT_SLICE_STYLES, SplitBar } from "./expense-modals";
+import { colorOfMember } from "#/lib/member-colors";
+import { SplitBar } from "./expense-modals";
 import {
   resolveLastCheckedStoreName,
   setLastCheckedStore,
@@ -939,10 +940,6 @@ export function AddExpenseForm({
               payerIndex >= 0
                 ? orderedMembers[payerIndex]
                 : orderedMembers.at(0);
-            const selectedSlice =
-              SPLIT_SLICE_STYLES[
-                Math.max(0, payerIndex) % SPLIT_SLICE_STYLES.length
-              ];
             return (
               <Select
                 value={paidBy}
@@ -963,8 +960,8 @@ export function AddExpenseForm({
                           <PersonAvatar
                             name={selectedPayer.name}
                             image={selectedPayer.image}
+                            color={selectedPayer.color}
                             className="size-6 text-[0.65rem]"
-                            fallbackClassName={selectedSlice.avatar}
                           />
                           <span className="truncate font-medium">
                             {selectedPayer.name}
@@ -981,7 +978,7 @@ export function AddExpenseForm({
                   alignItemWithTrigger={false}
                   className="rounded-xl p-1"
                 >
-                  {orderedMembers.map((member, index) => (
+                  {orderedMembers.map((member) => (
                     <SelectItem
                       key={member.userId}
                       value={member.userId}
@@ -991,12 +988,8 @@ export function AddExpenseForm({
                         <PersonAvatar
                           name={member.name}
                           image={member.image}
+                          color={member.color}
                           className="size-6 text-[0.65rem]"
-                          fallbackClassName={
-                            SPLIT_SLICE_STYLES[
-                              index % SPLIT_SLICE_STYLES.length
-                            ].avatar
-                          }
                         />
                         <span className="truncate">
                           {member.name}
@@ -1038,7 +1031,12 @@ export function AddExpenseForm({
           )}
         </div>
 
-        <SplitBar rows={currentPercentages} />
+        <SplitBar
+          rows={currentPercentages.map((row) => ({
+            ...row,
+            color: colorOfMember(group.members, row.userId),
+          }))}
+        />
 
         <div className="flex flex-wrap items-center justify-end gap-2">
           <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -1099,15 +1097,13 @@ export function AddExpenseForm({
         </div>
 
         <ul className="divide-y divide-dashed rounded-2xl border bg-card">
-          {orderedMembers.map((member, index) => {
+          {orderedMembers.map((member) => {
             const checked = includedIds.has(member.userId);
             const isManual = checked && manualIds.has(member.userId);
             const part = previewAmounts?.get(member.userId);
             const pct =
               currentPercentages.find((p) => p.userId === member.userId)
                 ?.percentage ?? 0;
-            const sliceStyle =
-              SPLIT_SLICE_STYLES[index % SPLIT_SLICE_STYLES.length];
             const inputAriaLabel =
               splitUnit === "amount"
                 ? m.expenses.amountFor(member.name)
@@ -1136,11 +1132,10 @@ export function AddExpenseForm({
                   <PersonAvatar
                     name={member.name}
                     image={member.image}
+                    color={member.color}
                     className="size-7 text-[0.7rem]"
                     fallbackClassName={
-                      checked
-                        ? sliceStyle.avatar
-                        : "bg-muted text-muted-foreground"
+                      checked ? undefined : "bg-muted text-muted-foreground"
                     }
                   />
                   <span className="min-w-0 flex-1">

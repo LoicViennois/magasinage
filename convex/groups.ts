@@ -12,6 +12,7 @@ import {
 } from "./lib/access";
 import { appError } from "./lib/errors";
 import { authedMutation, authedQuery, requireAccount } from "./lib/functions";
+import { fillMemberColors, insertMembership } from "./lib/memberColors";
 import { userKindValidator } from "./lib/profiles";
 import { enforceRateLimit } from "./lib/rateLimit";
 import { cleanText } from "./lib/validation";
@@ -30,6 +31,8 @@ const memberValidator = v.object({
   image: v.optional(v.string()),
   kind: userKindValidator,
   role: roleValidator,
+  // Palette index, absent until the group's colors are completed.
+  color: v.optional(v.number()),
 });
 
 /**
@@ -89,6 +92,7 @@ export const get = authedQuery({
               image: user.image,
               kind: user.kind,
               role: m.role,
+              color: m.color,
             }
           : null;
       }),
@@ -123,12 +127,26 @@ export const create = authedMutation({
       name,
       createdBy: ctx.user._id,
     });
-    await ctx.db.insert("memberships", {
+    await insertMembership(ctx, {
       groupId,
       userId: ctx.user._id,
       role: "owner",
     });
     return groupId;
+  },
+});
+
+/**
+ * Gives a color to the members of a group who have none (they joined before
+ * colors existed). Does nothing once everyone has one.
+ */
+export const ensureMemberColors = authedMutation({
+  args: { groupId: v.id("groups") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await requireMember(ctx, args.groupId, ctx.user);
+    await fillMemberColors(ctx, args.groupId);
+    return null;
   },
 });
 

@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
+import { memberColorStyle } from "#/lib/member-colors";
 
 export function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -9,17 +10,20 @@ export function initials(name: string) {
 }
 
 /**
- * A person's photo, or their initials on a citron sticker, the app's
- * accent color.
+ * A person's photo, or their initials on a sticker: the person's member
+ * color in their group, else citron, the app's accent color.
  */
 export function PersonAvatar({
   name,
   image,
+  color,
   className,
   fallbackClassName,
 }: {
   name: string;
   image?: string | null;
+  /** The member's palette index (`members[].color` of a group). */
+  color?: number | null;
   className?: string;
   fallbackClassName?: string;
 }) {
@@ -28,7 +32,8 @@ export function PersonAvatar({
       {image && <AvatarImage src={image} alt="" />}
       <AvatarFallback
         className={cn(
-          "bg-citron font-bold text-citron-foreground",
+          "font-bold",
+          memberColorStyle(color).avatar,
           fallbackClassName,
         )}
       >
