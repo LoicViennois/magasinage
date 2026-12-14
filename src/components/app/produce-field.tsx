@@ -14,8 +14,21 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const MAX_ADDED = 120;
 // A pointer that travels further than this is a drag, not a tap.
 const TAP_SLOP = 8;
-const INTERACTIVE =
-  "a, button, input, select, textarea, label, summary, [role], [tabindex], dialog, [data-slot]";
+// Layout containers like Tabs and TabsContent wrap a whole page (including its
+// empty bottom room on phones) without being controls themselves.
+const INTERACTIVE = [
+  "a",
+  "button",
+  "input",
+  "select",
+  "textarea",
+  "label",
+  "summary",
+  "dialog",
+  '[role]:not([role="tabpanel"])',
+  '[tabindex]:not([role="tabpanel"])',
+  '[data-slot]:not([data-slot="tabs"]):not([data-slot="tabs-content"])',
+].join(", ");
 
 function transform({ x, y, rotate, scale }: Produce) {
   return `translate(${x} ${y}) rotate(${rotate}) scale(${scale}) translate(-12 -12)`;

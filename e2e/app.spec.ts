@@ -148,6 +148,43 @@ test.describe("signed out", () => {
     await expect(added).toHaveCount(1);
   });
 
+  test("tapping the bottom backdrop of a group page on mobile drops produce @UI-014", async ({
+    browser,
+  }) => {
+    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+    await open(admin, "/");
+    await createGroup(admin, "Fond mobile");
+    const bar = admin.locator("[data-slot=bottom-tab-bar]");
+    await expect(bar).toBeVisible();
+
+    const added = admin.getByTestId("added-produce").locator("path");
+    await expect(added).toHaveCount(0);
+
+    // Tap the empty bottom padding inside the tab panel (pb-20 on mobile).
+    const panel = admin.locator("[data-slot=tabs-content]:visible");
+    const panelBox = await panel.boundingBox();
+    expect(panelBox).not.toBeNull();
+    await admin.mouse.click(
+      panelBox!.x + panelBox!.width / 2,
+      panelBox!.y + panelBox!.height - 16,
+    );
+    await expect(added).toHaveCount(1);
+
+    // Tap the bottom spacer inside the Tabs root (above the bottom tab bar).
+    const tabs = admin.locator("[data-slot=tabs]");
+    const tabsBox = await tabs.boundingBox();
+    expect(tabsBox).not.toBeNull();
+    await admin.mouse.click(
+      tabsBox!.x + tabsBox!.width / 2,
+      tabsBox!.y + tabsBox!.height - 16,
+    );
+    await expect(added).toHaveCount(2);
+
+    // Tapping a control (a bottom bar tab) still drops nothing.
+    await bar.getByRole("tab", { name: "Comptes" }).click();
+    await expect(added).toHaveCount(2);
+  });
+
   test("the top bar opens About, signed out and signed in @UI-015", async ({
     browser,
   }) => {
