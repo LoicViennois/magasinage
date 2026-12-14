@@ -1,3 +1,4 @@
+import { cn } from "#/lib/utils";
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
@@ -73,11 +74,11 @@ function Wordmark() {
 }
 
 /** The bag from the app icon, in the app's accent. */
-function BagMark() {
+export function BagMark({ className = "size-7" }: { className?: string }) {
   return (
     <svg
       viewBox="80 70 352 352"
-      className="size-7 shrink-0 text-primary"
+      className={cn("shrink-0 text-primary", className)}
       aria-hidden="true"
     >
       <path

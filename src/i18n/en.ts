@@ -145,6 +145,22 @@ export const en = {
     moreProjects: "More projects by Loïc Viennois",
     repository: "Source code on GitHub",
   },
+  about: {
+    title: "About",
+    build: "build",
+    copyright: "Copyright © 2026",
+    feedback: "Send feedback",
+    bugOrIdea: "Found a bug or have an idea?",
+    openIssue: "Open an issue on GitHub",
+    sayHi: "Want to say hi? Send me an email:",
+    coffee: "Buy me a coffee",
+    free: "The app is free and always will be. If you enjoy it, you can buy me a coffee!",
+    sponsor: "Support me on GitHub Sponsors",
+    licenseBefore: "This program is free software, released under the ",
+    license: "MIT License",
+    licenseAfter:
+      ". You may use, copy, modify and distribute it, provided the copyright notice is kept.",
+  },
   groups: {
     title: "Your groups",
     description: "Each group shares its own list with its members.",

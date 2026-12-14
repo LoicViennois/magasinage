@@ -4,6 +4,7 @@ import { Card, CardContent } from "#/components/ui/card";
 import { ThemeMenu } from "#/features/theme/theme-menu";
 import { GitHubLink } from "#/components/app/github-link";
 import { HomeLink } from "#/components/app/home-link";
+import { AboutDialog } from "#/components/app/about-dialog";
 
 /**
  * Every signed-out page: the shop's awning, a lettered title and the form
@@ -20,11 +21,12 @@ export function AuthLayout({
 }) {
   return (
     <div className="flex min-h-svh flex-col">
-      {/* Signed out, the bar points to the code and the other projects, as
+      {/* Signed out, the bar points to the code, About and the other projects, as
           on the other loicviennois.com apps. Signed in, the account menu
           takes their place (routes/_authed.tsx). */}
       <AwningHeader>
         <GitHubLink />
+        <AboutDialog />
         <ThemeMenu />
         <HomeLink />
       </AwningHeader>

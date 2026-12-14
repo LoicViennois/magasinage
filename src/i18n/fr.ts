@@ -149,6 +149,22 @@ export const fr: Messages = {
     moreProjects: "D’autres projets de Loïc Viennois",
     repository: "Code source sur GitHub",
   },
+  about: {
+    title: "À propos",
+    build: "version",
+    copyright: "Copyright © 2026",
+    feedback: "Donner son avis",
+    bugOrIdea: "Un bug ou une idée ?",
+    openIssue: "Ouvrir une issue sur GitHub",
+    sayHi: "Envie de dire bonjour ? Écrivez-moi :",
+    coffee: "M’offrir un café",
+    free: "L’app est gratuite et le restera. Si elle vous plaît, vous pouvez m’offrir un café !",
+    sponsor: "Me soutenir sur GitHub Sponsors",
+    licenseBefore: "Ce programme est un logiciel libre, publié sous ",
+    license: "licence MIT",
+    licenseAfter:
+      ". Vous pouvez l’utiliser, le copier, le modifier et le distribuer, à condition de garder la mention du copyright.",
+  },
   groups: {
     title: "Vos groupes",
     description: "Chaque groupe partage sa propre liste avec ses membres.",
