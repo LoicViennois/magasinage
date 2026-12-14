@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ListChecks, Receipt, Settings, Store } from "lucide-react";
+import { ListChecks, Receipt, Settings } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import { useCachedQuery } from "#/features/offline/queries";
 import type { Id } from "#convex/_generated/dataModel";
@@ -12,26 +12,30 @@ import { RoutePending } from "#/components/app/route-status";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { ExpensesPanel } from "#/features/expenses/expenses-panel";
 import { GroupRoundButton } from "#/features/groups/group-round-button";
-import { MembersPanel, useInviteLinks } from "#/features/groups/members-panel";
+import { useInviteLinks } from "#/features/groups/members-panel";
+import { SettingsPanel } from "#/features/groups/settings-panel";
 import { ItemList } from "#/features/items/item-list";
-import { StoresPanel } from "#/features/items/store-manager";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
 
-export type GroupTab = "list" | "expenses" | "stores" | "members";
+export type GroupTab = "list" | "expenses" | "settings";
 
 const VALID_TABS: ReadonlySet<string> = new Set([
   "list",
   "expenses",
-  "stores",
-  "members",
+  "settings",
 ]);
 
 export const Route = createFileRoute("/_authed/groups/$groupId")({
   validateSearch: (search: Record<string, unknown>): { tab?: GroupTab } => {
     const raw = search.tab;
-    if (typeof raw === "string" && VALID_TABS.has(raw)) {
-      return { tab: raw as GroupTab };
+    if (typeof raw === "string") {
+      if (VALID_TABS.has(raw)) {
+        return { tab: raw as GroupTab };
+      }
+      if (raw === "members") {
+        return { tab: "settings" };
+      }
     }
     return {};
   },
@@ -46,8 +50,7 @@ export const Route = createFileRoute("/_authed/groups/$groupId")({
 const viewsOf = (): ReadonlyArray<BottomTab<GroupTab>> => [
   { value: "list", label: m.groups.listTab, icon: ListChecks },
   { value: "expenses", label: m.groups.expensesTab, icon: Receipt },
-  { value: "stores", label: m.groups.storesTab, icon: Store },
-  { value: "members", label: m.groups.membersTab, icon: Settings },
+  { value: "settings", label: m.groups.settingsTab, icon: Settings },
 ];
 
 function GroupPage() {
@@ -79,10 +82,7 @@ function GroupPage() {
     if (value === "expenses") {
       return <ExpensesPanel group={group} />;
     }
-    if (value === "stores") {
-      return <StoresPanel groupId={group._id} />;
-    }
-    return <MembersPanel group={group} links={inviteLinks} />;
+    return <SettingsPanel group={group} links={inviteLinks} />;
   };
 
   const select = (value: GroupTab) => {
@@ -118,8 +118,7 @@ function GroupPage() {
         </TabsList>
       )}
       {/* The round button follows the view: it adds an item on the list,
-          adds an expense on expenses, adds a store on stores, and sends an
-          invite link on the members. */}
+          adds an expense on expenses, and sends an invite link on settings. */}
       {isPhone && (
         <GroupRoundButton group={group} tab={tab} links={inviteLinks} />
       )}

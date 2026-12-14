@@ -163,7 +163,7 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
       await navigate({
         to: "/groups/$groupId",
         params: { groupId: group._id },
-        search: { tab: "expenses" },
+        search: { tab: "settings" },
       });
     } catch (err) {
       notifyError(err);

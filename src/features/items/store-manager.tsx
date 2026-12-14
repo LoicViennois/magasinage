@@ -25,6 +25,7 @@ import { api } from "#convex/_generated/api";
 import type { Id } from "#convex/_generated/dataModel";
 import { normalizeItemName } from "#convex/lib/itemText";
 import { useCachedQuery, useIsLive } from "#/features/offline/queries";
+import { PhoneAddButton } from "#/components/app/phone-add-button";
 import { RoutePending } from "#/components/app/route-status";
 import { Button } from "#/components/ui/button";
 import {
@@ -73,12 +74,13 @@ export function StoreIconBadge({
 }
 
 /**
- * Full-page tab panel for creating, renaming, reordering, and deleting stores
- * on a group's shopping list.
+ * Settings sub-page panel for creating, renaming, reordering, and deleting
+ * stores on a group's shopping list.
  */
 export function StoresPanel({ groupId }: { groupId: Id<"groups"> }) {
   const stores = useCachedQuery(api.stores.list, { groupId });
   const isPhone = useIsMobile();
+  const live = useIsLive();
 
   if (stores === undefined) {
     return <RoutePending />;
@@ -86,17 +88,19 @@ export function StoresPanel({ groupId }: { groupId: Id<"groups"> }) {
 
   return (
     <section
-      aria-labelledby="stores-heading"
+      aria-label={m.stores.manageTitle}
       // On a phone, room under the list so the round button hides nothing.
       className={cn("flex flex-col gap-5", isPhone && "pb-20")}
     >
-      <div className="space-y-1 pl-1">
-        <h2 id="stores-heading" className="lettering text-2xl">
-          {m.stores.manageTitle}
-        </h2>
-        <p className="text-sm text-muted-foreground">{m.stores.manageHint}</p>
-      </div>
+      <p className="pl-1 text-sm text-muted-foreground">
+        {m.stores.manageHint}
+      </p>
       <StoresManagerBody groupId={groupId} stores={stores} />
+      {isPhone && (
+        <PhoneAddButton label={m.stores.addTitle} disabled={!live}>
+          <AddStoreForm groupId={groupId} autoFocus />
+        </PhoneAddButton>
+      )}
     </section>
   );
 }

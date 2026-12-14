@@ -392,6 +392,7 @@ test("each member of a group has their own color, and the header avatar wears mi
       .getByRole("region", { name: /membres/i })
       .getByRole("listitem")
       .filter({ hasText: text });
+  await admin.getByRole("link", { name: /Membres/ }).click();
   await expect(rowOf(admin, "Lola")).toBeVisible();
   const mine = await background(rowOf(admin, "(vous)"));
   const lola = await background(rowOf(admin, "Lola"));
@@ -403,6 +404,7 @@ test("each member of a group has their own color, and the header avatar wears mi
     await background(admin.getByRole("button", { name: "Menu du compte" })),
   ).toBe(mine);
   await guest.getByRole("tab", { name: "Paramètres" }).click();
+  await guest.getByRole("link", { name: /Membres/ }).click();
   await expect(rowOf(guest, "(vous)")).toBeVisible();
   expect(await background(rowOf(guest, "(vous)"))).toBe(lola);
   expect(await background(rowOf(guest, ADMIN.name))).toBe(mine);
@@ -423,6 +425,7 @@ test("an owner confirms before removing a member", async ({ browser }) => {
   await guest.getByLabel("Votre prénom").fill("Rémi");
   await guest.getByRole("button", { name: "Rejoindre en invité" }).click();
 
+  await admin.getByRole("link", { name: /Membres/ }).click();
   const members = admin.getByRole("region", { name: /membres/i });
   const remove = admin.getByRole("button", {
     name: "Retirer Rémi du groupe",
@@ -872,6 +875,7 @@ test("a user changes their name on the account page @ACC-010 @UI-002", async ({
   await expect(user.getByLabel("Nom", { exact: true })).toHaveValue("Samuel");
   await open(user, groupUrl);
   await user.getByRole("tab", { name: "Paramètres" }).click();
+  await user.getByRole("link", { name: /Membres/ }).click();
   await expect(user.getByText("Samuel")).toBeVisible();
 });
 
@@ -1478,7 +1482,7 @@ test.describe("on a phone", () => {
     await members.tap();
     await expect(members).toHaveAttribute("aria-selected", "true");
     await expect(
-      admin.getByRole("heading", { name: "1 membre" }),
+      admin.getByRole("navigation", { name: "Paramètres" }),
     ).toBeVisible();
     await expect(admin.getByRole("checkbox", { name: "Lait" })).toHaveCount(0);
     await expectNoA11yViolations(admin);
@@ -1655,21 +1659,6 @@ test.describe("on a phone", () => {
     // Marks the button, to tell it is the same one after the tab changes.
     await round.evaluate((el) => el.setAttribute("data-test-mark", "kept"));
 
-    // On the stores tab, it stays put and opens the add-store sheet.
-    await admin.getByRole("tab", { name: "Magasins" }).click();
-    await expect(round).toHaveAccessibleName("Ajouter un magasin");
-    await expect(round).toBeInViewport({ ratio: 1 });
-    await expect(round).toHaveAttribute("data-test-mark", "kept");
-    await expect(admin.getByLabel("Nom du magasin")).toHaveCount(0);
-    await round.click();
-    const storeSheet = admin.getByRole("dialog", {
-      name: "Ajouter un magasin",
-    });
-    await expect(storeSheet).toBeVisible();
-    await expectNoA11yViolations(admin);
-    await storeSheet.getByRole("button", { name: "Terminé" }).click();
-    await expect(storeSheet).toBeHidden();
-
     await admin.getByRole("tab", { name: "Paramètres" }).click();
     const create = admin.getByRole("button", {
       name: "Nouveau lien d’invitation",
@@ -1761,17 +1750,19 @@ test.describe("on a phone", () => {
     const add = guest.getByRole("button", { name: "Ajouter un élément" });
     await expect(add).toBeVisible();
 
-    await guest.getByRole("tab", { name: "Magasins" }).click();
-    await expect(
-      guest.getByRole("button", { name: "Ajouter un magasin" }),
-    ).toBeVisible();
-
     await guest.getByRole("tab", { name: "Paramètres" }).click();
     await expect(
-      guest.getByRole("heading", { name: "2 membres" }),
+      guest.getByRole("link", { name: /Membres.*2 membres/ }),
     ).toBeVisible();
     await expect(guest.locator("[data-slot=round-button]")).toBeHidden();
     await expectNoA11yViolations(guest);
+
+    // On the Stores sub-page, the guest still gets the add-store button.
+    await guest.getByRole("link", { name: /Magasins/ }).click();
+    await expect(
+      guest.getByRole("button", { name: "Ajouter un magasin" }),
+    ).toBeVisible();
+    await guest.getByRole("link", { name: "Retour" }).click();
 
     await guest.getByRole("tab", { name: "Liste" }).click();
     await expect(add).toBeVisible();
@@ -1802,19 +1793,21 @@ test("a computer keeps the add forms in the page", async ({ browser }) => {
   await expect(admin.getByRole("checkbox", { name: "Stylos" })).toBeVisible();
   await expectNoA11yViolations(admin);
 
-  // Plain tabs at the top: one page at a time, with inline forms.
-  await admin.getByRole("tab", { name: "Magasins" }).click();
+  // Plain tabs at the top: one page at a time, with inline forms on sub-pages.
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await expect(
+    admin.getByRole("link", { name: /Membres.*1 membre/ }),
+  ).toBeVisible();
+  await expect(admin.getByRole("checkbox", { name: "Stylos" })).toBeHidden();
+  await expectNoA11yViolations(admin);
+
+  await admin.getByRole("link", { name: /Magasins/ }).click();
   await expect(
     admin.getByRole("button", { name: "Ajouter un magasin" }),
   ).toHaveCount(0);
   await admin.getByLabel("Nom du magasin").fill("Papeterie");
   await admin.getByRole("button", { name: "Ajouter", exact: true }).click();
   await expect(admin.getByText("Papeterie", { exact: true })).toBeVisible();
-  await expectNoA11yViolations(admin);
-
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
-  await expect(admin.getByRole("heading", { name: "1 membre" })).toBeVisible();
-  await expect(admin.getByRole("checkbox", { name: "Stylos" })).toBeHidden();
   await expectNoA11yViolations(admin);
 });
 
@@ -2230,10 +2223,11 @@ test("the group's catalog lists default and added items, and a member removes an
   await sheet.getByRole("button", { name: "Terminé" }).click();
   await expect(sheet).toBeHidden();
 
-  // The settings tab lists it with the app's default items.
+  // The item catalog sub-page lists it with the app's default items.
   await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("link", { name: /Catalogue d’articles/ }).click();
   const catalog = admin.getByRole("region", {
-    name: "Catalogue des éléments",
+    name: "Catalogue d’articles",
   });
   await expect(catalog).toBeVisible();
   await expect(catalog.getByText(itemName)).toBeVisible();
@@ -2260,6 +2254,7 @@ test("the group's catalog lists default and added items, and a member removes an
   await expect(catalog.getByText(itemName)).toHaveCount(0);
   await expect(catalog.getByText("Aucun élément ne correspond.")).toBeVisible();
 
+  await admin.getByRole("link", { name: "Retour" }).click();
   await admin.getByRole("tab", { name: "Liste" }).click();
   await admin.getByRole("button", { name: "Ajouter un élément" }).click();
   sheet = admin.getByRole("dialog", { name: "Ajouter un élément" });
@@ -2447,15 +2442,18 @@ test("stores appear dynamically on drag, reorder with items, and remember item s
   await addItems(admin, "Baguette", "Croissants");
   await expect(itemsToDo(admin)).toHaveText(["Baguette", "Croissants"]);
 
-  // Create a store in the "Magasins" tab.
-  const storesTab = admin.getByRole("tab", { name: "Magasins" });
-  await storesTab.click();
-  await expect(storesTab).toHaveAttribute("aria-selected", "true");
+  // Create a store in the "Magasins" settings sub-page.
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("link", { name: /Magasins/ }).click();
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Magasins" }),
+  ).toBeVisible();
   const storesPanel = admin.getByRole("region", { name: "Magasins" });
   await expect(storesPanel).toBeVisible();
   await addStores(admin, storeName);
   await expect(storesPanel.getByText(storeName)).toBeVisible();
   await expectNoA11yViolations(admin);
+  await admin.getByRole("link", { name: "Retour" }).click();
   await admin.getByRole("tab", { name: "Liste" }).click();
   await expect(storesPanel).toBeHidden();
 
@@ -2498,8 +2496,9 @@ test("stores appear dynamically on drag, reorder with items, and remember item s
     newStoreSection.getByRole("checkbox", { name: "Croissants" }),
   ).toBeVisible();
 
-  // Reorder stores in the "Magasins" tab by dragging the grip handle.
-  await storesTab.click();
+  // Reorder stores in the "Magasins" settings sub-page by dragging the grip handle.
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("link", { name: /Magasins/ }).click();
   await expect(storesPanel).toBeVisible();
   const fromHandle = storesPanel.getByRole("button", {
     name: `Déplacer « ${newStoreName} »`,
@@ -2510,6 +2509,7 @@ test("stores appear dynamically on drag, reorder with items, and remember item s
   await touchDrag(admin, fromHandle, toHandle);
   await expect(storesPanel.locator("li")).toHaveText([newStoreName, storeName]);
   await expectNoA11yViolations(admin);
+  await admin.getByRole("link", { name: "Retour" }).click();
   await admin.getByRole("tab", { name: "Liste" }).click();
   await expect(storesPanel).toBeHidden();
   await expect(admin.locator('h3[id^="store-heading-"]')).toHaveText([
@@ -2700,7 +2700,8 @@ test("sliding a store far to the left deletes it, and the drag handle sits on th
     admin.getByRole("heading", { level: 1, name: "GlisseMagasin" }),
   ).toBeVisible();
 
-  await admin.getByRole("tab", { name: "Magasins" }).click();
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("link", { name: /Magasins/ }).click();
   const storesPanel = admin.getByRole("region", { name: "Magasins" });
   await expect(storesPanel).toBeVisible();
 
@@ -2821,12 +2822,11 @@ test("shared expenses sync in real time with common labels, optimal reimbursemen
     admin.getByRole("heading", { level: 1, name: "Coloc" }),
   ).toBeVisible();
 
-  // Verify tab order: Liste, Comptes, Magasins, Paramètres.
+  // Verify tab order: Liste, Comptes, Paramètres.
   const bar = admin.getByRole("tablist", { name: "Navigation du groupe" });
   await expect(bar.getByRole("tab")).toHaveText([
     "Liste",
     "Comptes",
-    "Magasins",
     "Paramètres",
   ]);
 
@@ -2966,11 +2966,10 @@ test("expense settings configure currency and default split, and each expense ca
     sam.getByRole("heading", { level: 1, name: "Budget" }),
   ).toBeVisible();
 
-  // Navigate to the expense settings page.
-  await admin.getByRole("tab", { name: "Comptes" }).click();
-  await admin.getByRole("link", { name: "Paramètres des comptes" }).click();
+  // Navigate to the expense settings sub-page from Paramètres.
+  await admin.getByRole("link", { name: /Dépenses/ }).click();
   await expect(
-    admin.getByRole("heading", { level: 1, name: "Paramètres" }),
+    admin.getByRole("heading", { level: 1, name: "Dépenses" }),
   ).toBeVisible();
   await expectNoA11yViolations(admin);
 
@@ -2982,11 +2981,12 @@ test("expense settings configure currency and default split, and each expense ca
   await admin.getByRole("button", { name: "60/40" }).click();
   await admin.getByRole("button", { name: "Enregistrer" }).click();
 
-  // Back on the Comptes tab, amounts use CAD and new expenses default to 60/40.
-  await expect(admin.getByRole("tab", { name: "Comptes" })).toHaveAttribute(
+  // Back on Paramètres, then switch to Comptes: amounts use CAD and new expenses default to 60/40.
+  await expect(admin.getByRole("tab", { name: "Paramètres" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
+  await admin.getByRole("tab", { name: "Comptes" }).click();
   await expect(admin.getByText(/0,00\s*\$/).first()).toBeVisible();
 
   await admin.getByRole("button", { name: "Ajouter une dépense" }).click();
@@ -3179,6 +3179,7 @@ test("removing or adding a member keeps past expenses and balances unchanged @EX
 
   // Remove Gus: the confirmation dialog states that past expenses and balances stay unchanged.
   await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("link", { name: /Membres/ }).click();
   await admin.getByRole("button", { name: "Retirer Gus du groupe" }).click();
   const dialog = admin.getByRole("alertdialog", {
     name: "Retirer Gus du groupe",
@@ -3194,6 +3195,7 @@ test("removing or adding a member keeps past expenses and balances unchanged @EX
   await expect(admin.getByText("2 membres")).toBeVisible();
 
   // Back on Comptes: Courses stays split among the 3 (owed 40 €), and Gus remains in the detail & balances.
+  await admin.getByRole("link", { name: "Retour" }).click();
   await admin.getByRole("tab", { name: "Comptes" }).click();
   await expect(admin.getByText(/On vous doit 40,00\s*€/)).toBeVisible();
   const detailButton = admin.getByRole("button", {
@@ -3217,4 +3219,98 @@ test("removing or adding a member keeps past expenses and balances unchanged @EX
   await expect(detail).toContainText("Bob");
   await expect(detail).toContainText("Gus");
   await expect(detail).not.toContainText("Chloé");
+});
+
+test("group settings gather members, expenses, stores, and item catalog as sub-pages, with the invite link on both settings and members @GRP-014 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, {
+    storageState: ADMIN_STATE,
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
+  await open(admin, "/");
+  await createGroup(admin, "Réglages");
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Réglages" }),
+  ).toBeVisible();
+
+  // Three top-level tabs: Liste, Comptes, Paramètres.
+  const bar = admin.getByRole("tablist", { name: "Navigation du groupe" });
+  await expect(bar.getByRole("tab")).toHaveText([
+    "Liste",
+    "Comptes",
+    "Paramètres",
+  ]);
+
+  // Settings tab lists links to the 4 sub-pages in order, plus the invite link directly.
+  await bar.getByRole("tab", { name: "Paramètres" }).click();
+  const settingsNav = admin.getByRole("navigation", { name: "Paramètres" });
+  await expect(settingsNav).toBeVisible();
+  await expect(settingsNav.getByRole("link")).toHaveCount(4);
+  const subPageLinks = [
+    settingsNav.getByRole("link", { name: /Membres/ }),
+    settingsNav.getByRole("link", { name: /Dépenses/ }),
+    settingsNav.getByRole("link", { name: /Magasins/ }),
+    settingsNav.getByRole("link", { name: /Catalogue d’articles/ }),
+  ];
+  for (const link of subPageLinks) {
+    await expect(link).toBeVisible();
+  }
+  await expectNoA11yViolations(admin);
+
+  // Create an invite link directly from the Settings tab.
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await copyInviteLink(admin);
+
+  // Members sub-page shows the member list and the same invite link.
+  await settingsNav.getByRole("link", { name: /Membres/ }).click();
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Membres" }),
+  ).toBeVisible();
+  await expect(admin.getByRole("heading", { name: "1 membre" })).toBeVisible();
+  expect(await copyInviteLink(admin)).toBe(inviteLink);
+  await expectNoA11yViolations(admin);
+  await admin.getByRole("link", { name: "Retour" }).click();
+  await expect(bar.getByRole("tab", { name: "Paramètres" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+
+  // Expenses sub-page opens expense settings and returns to Paramètres on back.
+  await settingsNav.getByRole("link", { name: /Dépenses/ }).click();
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Dépenses" }),
+  ).toBeVisible();
+  await expectNoA11yViolations(admin);
+  await admin.getByRole("link", { name: "Retour" }).click();
+  await expect(bar.getByRole("tab", { name: "Paramètres" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+
+  // Stores sub-page opens stores management and returns to Paramètres on back.
+  await settingsNav.getByRole("link", { name: /Magasins/ }).click();
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Magasins" }),
+  ).toBeVisible();
+  await expectNoA11yViolations(admin);
+  await admin.getByRole("link", { name: "Retour" }).click();
+  await expect(bar.getByRole("tab", { name: "Paramètres" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+
+  // Item catalog sub-page opens the catalog and returns to Paramètres on back.
+  await settingsNav.getByRole("link", { name: /Catalogue d’articles/ }).click();
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Catalogue d’articles" }),
+  ).toBeVisible();
+  await expectNoA11yViolations(admin);
+  await admin.getByRole("link", { name: "Retour" }).click();
+  await expect(bar.getByRole("tab", { name: "Paramètres" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
 });

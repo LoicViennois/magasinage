@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation } from "convex/react";
 import { Crown, Link2, LogOut, Trash2, UserMinus } from "lucide-react";
-import { cn } from "cn";
 import { api } from "#convex/_generated/api";
 import { useCachedQuery, useSessionQuery } from "#/features/offline/queries";
 import type { Id } from "#convex/_generated/dataModel";
@@ -11,10 +10,8 @@ import { PersonAvatar } from "#/components/app/person-avatar";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/skeleton";
-import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
 import { notifyError } from "#/lib/notify";
-import { GroupCatalogSection } from "#/features/items/group-catalog-section";
 import { ConfirmButton } from "./confirm-button";
 import { InviteLinkActions } from "./invite-link-actions";
 
@@ -49,15 +46,12 @@ export function MembersPanel({
   const setRole = useMutation(api.groups.setRole);
   const isOwner = group.myRole === "owner";
   const isGuest = me?.kind === "guest";
-  const isPhone = useIsMobile();
-
   return (
-    // On a phone, room at the bottom so the round button hides nothing.
-    <div className={cn("flex flex-col gap-8", isPhone && "pb-20")}>
+    <div className="flex flex-col gap-8">
       <section aria-labelledby="members-heading" className="space-y-3">
-        <h3 id="members-heading" className="pl-1 lettering text-2xl">
+        <h2 id="members-heading" className="pl-1 lettering text-2xl">
           {m.groups.membersCount(group.members.length)}
-        </h3>
+        </h2>
         <ul className="divide-y divide-dashed overflow-hidden rounded-3xl border bg-card">
           {group.members.map((member) => {
             const isMe = member.userId === me?._id;
@@ -123,12 +117,6 @@ export function MembersPanel({
 
       {/* Shown while the user loads too, so the section never pops in. */}
       {me !== null && !isGuest && <InviteSection group={group} links={links} />}
-
-      <GroupCatalogSection groupId={group._id} isGuest={isGuest} />
-
-      <section className="flex flex-wrap gap-2 border-t pt-6">
-        <LeaveOrDelete group={group} />
-      </section>
     </div>
   );
 }
@@ -140,7 +128,13 @@ export const inviteUrl = (token: string) =>
  * The group's invite links still running, to copy, share or revoke, and a
  * way to create one when there is none: one link serves everyone invited.
  */
-function InviteSection({ group, links }: { group: Group; links: InviteLinks }) {
+export function InviteSection({
+  group,
+  links,
+}: {
+  group: Group;
+  links: InviteLinks;
+}) {
   const createInvitation = useMutation(api.invitations.create);
 
   const onCreate = async () => {
@@ -156,9 +150,9 @@ function InviteSection({ group, links }: { group: Group; links: InviteLinks }) {
       aria-labelledby="invite-heading"
       className="space-y-3 rounded-3xl border-2 border-dashed border-input p-5"
     >
-      <h3 id="invite-heading" className="lettering text-xl">
+      <h2 id="invite-heading" className="lettering text-xl">
         {m.groups.inviteHeading}
-      </h3>
+      </h2>
       <p className="text-sm text-pretty text-muted-foreground">
         {m.groups.inviteHint}
       </p>
@@ -205,7 +199,7 @@ function InviteLinkRow({
   );
 }
 
-function LeaveOrDelete({ group }: { group: Group }) {
+export function LeaveOrDelete({ group }: { group: Group }) {
   const leave = useMutation(api.groups.leave);
   const remove = useMutation(api.groups.remove);
   const navigate = useNavigate();

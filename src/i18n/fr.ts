@@ -177,8 +177,15 @@ export const fr: Messages = {
     member: "Membre",
     listTab: "Liste",
     expensesTab: "Comptes",
-    storesTab: "Magasins",
-    membersTab: "Paramètres",
+    settingsTab: "Paramètres",
+    settingsNavLabel: "Paramètres",
+    settingsMembersTitle: "Membres",
+    settingsExpensesTitle: "Dépenses",
+    settingsExpensesHint: "Devise et répartition par défaut",
+    settingsStoresTitle: "Magasins",
+    settingsStoresHint: "Gérer et réordonner les magasins",
+    settingsCatalogTitle: "Catalogue d’articles",
+    settingsCatalogHint: "Emojis et articles proposés",
     views: "Navigation du groupe",
     membersCount: (count: number) =>
       count === 1 ? "1 membre" : `${count} membres`,
@@ -403,7 +410,7 @@ export const fr: Messages = {
     expenseUpdated: (label: string) => `Dépense « ${label} » mise à jour`,
   },
   emojiCatalog: {
-    sectionTitle: "Catalogue des éléments",
+    sectionTitle: "Catalogue d’articles",
     sectionHint:
       "Les éléments proposés à l’ajout dans ce groupe, avec leur emoji. Touchez un emoji pour le changer dans ce groupe. Retirez un élément ajouté pour qu’il ne soit plus proposé.",
     searchLabel: "Rechercher dans le catalogue",
