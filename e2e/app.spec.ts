@@ -148,7 +148,7 @@ test.describe("signed out", () => {
     await expect(added).toHaveCount(1);
   });
 
-  test("signed out, the top bar opens About, then the account menu replaces it @UI-015", async ({
+  test("the top bar opens About, signed out and signed in @UI-015", async ({
     browser,
   }) => {
     const page = await newUserPage(browser);
@@ -195,7 +195,12 @@ test.describe("signed out", () => {
     await expect(
       banner.getByRole("button", { name: "Menu du compte" }),
     ).toBeVisible();
-    await expect(about).toHaveCount(0);
+    await about.click();
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByRole("link", { name: "licence MIT" }),
+    ).toBeVisible();
+    await expectNoA11yViolations(page);
   });
 });
 

@@ -237,11 +237,12 @@ Scénario: Rita tapote le fond de la page
   Alors aucun nouveau dessin n'apparaît
 ```
 
-## UI-015 — Hors connexion, la barre du haut ouvre « À propos »
+## UI-015 — La barre du haut ouvre « À propos »
 
-Comme sur les autres sites de loicviennois.com, la barre du haut des pages
-hors connexion montre, entre l'icône GitHub et le thème, un bouton « À
-propos ». Il ouvre une fenêtre qui montre :
+Comme sur les autres sites de loicviennois.com, la barre du haut montre un
+bouton « À propos », avant le thème : entre l'icône GitHub et le thème hors
+connexion, et toujours là une fois connecté, à côté du menu du 👤 _compte_.
+Il ouvre une fenêtre qui montre :
 
 - le nom de l'app et sa version, qui mène au code de cette version ;
 - le copyright de Loïc Viennois, qui mène à https://www.loicviennois.com/ ;
@@ -250,15 +251,13 @@ propos ». Il ouvre une fenêtre qui montre :
 - de quoi offrir un café, sur GitHub Sponsors ;
 - la licence MIT de l'app, qui mène au fichier de la licence.
 
-Une fois connecté, ce bouton laisse la place au menu du 👤 _compte_, comme
-les liens de UI-013.
-
 ```gherkin
-Scénario: Rita lit « À propos », puis se connecte
+Scénario: Rita lit « À propos », avant et après s'être connectée
   Étant donné que Rita a ouvert la page de connexion
   Quand elle touche « À propos » dans la barre du haut
   Alors une fenêtre « À propos » montre la version de l'app
   Et les liens pour ouvrir une issue, écrire à contact@loicviennois.com, offrir un café et lire la licence MIT
   Quand elle ferme la fenêtre et se connecte
-  Alors la barre du haut ne montre plus « À propos »
+  Alors la barre du haut montre toujours « À propos », à côté du menu du 👤 compte
+  Et « À propos » ouvre la même fenêtre
 ```
