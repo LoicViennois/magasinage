@@ -34,18 +34,11 @@ export function chooseMemberColor(
   return preferred;
 }
 
-/** Spreads people over the palette when they have no color yet anywhere. */
-function colorFromId(userId: Id<"users">): number {
-  let hash = 0;
-  for (const char of userId) {
-    hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  }
-  return hash % MEMBER_COLOR_COUNT;
-}
-
 /**
  * The color a person would like in a new group: the one of their oldest
  * membership, so it stays the same from group to group when possible.
+ * Someone without any color yet takes the first free one, so small groups
+ * use the app's own colors first (émeraude, citron, tomate…).
  */
 export async function preferredMemberColor(
   ctx: QueryCtx,
@@ -56,7 +49,7 @@ export async function preferredMemberColor(
     .withIndex("by_userId", (q) => q.eq("userId", userId))
     .take(PREFERENCE_LOOKUP);
   const color = oldest.find((m) => m.color !== undefined)?.color;
-  return color ?? colorFromId(userId);
+  return color ?? 0;
 }
 
 /**
