@@ -11,7 +11,6 @@ import { Button } from "#/components/ui/button";
 import { DrawerClose, DrawerHeader, DrawerTitle } from "#/components/ui/drawer";
 import { AddExpenseForm } from "#/features/expenses/expense-form";
 import { AddItemForm } from "#/features/items/item-list";
-import { AddStoreForm } from "#/features/items/store-manager";
 import { m } from "#/i18n";
 import { notifyError } from "#/lib/notify";
 import { ShareIcon, copyLink, shareLink } from "./invite-link-actions";
@@ -21,22 +20,15 @@ import { canShare } from "./share";
 
 /** What the round button does, after the tab and the group's invite links. */
 type Action =
-  | "add"
-  | "addExpense"
-  | "addStore"
-  | "create"
-  | "share"
-  | "copy"
-  | "loading"
-  | "none";
+  "add" | "addExpense" | "create" | "share" | "copy" | "loading" | "none";
 
 /**
  * The group page's round button, on a phone. It stays put and changes its
  * icon with the tab: on the list it adds an item; on expenses it adds an
- * expense; on stores it adds a store; on the members it creates an invite link
- * when none is running, then sends it with the device's share sheet (or copies
- * it, when the device cannot share). Guests cannot invite, so it goes away on
- * their members tab. It sits above the navigation bar.
+ * expense; on settings it creates an invite link when none is running, then
+ * sends it with the device's share sheet (or copies it, when the device cannot
+ * share). Guests cannot invite, so it goes away on their settings tab. It sits
+ * above the navigation bar.
  */
 export function GroupRoundButton({
   group,
@@ -44,7 +36,7 @@ export function GroupRoundButton({
   links,
 }: {
   group: Group;
-  tab: "list" | "expenses" | "stores" | "members";
+  tab: "list" | "expenses" | "settings";
   links: InviteLinks;
 }) {
   const me = useCachedQuery(api.users.me);
@@ -60,8 +52,8 @@ export function GroupRoundButton({
 
   const link = links?.[0];
   const isGuest = me?.kind === "guest" || me === null;
-  // What the button does on the members tab.
-  const membersAction: Action = isGuest
+  // What the button does on the settings tab.
+  const settingsAction: Action = isGuest
     ? "none"
     : me === undefined || links === undefined
       ? "loading"
@@ -71,21 +63,13 @@ export function GroupRoundButton({
           ? "share"
           : "copy";
   const action: Action =
-    tab === "list"
-      ? "add"
-      : tab === "expenses"
-        ? "addExpense"
-        : tab === "stores"
-          ? "addStore"
-          : membersAction;
-  const hidden = tab === "members" && isGuest;
-  const opensSheet =
-    action === "add" || action === "addExpense" || action === "addStore";
+    tab === "list" ? "add" : tab === "expenses" ? "addExpense" : settingsAction;
+  const hidden = tab === "settings" && isGuest;
+  const opensSheet = action === "add" || action === "addExpense";
 
   const labels: Record<Action, string> = {
     add: m.items.addTitle,
     addExpense: m.expenses.addTitle,
-    addStore: m.stores.addTitle,
     create: m.groups.newInviteLink,
     share: m.groups.sendInviteLink,
     copy: m.groups.copyInviteLink,
@@ -133,11 +117,7 @@ export function GroupRoundButton({
   ];
 
   const sheetLabel =
-    tab === "expenses"
-      ? m.expenses.addTitle
-      : tab === "stores"
-        ? m.stores.addTitle
-        : m.items.addTitle;
+    tab === "expenses" ? m.expenses.addTitle : m.items.addTitle;
 
   return (
     <AddSheet
@@ -217,8 +197,6 @@ export function GroupRoundButton({
             onSaved={() => setSheetOpen(false)}
           />
         )
-      ) : tab === "stores" ? (
-        <AddStoreForm groupId={group._id} autoFocus />
       ) : (
         <AddItemForm groupId={group._id} autoFocus suggestionsAbove />
       )}

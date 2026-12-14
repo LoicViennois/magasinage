@@ -19,9 +19,11 @@ import { m } from "#/i18n";
  */
 export function PhoneAddButton({
   label,
+  disabled = false,
   children,
 }: {
   label: string;
+  disabled?: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -31,7 +33,9 @@ export function PhoneAddButton({
       open={open}
       onOpenChange={setOpen}
       trigger={
-        <DrawerTrigger render={<RoundButton aria-label={label} />}>
+        <DrawerTrigger
+          render={<RoundButton aria-label={label} disabled={disabled} />}
+        >
           <Plus aria-hidden="true" />
         </DrawerTrigger>
       }

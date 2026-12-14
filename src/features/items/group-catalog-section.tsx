@@ -60,15 +60,10 @@ export function GroupCatalogSection({
   };
 
   return (
-    <section aria-labelledby="catalog-heading" className="space-y-3">
-      <div className="pl-1">
-        <h3 id="catalog-heading" className="lettering text-2xl">
-          {m.emojiCatalog.sectionTitle}
-        </h3>
-        <p className="mt-1 text-sm text-pretty text-muted-foreground">
-          {m.emojiCatalog.sectionHint}
-        </p>
-      </div>
+    <section aria-label={m.emojiCatalog.sectionTitle} className="space-y-4">
+      <p className="pl-1 text-sm text-pretty text-muted-foreground">
+        {m.emojiCatalog.sectionHint}
+      </p>
       <div>
         <Label htmlFor={searchId} className="sr-only">
           {m.emojiCatalog.searchLabel}
@@ -94,7 +89,7 @@ export function GroupCatalogSection({
       ) : (
         <>
           <ul
-            aria-labelledby="catalog-heading"
+            aria-label={m.emojiCatalog.sectionTitle}
             className="divide-y divide-dashed overflow-hidden rounded-3xl border bg-card"
           >
             {entries.slice(0, shown).map((entry) => (

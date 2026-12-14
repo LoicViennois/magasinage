@@ -2,19 +2,13 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { useMutation } from "convex/react";
-import {
-  ArrowRightLeft,
-  ChevronRight,
-  Plus,
-  Receipt,
-  Settings,
-} from "lucide-react";
+import { ArrowRightLeft, ChevronRight, Plus, Receipt } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import type { CurrencyCode } from "#convex/lib/expenseMath";
 import { EXPENSES_PAGE_SIZE, formatMinorAmount } from "#convex/lib/expenseMath";
 import { RoutePending } from "#/components/app/route-status";
 import { Badge } from "#/components/ui/badge";
-import { Button, buttonVariants } from "#/components/ui/button";
+import { Button } from "#/components/ui/button";
 import type { Group } from "#/features/groups/members-panel";
 import { SwipeRow } from "#/features/items/swipe-row";
 import {
@@ -55,8 +49,8 @@ function formatSplitBadge(entry: ExpenseEntry, currency: CurrencyCode): string {
 
 /**
  * Shared group expenses ("Comptes"): compact clickable summary card (total +
- * personal balance -> opens the dedicated Reimbursements page), discrete gear
- * icon (-> Settings), and the interactive expense/reimbursement list below.
+ * personal balance -> opens the dedicated Reimbursements page), followed by
+ * the interactive expense/reimbursement list (with the desktop Add button).
  */
 export function ExpensesPanel({ group }: { group: Group }) {
   const overview = useCachedQuery(api.expenses.overview, {
@@ -119,36 +113,19 @@ export function ExpensesPanel({ group }: { group: Group }) {
 
   return (
     <div className={cn("flex flex-col gap-5", isPhone && "pb-20")}>
-      {/* Top bar: title + discrete settings gear icon (+ desktop Add button) */}
-      <div className="flex items-center justify-between gap-2 pl-1">
-        <h2 className="lettering text-2xl">{m.expenses.title}</h2>
-        <div className="flex items-center gap-2">
-          <Link
-            to="/groups/$groupId/expenses-settings"
-            params={{ groupId: group._id }}
-            aria-label={m.expenses.settingsAriaLabel}
-            title={m.expenses.settingsTitle}
-            className={buttonVariants({
-              variant: "outline",
-              size: "icon",
-              className: "size-10 shrink-0 rounded-full bg-card",
-            })}
+      {!isPhone && (
+        <div className="flex justify-end">
+          <Button
+            size="sm"
+            disabled={!live}
+            onClick={() => setAddOpen(true)}
+            className="h-10 rounded-full"
           >
-            <Settings aria-hidden="true" className="size-5" />
-          </Link>
-          {!isPhone && (
-            <Button
-              size="sm"
-              disabled={!live}
-              onClick={() => setAddOpen(true)}
-              className="h-10 rounded-full"
-            >
-              <Plus aria-hidden="true" />
-              {m.expenses.addButton}
-            </Button>
-          )}
+            <Plus aria-hidden="true" />
+            {m.expenses.addButton}
+          </Button>
         </div>
-      </div>
+      )}
 
       {/* Compact clickable summary card -> dedicated Reimbursements page */}
       <Link
