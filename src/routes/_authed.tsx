@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { useConvexAuth } from "convex/react";
 import { cn } from "cn";
+import { AboutDialog } from "#/components/app/about-dialog";
 import { AwningHeader } from "#/components/app/awning-header";
 import {
   AwningTitleProvider,
@@ -87,6 +88,7 @@ function AuthedShell() {
         {m.shell.skipToContent}
       </a>
       <AwningHeader>
+        <AboutDialog />
         <ThemeMenu />
         {showPages && <UserMenu />}
       </AwningHeader>

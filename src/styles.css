@@ -3,117 +3,114 @@
 
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/anybody/standard.css";
 @import "@fontsource-variable/atkinson-hyperlegible-next";
+@import "@fontsource-variable/jetbrains-mono";
 
 @custom-variant dark (&:is(.dark *));
 
 /*
- * "L'épicerie du coin": a corner grocer's green awning over the app,
- * grocer-sign lettering for titles, citron price stickers for status.
- * Every text color below reaches WCAG AA on the surfaces it sits on.
+ * Colour tokens, shared with the other loicviennois.com apps: a neutral page
+ * (--bg), white sheets (--surface), ink and soft ink, hairlines (--line), a
+ * faint hover tint, and one accent of the app's own, emerald here, with its
+ * ink (text on it) and a text variant dark enough for small text.
+ * The shadcn names below map onto them. Every text colour reaches WCAG AA on
+ * the surfaces it sits on.
  */
 :root {
   /* The phone navigation bar, without the screen's bottom edge. */
   --bottom-bar-height: 4rem;
-  /* Céleri: the page. Blanc: the sheets lists are written on. */
-  --background: #eef2e6;
-  --foreground: #10291d;
-  --card: #ffffff;
-  --card-foreground: #10291d;
-  --popover: #ffffff;
-  --popover-foreground: #10291d;
-  /* Émeraude: the app's green (theme color, launch screen, emails). */
-  --primary: #047857;
-  --primary-foreground: #ffffff;
-  --primary-edge: #03553e;
-  --secondary: #dde7d3;
-  --secondary-foreground: #10291d;
-  --muted: #e3eada;
-  --muted-foreground: #4a5e50;
-  --accent: #e3eada;
-  --accent-foreground: #10291d;
+
+  --bg: #eff3f1;
+  --surface: #ffffff;
+  --ink: #15211c;
+  --ink-soft: #4f5e57;
+  --line: #d3ddd8;
+  --tint: rgb(21 33 28 / 0.05);
+  /* Émeraude: the app's accent (theme color, launch screen, emails). */
+  --emerald: #047857;
+  --emerald-ink: #ffffff;
+  --emerald-text: #04704f;
+  --emerald-glow: rgb(4 120 87 / 0.35);
+  /* Citron: initials and status stickers. */
+  --citron: #ffd23f;
+  --citron-foreground: #15211c;
+  /* The produce backdrop (components/app/produce-field.tsx). */
+  --produce-ink: #15211c;
+  --produce-green: #047857;
+  --produce-citron: #b07d00;
+  --produce-opacity: 0.12;
+
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--emerald);
+  --primary-foreground: var(--emerald-ink);
+  --secondary: color-mix(in oklab, var(--ink) 7%, var(--bg));
+  --secondary-foreground: var(--ink);
+  --muted: color-mix(in oklab, var(--ink) 5%, var(--bg));
+  --muted-foreground: var(--ink-soft);
+  --accent: color-mix(in oklab, var(--emerald) 9%, var(--surface));
+  --accent-foreground: var(--ink);
   /* Tomate. */
   --destructive: #b3361b;
   --destructive-foreground: #b3361b;
-  --border: #d3dcca;
+  --border: var(--line);
   /* 3:1 on white, so field outlines stay visible (WCAG 1.4.11). */
-  --input: #7e9178;
-  --ring: #047857;
-  /* Citron: price stickers and the marker under the current tab. */
-  --citron: #ffd23f;
-  --citron-foreground: #10291d;
-  /* Épinette and émeraude: the awning stripes. */
-  --awning: #0f3d2a;
-  --awning-stripe: #135036;
-  --awning-foreground: #ffffff;
-  --chart-1: #047857;
-  --chart-2: #ffd23f;
-  --chart-3: #b3361b;
-  --chart-4: #4a5e50;
-  --chart-5: #0f3d2a;
+  --input: #7f8f88;
+  --ring: var(--emerald);
+  --chart-1: var(--emerald);
+  --chart-2: var(--citron);
+  --chart-3: var(--destructive);
+  --chart-4: var(--ink-soft);
+  --chart-5: var(--ink);
   --radius: 0.75rem;
-  --sidebar: #e3eada;
-  --sidebar-foreground: #10291d;
-  --sidebar-primary: #047857;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #dde7d3;
-  --sidebar-accent-foreground: #10291d;
-  --sidebar-border: #d3dcca;
-  --sidebar-ring: #047857;
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--emerald);
+  --sidebar-primary-foreground: var(--emerald-ink);
+  --sidebar-accent: var(--muted);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--emerald);
 }
 
 .dark {
-  /* The same shop after closing time. */
-  --background: #0d1e16;
-  --foreground: #e6efe3;
-  --card: #14281e;
-  --card-foreground: #e6efe3;
-  --popover: #18301f;
-  --popover-foreground: #e6efe3;
-  --primary: #3dd68c;
-  --primary-foreground: #06281a;
-  --primary-edge: #1f9a60;
-  --secondary: #1e3a2b;
-  --secondary-foreground: #e6efe3;
-  --muted: #1a3226;
-  --muted-foreground: #a3b8a8;
-  --accent: #1e3a2b;
-  --accent-foreground: #e6efe3;
+  --bg: #0f1613;
+  --surface: #16201c;
+  --ink: #e8eeeb;
+  --ink-soft: #9fb0a8;
+  --line: #273530;
+  --tint: rgb(232 238 235 / 0.05);
+  --emerald: #3dd68c;
+  --emerald-ink: #06281a;
+  --emerald-text: #5fe0a1;
+  --emerald-glow: rgb(61 214 140 / 0.35);
   --destructive: #ff8a6b;
   --destructive-foreground: #ff8a6b;
-  --border: #284634;
-  --input: #6b8a75;
-  --ring: #3dd68c;
-  --citron: #ffd23f;
-  --citron-foreground: #10291d;
-  --awning: #10402b;
-  --awning-stripe: #18583c;
-  --awning-foreground: #ffffff;
-  --chart-1: #3dd68c;
-  --chart-2: #ffd23f;
-  --chart-3: #ff8a6b;
-  --chart-4: #a3b8a8;
-  --chart-5: #e6efe3;
-  --sidebar: #14281e;
-  --sidebar-foreground: #e6efe3;
-  --sidebar-primary: #3dd68c;
-  --sidebar-primary-foreground: #06281a;
-  --sidebar-accent: #1e3a2b;
-  --sidebar-accent-foreground: #e6efe3;
-  --sidebar-border: #284634;
-  --sidebar-ring: #3dd68c;
+  --input: #6e8279;
+  --popover: #1b2622;
+  --produce-ink: #e8eeeb;
+  --produce-green: #3dd68c;
+  --produce-citron: #ffd23f;
+  --produce-opacity: 0.1;
 }
 
 @theme inline {
   --font-sans:
     "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Anybody Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-line: var(--line);
+  --color-tint: var(--tint);
+  --color-emerald-text: var(--emerald-text);
   --color-citron: var(--citron);
   --color-citron-foreground: var(--citron-foreground);
-  --color-awning: var(--awning);
-  --color-awning-foreground: var(--awning-foreground);
-  --color-primary-edge: var(--primary-edge);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -150,22 +147,37 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --font-heading: var(--font-display);
-  --font-heading--font-variation-settings: "wdth" 85;
+  --font-heading: var(--font-sans);
   --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-3xl: 1.25rem;
   --radius-4xl: calc(var(--radius) * 2.6);
+  --animate-pop: pop 380ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  --animate-rise: rise 420ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+
+  @keyframes pop {
+    40% {
+      transform: scale(1.18);
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.96);
+    }
+  }
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground antialiased;
-  }
+  /* Only the root is painted, so the produce backdrop shows through the body. */
   html {
-    @apply font-sans;
+    @apply bg-background font-sans;
+  }
+  body {
+    @apply text-foreground antialiased;
   }
   button:not(:disabled, [aria-disabled="true"], [data-disabled]),
   [role="button"]:not(:disabled, [aria-disabled="true"], [data-disabled]),
@@ -182,45 +194,75 @@
   }
 }
 
-/* Grocer-sign lettering: page titles, group names, the wordmark. */
+/* Headings: the app's sans, bold and tight, as on the other apps. */
 @utility lettering {
-  font-family: var(--font-display);
-  font-stretch: 72%;
-  font-weight: 820;
-  letter-spacing: -0.005em;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
-/*
- * The shop's striped awning. Its valance hangs below the bar in scallops,
- * one per stripe, so the stripes run down into them.
- */
-@utility awning {
-  --stripe: 2rem;
-  position: relative;
-  color: var(--awning-foreground);
-  background: repeating-linear-gradient(
-    90deg,
-    var(--awning) 0 var(--stripe),
-    var(--awning-stripe) var(--stripe) calc(var(--stripe) * 2)
-  );
+/* Amounts and counts: monospaced digits that line up. */
+@utility font-digits {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
 
-  &::after {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    top: 100%;
-    height: calc(var(--stripe) / 2);
-    background: inherit;
-    pointer-events: none;
-    --scallop: radial-gradient(
-        circle calc(var(--stripe) / 2) at 50% 0,
-        #000 calc(100% - 0.5px),
-        transparent
-      )
-      0 0 / var(--stripe) calc(var(--stripe) / 2) repeat-x;
-    -webkit-mask: var(--scallop);
-    mask: var(--scallop);
+/* The top bar: the page seen through frosted glass, over a hairline. */
+@utility app-bar {
+  background-color: color-mix(in srgb, var(--bg) 85%, transparent);
+  border-bottom: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+/* ---------- Produce backdrop (components/app/produce-field.tsx) ---------- */
+
+.produce-stall {
+  opacity: var(--produce-opacity);
+  transition: opacity 250ms;
+}
+
+.produce-ink,
+.produce-green,
+.produce-citron {
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.produce-ink {
+  stroke: var(--produce-ink);
+}
+
+.produce-green {
+  stroke: var(--produce-green);
+}
+
+.produce-citron {
+  stroke: var(--produce-citron);
+}
+
+/* A new piece lands on the stall: it pops in bright, then settles among the rest. */
+.produce-added {
+  stroke-opacity: var(--brightness);
+  opacity: var(--produce-opacity);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: produce-drop 1.2s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@keyframes produce-drop {
+  from {
+    opacity: 0.6;
+    stroke-width: 2;
+    transform: scale(1.8) rotate(-20deg);
+  }
+  to {
+    opacity: var(--produce-opacity);
+    stroke-width: 1.6;
+    transform: scale(1) rotate(0);
   }
 }
 

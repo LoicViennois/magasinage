@@ -151,7 +151,7 @@ export function ReimbursementsPanel({ group }: { group: Group }) {
                       </span>
                       <span>{to}</span>
                     </p>
-                    <p className="text-base font-bold text-primary tabular-nums">
+                    <p className="text-base font-bold text-primary font-digits">
                       {amount}
                     </p>
                   </div>
@@ -214,7 +214,7 @@ export function ReimbursementsPanel({ group }: { group: Group }) {
                 </span>
                 <span
                   className={cn(
-                    "shrink-0 font-semibold tabular-nums",
+                    "shrink-0 font-semibold font-digits",
                     member.balanceMinor > 0 && "text-primary",
                     member.balanceMinor < 0 && "text-destructive",
                     member.balanceMinor === 0 && "text-muted-foreground",
@@ -278,7 +278,7 @@ export function ReimbursementsPanel({ group }: { group: Group }) {
                         {m.expenses.reimbursementEntrySubtitle}
                       </p>
                     </div>
-                    <span className="shrink-0 font-semibold text-muted-foreground tabular-nums">
+                    <span className="shrink-0 font-semibold text-muted-foreground font-digits">
                       {amount}
                     </span>
                   </button>

@@ -200,3 +200,64 @@ menu, case à cocher, lien) affiche un curseur pointeur (`pointer`). Les
 poignées et zones déplaçables par glisser-déposer affichent un curseur de
 saisie (`grab`), et les contrôles désactivés n'affichent pas de curseur
 pointeur.
+
+## UI-013 — Hors connexion, la barre du haut mène au code et aux autres projets
+
+Comme sur les autres sites de loicviennois.com, la barre du haut des pages
+hors connexion montre l'icône GitHub, qui mène au code source de l'app, puis
+le thème, puis le logo de loicviennois.com, qui mène à
+https://www.loicviennois.com/ et s'annonce « D’autres projets de Loïc
+Viennois ». Une fois connecté, ces deux liens laissent la place au menu du
+👤 _compte_, pour ne pas surcharger la barre.
+
+```gherkin
+Scénario: Rita découvre les autres projets, puis se connecte
+  Étant donné que Rita a ouvert la page de connexion
+  Alors la barre du haut montre le lien « Code source sur GitHub »
+  Et le lien « D’autres projets de Loïc Viennois », qui mène à https://www.loicviennois.com/
+  Quand elle se connecte
+  Alors la barre du haut montre le menu du 👤 compte
+  Et ne montre plus ces deux liens
+```
+
+## UI-014 — Un étal de fruits et légumes en fond de page
+
+Comme le ciel étoilé de loicviennois.com, chaque page a son fond : de petits
+dessins de fruits et légumes, discrets, toujours aux mêmes places. Toucher le
+fond de la page, hors de tout contrôle, y dépose un nouveau dessin, qui
+apparaît en grand puis se fond parmi les autres. Toucher un contrôle n'en
+dépose aucun.
+
+```gherkin
+Scénario: Rita tapote le fond de la page
+  Étant donné que Rita a ouvert la page de connexion
+  Quand elle touche le fond de la page, sous le formulaire
+  Alors un nouveau dessin apparaît sous son doigt
+  Quand elle touche le bouton « Se connecter »
+  Alors aucun nouveau dessin n'apparaît
+```
+
+## UI-015 — La barre du haut ouvre « À propos »
+
+Comme sur les autres sites de loicviennois.com, la barre du haut montre un
+bouton « À propos », avant le thème : entre l'icône GitHub et le thème hors
+connexion, et toujours là une fois connecté, à côté du menu du 👤 _compte_.
+Il ouvre une fenêtre qui montre :
+
+- le nom de l'app et sa version, qui mène au code de cette version ;
+- le copyright de Loïc Viennois, qui mène à https://www.loicviennois.com/ ;
+- de quoi donner son avis : ouvrir une issue sur GitHub, ou écrire à
+  contact@loicviennois.com ;
+- de quoi offrir un café, sur GitHub Sponsors ;
+- la licence MIT de l'app, qui mène au fichier de la licence.
+
+```gherkin
+Scénario: Rita lit « À propos », avant et après s'être connectée
+  Étant donné que Rita a ouvert la page de connexion
+  Quand elle touche « À propos » dans la barre du haut
+  Alors une fenêtre « À propos » montre la version de l'app
+  Et les liens pour ouvrir une issue, écrire à contact@loicviennois.com, offrir un café et lire la licence MIT
+  Quand elle ferme la fenêtre et se connecte
+  Alors la barre du haut montre toujours « À propos », à côté du menu du 👤 compte
+  Et « À propos » ouvre la même fenêtre
+```
