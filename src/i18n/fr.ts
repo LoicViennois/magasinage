@@ -157,7 +157,7 @@ export const fr: Messages = {
     bugOrIdea: "Un bug ou une idée ?",
     openIssue: "Ouvrir une issue sur GitHub",
     sayHi: "Envie de dire bonjour ? Écrivez-moi :",
-    coffee: "M’offrir un café",
+    coffee: "Offrez-moi un café",
     free: "L’app est gratuite et le restera. Si elle vous plaît, vous pouvez m’offrir un café !",
     sponsor: "Me soutenir sur GitHub Sponsors",
     licenseBefore: "Ce programme est un logiciel libre, publié sous ",
