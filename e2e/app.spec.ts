@@ -371,7 +371,7 @@ test("each member of a group has their own color, and the header avatar wears mi
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/");
   await createGroup(admin, "Couleurs");
-  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -402,7 +402,7 @@ test("each member of a group has their own color, and the header avatar wears mi
   expect(
     await background(admin.getByRole("button", { name: "Menu du compte" })),
   ).toBe(mine);
-  await guest.getByRole("tab", { name: "Membres" }).click();
+  await guest.getByRole("tab", { name: "Paramètres" }).click();
   await expect(rowOf(guest, "(vous)")).toBeVisible();
   expect(await background(rowOf(guest, "(vous)"))).toBe(lola);
   expect(await background(rowOf(guest, ADMIN.name))).toBe(mine);
