@@ -1,6 +1,7 @@
 {
   "name": "magasinage",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@12.19.0",
   "devEngines": {

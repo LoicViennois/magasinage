@@ -61,3 +61,7 @@ Auth endpoints and app mutations are rate limited. The limits stop accidents and
 ## Install on a phone
 
 Open the app and use "Add to Home Screen". There is no offline mode: data is realtime.
+
+## License
+
+[MIT](LICENSE)
