@@ -2619,6 +2619,10 @@ test("a store gets an emoji from its name or from its creator, and a member chan
   await sheet.getByRole("button", { name: "Emoji du magasin (🏪)" }).click();
   const picker = admin.getByRole("dialog", { name: "Emoji pour « Chez Gus »" });
   await expect(picker).toBeVisible();
+  // The default emoji is among the proposals.
+  await expect(
+    picker.getByRole("button", { name: "Magasin / Supérette (🏪)" }),
+  ).toBeVisible();
   await expectNoA11yViolations(admin);
   await picker.getByLabel("Chercher ou saisir un emoji").fill("🏠");
   await picker.getByRole("button", { name: "Utiliser 🏠" }).click();

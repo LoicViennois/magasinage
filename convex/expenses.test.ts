@@ -1,5 +1,6 @@
 import { describe, expect, inject, test } from "vitest";
 import { api } from "./_generated/api";
+import { EXPENSE_EMOJI_CATEGORIES, filterPlaceEmojis } from "./lib/placeEmoji";
 import { createUser, setup } from "./test.setup";
 
 const errorCode = (code: string) =>
@@ -854,5 +855,12 @@ describe("expense emojis", () => {
       ["settlement", undefined],
       ["expense", "🎬"],
     ]);
+  });
+
+  test("the emojis proposed for an expense include its default one @EXP-009", () => {
+    const proposed = filterPlaceEmojis("", EXPENSE_EMOJI_CATEGORIES).map(
+      (entry) => entry.emoji,
+    );
+    expect(proposed).toContain("💸");
   });
 });

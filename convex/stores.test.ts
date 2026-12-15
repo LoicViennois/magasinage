@@ -1,5 +1,6 @@
 import { describe, expect, inject, test } from "vitest";
 import { api } from "./_generated/api";
+import { STORE_EMOJI_CATEGORIES, filterPlaceEmojis } from "./lib/placeEmoji";
 import { createUser, setup } from "./test.setup";
 
 const errorCode = (code: string) =>
@@ -428,5 +429,16 @@ describe("store emojis", () => {
     await ana.as.mutation(api.stores.rename, { storeId, name: "Boucherie" });
     const [after] = await ana.as.query(api.stores.list, { groupId });
     expect(after).toMatchObject({ name: "Boucherie", emoji: "💊" });
+  });
+
+  test("the emojis proposed for a store include its default one @MAG-005", () => {
+    const proposed = filterPlaceEmojis("", STORE_EMOJI_CATEGORIES).map(
+      (entry) => entry.emoji,
+    );
+    expect(proposed).toContain("🏪");
+    // Searching the way the default one is named finds it too.
+    expect(
+      filterPlaceEmojis("24h", STORE_EMOJI_CATEGORIES).map((e) => e.emoji),
+    ).toEqual(["🏪"]);
   });
 });

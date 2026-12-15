@@ -193,6 +193,8 @@ Un 🤝 _remboursement_ n'en a pas.
 - Sinon, l'app attribue l'emoji le plus proche qu'elle connaît d'après le
   libellé (en français ou en anglais, sans tenir compte des majuscules ni des
   accents), ou `💸` si aucun mot ne correspond.
+  L'emoji par défaut `💸` fait partie de ceux que l'app propose au
+  🧑‍🤝‍🧑 _membre_ qui veut en choisir un autre.
 - Modifier le libellé d'une 🧾 _dépense_ sans choisir d'emoji lui attribue
   l'emoji correspondant au nouveau libellé ; une 🧾 _dépense_ créée avant les
   emojis affiche l'emoji attribué d'après son libellé.

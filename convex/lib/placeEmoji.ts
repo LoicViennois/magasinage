@@ -43,6 +43,22 @@ export const EXPENSE_EMOJI_CATEGORIES: ReadonlyArray<PlaceEmojiCategoryId> = [
 export const PLACE_EMOJI_CATALOG: ReadonlyArray<PlaceEmojiEntry> = [
   // Shops
   {
+    emoji: DEFAULT_STORE_EMOJI,
+    labelFr: "Magasin / Supérette",
+    labelEn: "Store / Convenience store",
+    category: "shops",
+    keywords: [
+      "magasin",
+      "magasins",
+      "superette",
+      "24h",
+      "24 24",
+      "shop",
+      "store",
+      "convenience store",
+    ],
+  },
+  {
     emoji: "🛒",
     labelFr: "Supermarché / Courses",
     labelEn: "Supermarket / Groceries",
@@ -530,6 +546,13 @@ export const PLACE_EMOJI_CATALOG: ReadonlyArray<PlaceEmojiEntry> = [
     labelEn: "Cleaning",
     category: "home",
     keywords: ["menage", "femme de menage", "cleaning"],
+  },
+  {
+    emoji: DEFAULT_EXPENSE_EMOJI,
+    labelFr: "Divers / Autre",
+    labelEn: "Other",
+    category: "home",
+    keywords: ["divers", "autre", "autres", "other", "misc", "miscellaneous"],
   },
 
   // Transport

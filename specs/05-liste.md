@@ -281,8 +281,8 @@ Chaque 🏪 _magasin_ porte un emoji, affiché devant son nom dans la
   (en français ou en anglais, sans tenir compte des majuscules ni des accents),
   ou `🏪` si aucun mot ne correspond.
 - Une fois le 🏪 _magasin_ créé, tout 🧑‍🤝‍🧑 _membre_ peut changer son emoji : l'app
-  propose des emojis de commerces (boulangerie, pharmacie, boucherie…) et
-  accepte n'importe quel autre emoji.
+  propose des emojis de commerces (boulangerie, pharmacie, boucherie…), sans
+  oublier l'emoji par défaut `🏪`, et accepte n'importe quel autre emoji.
 - Renommer un 🏪 _magasin_ conserve son emoji. Un 🏪 _magasin_ créé avant les
   emojis affiche l'emoji attribué d'après son nom.
 - Le changement est partagé en temps réel avec le 👥 _groupe_. Une personne qui
