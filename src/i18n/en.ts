@@ -140,7 +140,6 @@ export const en = {
   },
   shell: {
     home: "Home",
-    build: "Version",
     skipToContent: "Skip to content",
     moreProjects: "More projects by Loïc Viennois",
     repository: "Source code on GitHub",
