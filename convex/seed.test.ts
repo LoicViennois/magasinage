@@ -33,6 +33,37 @@ test("the preview demo group comes with two equal-split expenses", async () => {
   ]);
 });
 
+test("the preview demo store and expenses carry the emojis the app would give them", async () => {
+  const t = setup();
+  const alice = await createUser(t, "Alice", "admin");
+  await createUser(t, "Bob", "user");
+  await t.mutation(internal.seed.createDemoGroup, {
+    emails: ["alice@example.com", "bob@example.com"],
+  });
+
+  const [group] = await alice.as.query(api.groups.list, {});
+  const stored = await t.run(async (ctx) => ({
+    stores: await ctx.db.query("stores").collect(),
+    expenses: await ctx.db.query("expenses").collect(),
+  }));
+  // Saved on the documents, as stores.create and expenses.add do.
+  expect(stored.stores.map((s) => [s.name, s.emoji])).toEqual([
+    ["Boulangerie", "🥖"],
+  ]);
+  expect(stored.expenses.map((e) => [e.label, e.emoji]).sort()).toEqual([
+    ["Boulangerie", "🥖"],
+    ["Courses", "🛒"],
+  ]);
+  const { page } = await alice.as.query(api.expenses.list, {
+    groupId: group._id,
+    paginationOpts: { numItems: 10, cursor: null },
+  });
+  expect(page.map((entry) => [entry.label, entry.emoji])).toEqual([
+    ["Courses", "🛒"],
+    ["Boulangerie", "🥖"],
+  ]);
+});
+
 test("a preview seeded without expenses gets them once", async () => {
   const t = setup();
   const alice = await createUser(t, "Alice", "admin");
