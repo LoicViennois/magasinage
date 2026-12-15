@@ -1414,11 +1414,14 @@ export function sharesOverrideKey(a: string, b: string): boolean {
 }
 
 /**
- * Picks the closest matching default emoji for a grocery/household item label
- * (French or English, case- and accent-insensitive), or returns `null` when
- * no catalog keyword matches.
+ * Picks the emoji of the catalog entry whose keyword is closest to a label
+ * (French or English, case- and accent-insensitive), or `null` when no
+ * keyword matches. Shared by the item and the store/expense catalogs.
  */
-export function matchDefaultEmoji(text: string): string | null {
+export function matchKeywordEmoji(
+  text: string,
+  entries: ReadonlyArray<{ emoji: string; keywords: ReadonlyArray<string> }>,
+): string | null {
   const normalized = normalizeItemName(text)
     .replace(/['’\-_/.,()]+/g, " ")
     .replace(/\s+/g, " ")
@@ -1434,10 +1437,7 @@ export function matchDefaultEmoji(text: string): string | null {
   let bestEmoji: string | null = null;
   let bestScore = 0;
 
-  for (const entry of EMOJI_CATALOG) {
-    if (entry.emoji === DEFAULT_ITEM_EMOJI) {
-      continue;
-    }
+  for (const entry of entries) {
     for (const rawKeyword of entry.keywords) {
       const keyword = rawKeyword
         .replace(/['’\-_/.,()]+/g, " ")
@@ -1485,6 +1485,19 @@ export function matchDefaultEmoji(text: string): string | null {
   }
 
   return bestEmoji;
+}
+
+const MATCHABLE_ITEM_ENTRIES = EMOJI_CATALOG.filter(
+  (entry) => entry.emoji !== DEFAULT_ITEM_EMOJI,
+);
+
+/**
+ * Picks the closest matching default emoji for a grocery/household item label
+ * (French or English, case- and accent-insensitive), or returns `null` when
+ * no catalog keyword matches.
+ */
+export function matchDefaultEmoji(text: string): string | null {
+  return matchKeywordEmoji(text, MATCHABLE_ITEM_ENTRIES);
 }
 
 /**

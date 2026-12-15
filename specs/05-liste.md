@@ -270,3 +270,44 @@ Scénario: Gus dépose le beurre sur la boulangerie repliée
   Et le titre du 🏪 magasin "Boulangerie" indique 2 🛒 éléments
   Et "Boulangerie" reste repliée
 ```
+
+## MAG-005 — Un 🏪 _magasin_ a un emoji, par défaut ou choisi
+
+Chaque 🏪 _magasin_ porte un emoji, affiché devant son nom dans la
+📝 _liste_ et dans la gestion des 🏪 _magasins_.
+
+- À la création d'un 🏪 _magasin_, le 🧑‍🤝‍🧑 _membre_ peut choisir son emoji. Sans
+  choix, l'app attribue l'emoji le plus proche qu'elle connaît d'après le nom
+  (en français ou en anglais, sans tenir compte des majuscules ni des accents),
+  ou `🏪` si aucun mot ne correspond.
+- Une fois le 🏪 _magasin_ créé, tout 🧑‍🤝‍🧑 _membre_ peut changer son emoji : l'app
+  propose des emojis de commerces (boulangerie, pharmacie, boucherie…) et
+  accepte n'importe quel autre emoji.
+- Renommer un 🏪 _magasin_ conserve son emoji. Un 🏪 _magasin_ créé avant les
+  emojis affiche l'emoji attribué d'après son nom.
+- Le changement est partagé en temps réel avec le 👥 _groupe_. Une personne qui
+  n'est pas 🧑‍🤝‍🧑 _membre_ du 👥 _groupe_ ne peut pas le faire (`NOT_FOUND`).
+
+Les tests lisent ce tableau : ajouter une ligne ajoute un cas de test.
+
+| Nom          | Emoji |
+| ------------ | ----- |
+| Boulangerie  | `🥖`  |
+| Pharmacie    | `💊`  |
+| Boucherie    | `🥩`  |
+| Poissonnerie | `🐟`  |
+| Supermarché  | `🛒`  |
+| Marché       | `🥬`  |
+| Bricolage    | `🔧`  |
+| Chez Gus     | `🏪`  |
+
+```gherkin
+Scénario: Gus laisse l'app choisir l'emoji de la boulangerie, puis le change
+  Étant donné que l'👑 admin et Gus sont dans le 👥 groupe "Famille"
+  Quand Gus crée le 🏪 magasin "Boulangerie" sans choisir d'emoji
+  Alors le 🏪 magasin "Boulangerie" affiche l'emoji de la baguette
+  Quand Gus crée le 🏪 magasin "Chez Gus" en choisissant l'emoji de la maison
+  Alors le 🏪 magasin "Chez Gus" affiche l'emoji de la maison
+  Quand Gus change l'emoji de "Boulangerie" pour celui du croissant
+  Alors l'👑 admin voit l'emoji du croissant devant "Boulangerie" sans recharger la page
+```

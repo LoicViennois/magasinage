@@ -2577,8 +2577,95 @@ test("stores appear dynamically on drag, reorder with items, and remember item s
   await expect(
     storeSection.getByRole("checkbox", { name: "Baguette" }),
   ).toBeVisible();
-  await expect(storeSection.locator("svg.lucide-store")).toBeVisible();
+  await expect(storeSection.locator('h3 [data-emoji="🥖"]')).toBeVisible();
   await expectNoA11yViolations(admin);
+});
+
+test("a store gets an emoji from its name or from its creator, and a member changes it later @MAG-005 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  const gus = await newUserPage(browser);
+  await open(admin, "/");
+  await createGroup(admin, "Emojis magasins");
+  const emojiOfStore = (page: Page, name: string, emoji: string) =>
+    page
+      .getByRole("region", { name: "Magasins" })
+      .getByRole("listitem")
+      .filter({ hasText: name })
+      .locator(`[data-emoji="${emoji}"]`);
+
+  // The sheet proposes the emoji of the name being typed, until one is chosen.
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await copyInviteLink(admin);
+  await admin.getByRole("link", { name: /Magasins/ }).click();
+  await admin.getByRole("button", { name: "Ajouter un magasin" }).click();
+  const sheet = admin.getByRole("dialog", { name: "Ajouter un magasin" });
+  await expect(
+    sheet.getByRole("button", { name: "Emoji du magasin (🏪)" }),
+  ).toBeVisible();
+  await sheet.getByLabel("Nom du magasin").fill("Boulangerie");
+  await expect(
+    sheet.getByRole("button", { name: "Emoji du magasin (🥖)" }),
+  ).toBeVisible();
+  await sheet.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(sheet.getByLabel("Nom du magasin")).toHaveValue("");
+
+  // A member chooses another emoji for the next store.
+  await sheet.getByLabel("Nom du magasin").fill("Chez Gus");
+  await sheet.getByRole("button", { name: "Emoji du magasin (🏪)" }).click();
+  const picker = admin.getByRole("dialog", { name: "Emoji pour « Chez Gus »" });
+  await expect(picker).toBeVisible();
+  await expectNoA11yViolations(admin);
+  await picker.getByLabel("Chercher ou saisir un emoji").fill("🏠");
+  await picker.getByRole("button", { name: "Utiliser 🏠" }).click();
+  await expect(picker).toBeHidden();
+  await expect(
+    sheet.getByRole("button", { name: "Emoji du magasin (🏠)" }),
+  ).toBeVisible();
+  await sheet.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(sheet.getByLabel("Nom du magasin")).toHaveValue("");
+  await sheet.getByRole("button", { name: "Terminé" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(emojiOfStore(admin, "Boulangerie", "🥖")).toBeVisible();
+  await expect(emojiOfStore(admin, "Chez Gus", "🏠")).toBeVisible();
+
+  // The emoji of a store can be changed from the list of stores.
+  await admin
+    .getByRole("button", { name: "Changer l’emoji de « Boulangerie » (🥖)" })
+    .click();
+  const changePicker = admin.getByRole("dialog", {
+    name: "Emoji pour « Boulangerie »",
+  });
+  await expect(changePicker).toBeVisible();
+  await changePicker
+    .getByLabel("Chercher ou saisir un emoji")
+    .fill("viennoiserie");
+  await changePicker
+    .getByRole("button", { name: "Pâtisserie / Viennoiserie (🥐)" })
+    .click();
+  await expect(changePicker).toBeHidden();
+  await expect(emojiOfStore(admin, "Boulangerie", "🥐")).toBeVisible();
+  await expectNoA11yViolations(admin);
+
+  // The group sees it without reloading.
+  await open(gus, inviteLink);
+  await gus.getByLabel("Votre prénom").fill("Gus");
+  await gus.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await gus.getByRole("tab", { name: "Paramètres" }).click();
+  await gus.getByRole("link", { name: /Magasins/ }).click();
+  await expect(emojiOfStore(gus, "Boulangerie", "🥐")).toBeVisible();
+  await admin
+    .getByRole("button", { name: "Changer l’emoji de « Boulangerie » (🥐)" })
+    .click();
+  await admin
+    .getByRole("dialog", { name: "Emoji pour « Boulangerie »" })
+    .getByRole("button", { name: "Boulangerie (🥖)" })
+    .click();
+  await expect(emojiOfStore(gus, "Boulangerie", "🥖")).toBeVisible();
 });
 
 test("dropping an item on a collapsed store title moves it there without expanding @MAG-004", async ({
@@ -2981,6 +3068,98 @@ test("shared expenses sync in real time with common labels, optimal reimbursemen
   );
   await expect(admin.getByText("40,00 €").first()).toBeVisible();
   await expect(admin.getByText("On vous doit 5,00 €")).toBeVisible();
+});
+
+test("an expense takes the emoji of its store or of its label, and a member can choose another @EXP-009 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Emojis dépenses");
+  const emojiOfExpense = (label: string, emoji: string) =>
+    admin
+      .getByRole("listitem")
+      .filter({ hasText: label })
+      .locator(`[data-emoji="${emoji}"]`);
+
+  // A store whose emoji was changed from its default.
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("link", { name: /Magasins/ }).click();
+  await addStores(admin, "Boulangerie");
+  await admin
+    .getByRole("button", { name: "Changer l’emoji de « Boulangerie » (🥖)" })
+    .click();
+  const storePicker = admin.getByRole("dialog", {
+    name: "Emoji pour « Boulangerie »",
+  });
+  await storePicker
+    .getByRole("button", { name: "Pâtisserie / Viennoiserie (🥐)" })
+    .click();
+  await expect(storePicker).toBeHidden();
+  await admin.getByRole("link", { name: "Retour" }).click();
+  await admin.getByRole("tab", { name: "Comptes" }).click();
+
+  const addExpense = async (
+    label: string,
+    amount: string,
+    choose?: { search: string; button: string },
+  ) => {
+    await admin.getByRole("button", { name: "Ajouter une dépense" }).click();
+    const sheet = admin.getByRole("dialog", { name: "Ajouter une dépense" });
+    await sheet.getByLabel("Libellé", { exact: true }).fill(label);
+    if (choose) {
+      await sheet.getByRole("button", { name: /^Emoji de la dépense/ }).click();
+      const picker = admin.getByRole("dialog", {
+        name: `Emoji pour « ${label} »`,
+      });
+      await picker
+        .getByLabel("Chercher ou saisir un emoji")
+        .fill(choose.search);
+      await picker.getByRole("button", { name: choose.button }).click();
+      await expect(picker).toBeHidden();
+    }
+    await sheet.getByLabel("Montant").fill(amount);
+    await sheet.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(sheet).toBeHidden();
+  };
+
+  // The expense of a store takes its emoji, whatever the label's case.
+  await admin.getByRole("button", { name: "Ajouter une dépense" }).click();
+  const sheet = admin.getByRole("dialog", { name: "Ajouter une dépense" });
+  await expect(
+    sheet.getByRole("button", { name: "Emoji de la dépense (💸)" }),
+  ).toBeVisible();
+  await sheet.getByLabel("Libellé", { exact: true }).fill("boulangerie");
+  await expect(
+    sheet.getByRole("button", { name: "Emoji de la dépense (🥐)" }),
+  ).toBeVisible();
+  await expectNoA11yViolations(admin);
+  await sheet.getByRole("button", { name: "Annuler" }).click();
+  await expect(sheet).toBeHidden();
+
+  await addExpense("Boulangerie", "12,00");
+  await expect(emojiOfExpense("Boulangerie", "🥐")).toBeVisible();
+
+  // A label outside the stores gets the emoji it suggests.
+  await addExpense("Restaurant", "40,00");
+  await expect(emojiOfExpense("Restaurant", "🍽️")).toBeVisible();
+
+  // The member can choose another emoji for one expense.
+  await addExpense("Machin", "5,00", {
+    search: "pizza",
+    button: "Pizzeria (🍕)",
+  });
+  await expect(emojiOfExpense("Machin", "🍕")).toBeVisible();
+  await expect(emojiOfExpense("Restaurant", "🍽️")).toBeVisible();
+
+  // The detail of an expense shows its emoji too.
+  await admin
+    .getByRole("button", { name: /Voir le détail de « Machin »/ })
+    .click();
+  const detail = admin.getByRole("dialog", { name: "Détail de la dépense" });
+  await expect(detail.locator('[data-emoji="🍕"]')).toBeVisible();
+  await expectNoA11yViolations(admin);
+  await detail.getByRole("button", { name: "Terminé" }).click();
 });
 
 test("expense settings configure currency and default split, and each expense can override the split @EXP-002 @EXP-003 @UI-002", async ({

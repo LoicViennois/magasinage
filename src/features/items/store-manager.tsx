@@ -24,6 +24,7 @@ import { Check, GripVertical, Pencil, Plus, Store, X } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import type { Id } from "#convex/_generated/dataModel";
 import { normalizeItemName } from "#convex/lib/itemText";
+import { guessStoreEmoji } from "#convex/lib/placeEmoji";
 import { useCachedQuery, useIsLive } from "#/features/offline/queries";
 import { PhoneAddButton } from "#/components/app/phone-add-button";
 import { RoutePending } from "#/components/app/route-status";
@@ -48,6 +49,7 @@ import { Label } from "#/components/ui/label";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
 import { notifyError, notifySuccess } from "#/lib/notify";
+import { EmojiPicker } from "./emoji-picker";
 import { SwipeRow } from "./swipe-row";
 
 export type StoreEntry = {
@@ -57,9 +59,10 @@ export type StoreEntry = {
   name: string;
   order: number;
   createdBy: Id<"users">;
+  emoji: string;
 };
 
-/** Default store icon displayed next to store names. */
+/** Icon for the places that are not a store, such as "Without a store". */
 export function StoreIconBadge({
   className = "size-6",
 }: {
@@ -122,8 +125,11 @@ export function AddStoreForm({
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
+  // Until the member picks one, the emoji follows the name being typed.
+  const [chosenEmoji, setChosenEmoji] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
+  const emoji = chosenEmoji ?? guessStoreEmoji(name);
   const normalizedInput = normalizeItemName(name);
   const isDuplicate =
     !pending &&
@@ -138,8 +144,13 @@ export function AddStoreForm({
     }
     setPending(true);
     try {
-      await createStore({ groupId, name: trimmed });
+      await createStore({
+        groupId,
+        name: trimmed,
+        emoji: chosenEmoji ?? undefined,
+      });
       setName("");
+      setChosenEmoji(null);
       notifySuccess(m.stores.created(trimmed));
       inputRef.current?.focus();
     } catch (error) {
@@ -152,6 +163,16 @@ export function AddStoreForm({
   return (
     <div className="space-y-1.5">
       <form onSubmit={(event) => void onCreate(event)} className="flex gap-2">
+        <EmojiPicker
+          kind="store"
+          itemText={name.trim() || m.stores.addLabel}
+          triggerLabel={m.stores.emojiLabel(emoji)}
+          emoji={emoji}
+          disabled={!live}
+          triggerClassName="size-11 border bg-card"
+          allowSameEmoji
+          onSelect={setChosenEmoji}
+        />
         <Label htmlFor={inputId} className="sr-only">
           {m.stores.addLabel}
         </Label>
@@ -237,6 +258,19 @@ function StoresManagerBody({
         api.stores.list,
         { groupId },
         current.filter((s) => s._id !== storeId),
+      );
+    },
+  );
+  const setStoreEmoji = useMutation(api.stores.setEmoji).withOptimisticUpdate(
+    (localStore, { storeId, emoji }) => {
+      const current = localStore.getQuery(api.stores.list, { groupId });
+      if (!current) {
+        return;
+      }
+      localStore.setQuery(
+        api.stores.list,
+        { groupId },
+        current.map((s) => (s._id === storeId ? { ...s, emoji } : s)),
       );
     },
   );
@@ -358,6 +392,11 @@ function StoresManagerBody({
                   onCancelEdit={() => setEditingId(null)}
                   onSaveEdit={() => void onRename(store._id)}
                   onRemove={() => void onRemove(store)}
+                  onChangeEmoji={(emoji) =>
+                    void setStoreEmoji({ storeId: store._id, emoji }).catch(
+                      notifyError,
+                    )
+                  }
                 />
               ))}
             </ul>
@@ -380,6 +419,7 @@ function SortableStoreRow({
   onCancelEdit,
   onSaveEdit,
   onRemove,
+  onChangeEmoji,
 }: {
   store: StoreEntry;
   live: boolean;
@@ -392,6 +432,7 @@ function SortableStoreRow({
   onCancelEdit: () => void;
   onSaveEdit: () => void;
   onRemove: () => void;
+  onChangeEmoji: (emoji: string) => void;
 }) {
   const {
     attributes,
@@ -456,8 +497,17 @@ function SortableStoreRow({
         </form>
       ) : (
         <>
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <StoreIconBadge />
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <span data-no-swipe="" data-base-ui-swipe-ignore="">
+              <EmojiPicker
+                kind="store"
+                itemText={store.name}
+                emoji={store.emoji}
+                disabled={!live}
+                triggerClassName="size-10"
+                onSelect={onChangeEmoji}
+              />
+            </span>
             <span className="truncate text-[1.0625rem]">{store.name}</span>
           </div>
           <div className="flex shrink-0 items-center gap-0.5">
@@ -507,14 +557,16 @@ export function CreateStoreForItemDialog({
   existingNames: Array<string>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onConfirm: (storeName: string) => Promise<void>;
+  onConfirm: (storeName: string, emoji: string | undefined) => Promise<void>;
 }) {
   const isPhone = useIsMobile();
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
+  const [chosenEmoji, setChosenEmoji] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
+  const emoji = chosenEmoji ?? guessStoreEmoji(name);
   const normalized = normalizeItemName(name);
   const isDuplicate =
     !pending &&
@@ -524,6 +576,7 @@ export function CreateStoreForItemDialog({
   const handleOpenChange = (next: boolean) => {
     if (!next) {
       setName("");
+      setChosenEmoji(null);
     }
     onOpenChange(next);
   };
@@ -536,8 +589,9 @@ export function CreateStoreForItemDialog({
     }
     setPending(true);
     try {
-      await onConfirm(trimmed);
+      await onConfirm(trimmed, chosenEmoji ?? undefined);
       setName("");
+      setChosenEmoji(null);
       onOpenChange(false);
     } finally {
       setPending(false);
@@ -547,6 +601,15 @@ export function CreateStoreForItemDialog({
   const form = (
     <div className="space-y-1.5">
       <form onSubmit={(event) => void onSubmit(event)} className="flex gap-2">
+        <EmojiPicker
+          kind="store"
+          itemText={name.trim() || m.stores.addLabel}
+          triggerLabel={m.stores.emojiLabel(emoji)}
+          emoji={emoji}
+          triggerClassName="size-11 border bg-card"
+          allowSameEmoji
+          onSelect={setChosenEmoji}
+        />
         <Label htmlFor={inputId} className="sr-only">
           {m.stores.addLabel}
         </Label>

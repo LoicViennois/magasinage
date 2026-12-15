@@ -6,7 +6,8 @@ import { appError } from "./lib/errors";
 import { authedMutation, authedQuery } from "./lib/functions";
 import { normalizeItemName } from "./lib/itemText";
 import { enforceRateLimit } from "./lib/rateLimit";
-import { cleanText } from "./lib/validation";
+import { guessStoreEmoji } from "./lib/placeEmoji";
+import { cleanEmoji, cleanText } from "./lib/validation";
 
 const MAX_STORES_PER_GROUP = 50;
 const MAX_ITEMS_SCAN = 1000;
@@ -18,6 +19,8 @@ const storeValidator = v.object({
   name: v.string(),
   order: v.number(),
   createdBy: v.id("users"),
+  /** The chosen emoji, or the one guessed from the name. */
+  emoji: v.string(),
 });
 
 async function getStoreForMember(
@@ -38,20 +41,30 @@ export const list = authedQuery({
   returns: v.array(storeValidator),
   handler: async (ctx, args) => {
     await requireMember(ctx, args.groupId, ctx.user);
-    return await ctx.db
+    const stores = await ctx.db
       .query("stores")
       .withIndex("by_groupId_and_order", (q) => q.eq("groupId", args.groupId))
       .take(MAX_STORES_PER_GROUP);
+    return stores.map((store) => ({
+      ...store,
+      emoji: store.emoji ?? guessStoreEmoji(store.name),
+    }));
   },
 });
 
 export const create = authedMutation({
-  args: { groupId: v.id("groups"), name: v.string() },
+  args: {
+    groupId: v.id("groups"),
+    name: v.string(),
+    emoji: v.optional(v.string()),
+  },
   returns: v.id("stores"),
   handler: async (ctx, args) => {
     await requireMember(ctx, args.groupId, ctx.user);
     await enforceRateLimit(ctx, "write", ctx.user._id);
     const name = cleanText(args.name, "Store", { max: 80 });
+    const emoji =
+      args.emoji === undefined ? guessStoreEmoji(name) : cleanEmoji(args.emoji);
     const normalizedName = normalizeItemName(name);
     const existing = await ctx.db
       .query("stores")
@@ -67,10 +80,22 @@ export const create = authedMutation({
     const storeId = await ctx.db.insert("stores", {
       groupId: args.groupId,
       name,
+      emoji,
       order: Math.floor(maxOrder) + 1,
       createdBy: ctx.user._id,
     });
     return storeId;
+  },
+});
+
+export const setEmoji = authedMutation({
+  args: { storeId: v.id("stores"), emoji: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const store = await getStoreForMember(ctx, args.storeId, ctx.user);
+    await enforceRateLimit(ctx, "write", ctx.user._id);
+    await ctx.db.patch("stores", store._id, { emoji: cleanEmoji(args.emoji) });
+    return null;
   },
 });
 
@@ -94,7 +119,12 @@ export const rename = authedMutation({
     ) {
       throw appError("CONFLICT", "A store with this name already exists.");
     }
-    await ctx.db.patch("stores", args.storeId, { name });
+    // A store without an emoji shows the one guessed from its name: pin it so
+    // that renaming keeps what the group saw.
+    await ctx.db.patch("stores", args.storeId, {
+      name,
+      emoji: store.emoji ?? guessStoreEmoji(store.name),
+    });
     return null;
   },
 });

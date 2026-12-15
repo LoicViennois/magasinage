@@ -56,7 +56,7 @@ import { toast } from "#/components/ui/toast";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
 import { notifyError, notifySuccess } from "#/lib/notify";
-import { GuestEmojiButton, ItemEmojiPicker } from "./emoji-picker";
+import { EmojiGlyph, EmojiPicker, GuestEmojiButton } from "./emoji-picker";
 import { CreateStoreForItemDialog, StoreIconBadge } from "./store-manager";
 import type { StoreEntry } from "./store-manager";
 import { SwipeRow } from "./swipe-row";
@@ -889,6 +889,7 @@ function ActiveItems({
                 headingId={headingId}
                 listId={listId}
                 label={`${store.name} (${storeItems.length})`}
+                emoji={store.emoji}
                 expanded={expanded}
                 onToggle={() => toggleStore(store._id)}
                 dropEnabled={activeDragId !== null && !expanded}
@@ -917,6 +918,7 @@ function ActiveItems({
                 key={store._id}
                 id={storeDropId(store._id)}
                 name={store.name}
+                icon={<EmojiGlyph emoji={store.emoji} />}
                 hint={m.stores.dropHint}
               />
             ))}
@@ -956,12 +958,16 @@ function ActiveItems({
             setPendingNewStoreItem(null);
           }
         }}
-        onConfirm={async (storeName) => {
+        onConfirm={async (storeName, emoji) => {
           if (!pendingNewStoreItem) {
             return;
           }
           try {
-            const storeId = await createStore({ groupId, name: storeName });
+            const storeId = await createStore({
+              groupId,
+              name: storeName,
+              emoji,
+            });
             await move({
               itemId: pendingNewStoreItem.id,
               beforeItemId: null,
@@ -982,6 +988,7 @@ function StoreHeader({
   headingId,
   listId,
   label,
+  emoji,
   expanded,
   onToggle,
   dropEnabled,
@@ -990,6 +997,7 @@ function StoreHeader({
   headingId: string;
   listId: string;
   label: string;
+  emoji: string;
   expanded: boolean;
   onToggle: () => void;
   dropEnabled: boolean;
@@ -1018,7 +1026,7 @@ function StoreHeader({
           className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg text-left outline-none hover:text-foreground/80 focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <span className="flex min-w-0 items-center gap-2.5">
-            <StoreIconBadge className="size-5" />
+            <EmojiGlyph emoji={emoji} />
             <span className="lettering truncate text-lg">{label}</span>
           </span>
           <span
@@ -1356,7 +1364,7 @@ function ItemRow({
           className="-ml-2 mr-1 h-11 px-2"
         />
       ) : (
-        <ItemEmojiPicker
+        <EmojiPicker
           itemText={item.text}
           emoji={emoji}
           disabled={!live || me === undefined}
