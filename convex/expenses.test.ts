@@ -104,6 +104,112 @@ describe("expenses", () => {
     expect(afterDelete.totalExpensesMinor).toBe(0);
   });
 
+  test("an expense is dated today by default, and its date can be chosen on add and on edit @EXP-010", async () => {
+    const { ana, bob, groupId } = await setupGroupWithTwoMembers();
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const listPage = async () =>
+      (
+        await bob.as.query(api.expenses.list, {
+          groupId,
+          paginationOpts: { numItems: 500, cursor: null },
+        })
+      ).page;
+
+    const before = Date.now();
+    const todayId = await ana.as.mutation(api.expenses.add, {
+      groupId,
+      label: "Aujourd'hui",
+      amountMinor: 1000,
+    });
+    const after = Date.now();
+    const [today] = await listPage();
+    expect(today.paidAt).toBeGreaterThanOrEqual(before);
+    expect(today.paidAt).toBeLessThanOrEqual(after);
+
+    const yesterday = Date.now() - DAY_MS;
+    const pastId = await ana.as.mutation(api.expenses.add, {
+      groupId,
+      label: "Hier",
+      amountMinor: 2000,
+      paidAt: yesterday,
+    });
+    const afterAdd = await listPage();
+    expect(afterAdd.map((e) => e.label)).toEqual(["Aujourd'hui", "Hier"]);
+    expect(afterAdd[1].paidAt).toBe(yesterday);
+
+    // Editing the date reorders the history without touching amounts or balances.
+    const balancesBefore = await bob.as.query(api.expenses.overview, {
+      groupId,
+    });
+    await bob.as.mutation(api.expenses.update, {
+      expenseId: todayId,
+      label: "Aujourd'hui",
+      amountMinor: 1000,
+      paidBy: ana.userId,
+      splitMode: "equal",
+      paidAt: yesterday - 7 * DAY_MS,
+    });
+    const afterEdit = await listPage();
+    expect(afterEdit.map((e) => e.label)).toEqual(["Hier", "Aujourd'hui"]);
+    expect(afterEdit[1].paidAt).toBe(yesterday - 7 * DAY_MS);
+    const balancesAfter = await bob.as.query(api.expenses.overview, {
+      groupId,
+    });
+    expect(balancesAfter.totalExpensesMinor).toBe(
+      balancesBefore.totalExpensesMinor,
+    );
+    expect(balancesAfter.balances).toEqual(balancesBefore.balances);
+
+    // Omitting the date on edit keeps the existing one.
+    await ana.as.mutation(api.expenses.update, {
+      expenseId: pastId,
+      label: "Hier",
+      amountMinor: 2500,
+      paidBy: ana.userId,
+      splitMode: "equal",
+    });
+    expect((await listPage())[0].paidAt).toBe(yesterday);
+  });
+
+  test("an expense date cannot be in the future or before the year 2000 @EXP-010", async () => {
+    const { ana, groupId } = await setupGroupWithTwoMembers();
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const expenseId = await ana.as.mutation(api.expenses.add, {
+      groupId,
+      label: "Courses",
+      amountMinor: 1000,
+    });
+
+    for (const paidAt of [
+      Date.now() + 3 * DAY_MS,
+      Date.UTC(1999, 11, 31),
+      Number.NaN,
+      Date.now() + 0.5,
+    ]) {
+      await expect(
+        ana.as.mutation(api.expenses.add, {
+          groupId,
+          label: "Courses",
+          amountMinor: 1000,
+          paidAt,
+        }),
+      ).rejects.toMatchObject(errorCode("INVALID_ARGUMENT"));
+      await expect(
+        ana.as.mutation(api.expenses.update, {
+          expenseId,
+          label: "Courses",
+          amountMinor: 1000,
+          paidBy: ana.userId,
+          splitMode: "equal",
+          paidAt,
+        }),
+      ).rejects.toMatchObject(errorCode("INVALID_ARGUMENT"));
+    }
+
+    const overview = await ana.as.query(api.expenses.overview, { groupId });
+    expect(overview.entryCount).toBe(1);
+  });
+
   test("members can configure currency and default split ratios @EXP-002 @EXP-003", async () => {
     const { ana, bob, outsider, groupId } = await setupGroupWithTwoMembers();
 

@@ -53,6 +53,11 @@ import { useIsMobile } from "#/hooks/use-mobile";
 import { locale, m } from "#/i18n";
 import { notifyError } from "#/lib/notify";
 import { colorOfMember } from "#/lib/member-colors";
+import {
+  MIN_EXPENSE_DATE,
+  resolvePaidAt,
+  toDateInputValue,
+} from "./expense-date";
 import { SplitBar } from "./expense-modals";
 import {
   resolveLastCheckedStoreName,
@@ -225,9 +230,11 @@ export function AddExpenseForm({
   const amountId = useId();
   const paidById = useId();
   const paidByLabelId = useId();
+  const dateId = useId();
   const splitErrorId = useId();
   const labelRef = useRef<HTMLInputElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
+  const dateRef = useRef<HTMLInputElement>(null);
   const splitInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const splitCheckboxRefs = useRef<Record<string, HTMLElement | null>>({});
 
@@ -277,6 +284,10 @@ export function AddExpenseForm({
     () => editingExpense?.paidBy ?? me?._id ?? group.members[0]?.userId,
   );
 
+  const [dateText, setDateText] = useState(() =>
+    toDateInputValue(editingExpense?.paidAt ?? Date.now()),
+  );
+
   const [splitUnit, setSplitUnit] = useState<SplitUnit>(() =>
     editingExpense?.splitMode === "amount" ? "amount" : "percentage",
   );
@@ -311,6 +322,7 @@ export function AddExpenseForm({
 
   const [labelError, setLabelError] = useState<string | null>(null);
   const [amountError, setAmountError] = useState<string | null>(null);
+  const [dateError, setDateError] = useState<string | null>(null);
   const [splitError, setSplitError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -721,6 +733,13 @@ export function AddExpenseForm({
       return;
     }
 
+    const paidAt = resolvePaidAt(dateText, Date.now(), editingExpense?.paidAt);
+    if (paidAt === null) {
+      setDateError(m.expenses.dateInvalid);
+      dateRef.current?.focus();
+      return;
+    }
+
     if (includedIds.size === 0) {
       setSplitError(m.expenses.atLeastOneParticipant);
       focusFirstSplitCheckbox();
@@ -777,6 +796,7 @@ export function AddExpenseForm({
           emoji: chosenEmoji ?? undefined,
           amountMinor,
           paidBy,
+          paidAt,
           ...splitPayload,
         });
       } else {
@@ -786,6 +806,7 @@ export function AddExpenseForm({
           emoji: chosenEmoji ?? undefined,
           amountMinor,
           paidBy,
+          paidAt,
           ...(splitCustomized ? splitPayload : {}),
         });
         setLastCheckedStore(group._id, null);
@@ -1049,6 +1070,32 @@ export function AddExpenseForm({
             );
           })()}
         </div>
+      </div>
+
+      {/* Date: today by default, never in the future */}
+      <div className="space-y-1.5">
+        <Label htmlFor={dateId}>{m.expenses.dateField}</Label>
+        <Input
+          ref={dateRef}
+          id={dateId}
+          type="date"
+          value={dateText}
+          min={MIN_EXPENSE_DATE}
+          max={toDateInputValue(Date.now())}
+          onChange={(event) => {
+            setDateText(event.target.value);
+            setDateError(null);
+          }}
+          disabled={!live || pending}
+          aria-invalid={dateError !== null || undefined}
+          aria-describedby={dateError ? `${dateId}-error` : undefined}
+          className="h-11 tabular-nums"
+        />
+        {dateError && (
+          <p id={`${dateId}-error`} className="text-xs text-destructive">
+            {dateError}
+          </p>
+        )}
       </div>
 
       {/* Always-editable split section with live proportional bar */}

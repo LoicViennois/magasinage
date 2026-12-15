@@ -221,3 +221,28 @@ Scénario: Une 🧾 dépense reprend l'emoji du 🏪 magasin ou un emoji d'aprè
   Quand l'👑 admin ajoute une 🧾 dépense "Machin" en choisissant l'emoji de la pizza
   Alors la 🧾 dépense "Machin" affiche l'emoji de la pizza
 ```
+
+## EXP-010 — Choisir la date d'une 🧾 _dépense_
+
+Une 🧾 _dépense_ porte une date : celle du jour de son ajout par défaut. Un
+🧑‍🤝‍🧑 _membre_ du 👥 _groupe_ peut la choisir lors de l'ajout, par exemple pour
+saisir après coup une 🧾 _dépense_ d'hier, puis la modifier avec la
+🧾 _dépense_.
+
+- La date ne peut pas être dans le futur ni antérieure à l'an 2000
+  (`INVALID_ARGUMENT`).
+- L'historique est classé par date : une 🧾 _dépense_ dont la date change
+  retrouve sa place dans l'ordre chronologique, pour tous les
+  🧑‍🤝‍🧑 _membres_ en temps réel.
+- Modifier la date d'une 🧾 _dépense_ ne change ni son montant, ni sa
+  ⚖️ _répartition_, ni les soldes.
+
+```gherkin
+Scénario: L'👑 admin saisit une 🧾 dépense d'hier puis corrige sa date
+  Étant donné que l'👑 admin et Gus sont dans le 👥 groupe "Coloc"
+  Quand l'👑 admin ajoute une 🧾 dépense "Courses" de 40,00 € datée d'hier
+  Alors Gus voit "Courses" datée d'hier dans l'onglet "Comptes"
+  Quand l'👑 admin modifie la date de "Courses" pour une semaine plus tôt
+  Alors Gus voit "Courses" datée d'il y a une semaine
+  Et le total des 🧾 dépenses reste 40,00 €
+```

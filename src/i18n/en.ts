@@ -371,6 +371,8 @@ export const en = {
     amountPlaceholder: "0.00",
     amountInvalid: "Enter a valid positive amount.",
     paidByField: "Paid by",
+    dateField: "Date",
+    dateInvalid: "Pick a date between 2000 and today.",
     splitSectionTitle: "Split",
     splitDefaultSummary: (summary: string) => `Default: ${summary}`,
     splitCustomSummary: (summary: string) => `Custom: ${summary}`,

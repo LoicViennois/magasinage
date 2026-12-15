@@ -416,6 +416,23 @@ function validateAmountMinor(amountMinor: number) {
   }
 }
 
+const MIN_PAID_AT = Date.UTC(2000, 0, 1);
+// Tolerates the gap between a member's local "today" and the server clock.
+const PAID_AT_FUTURE_TOLERANCE_MS = 24 * 60 * 60 * 1000;
+
+function validatePaidAt(paidAt: number) {
+  if (
+    !Number.isInteger(paidAt) ||
+    paidAt < MIN_PAID_AT ||
+    paidAt > Date.now() + PAID_AT_FUTURE_TOLERANCE_MS
+  ) {
+    throw appError(
+      "INVALID_ARGUMENT",
+      "Expense date must be between the year 2000 and today.",
+    );
+  }
+}
+
 async function recordLabelUsage(
   ctx: MutationCtx,
   groupId: Id<"groups">,
@@ -989,12 +1006,16 @@ export const add = authedMutation({
     splitMode: v.optional(expenseSplitModeValidator),
     splits: v.optional(v.array(sharePercentageValidator)),
     splitAmounts: v.optional(v.array(shareAmountValidator)),
+    paidAt: v.optional(v.number()),
   },
   returns: v.id("expenses"),
   handler: async (ctx, args) => {
     await requireMember(ctx, args.groupId, ctx.user);
     await enforceRateLimit(ctx, "write", ctx.user._id);
     validateAmountMinor(args.amountMinor);
+    if (args.paidAt !== undefined) {
+      validatePaidAt(args.paidAt);
+    }
     const label = cleanText(args.label, "Expense label", { max: 120 });
     const emoji =
       args.emoji === undefined
@@ -1034,7 +1055,7 @@ export const add = authedMutation({
       paidBy,
       splitMode,
       splits,
-      paidAt: Date.now(),
+      paidAt: args.paidAt ?? Date.now(),
       createdBy: ctx.user._id,
     });
     await applyExpenseDelta(ctx, totals, null, {
@@ -1060,6 +1081,7 @@ export const update = authedMutation({
     splitMode: expenseSplitModeValidator,
     splits: v.optional(v.array(sharePercentageValidator)),
     splitAmounts: v.optional(v.array(shareAmountValidator)),
+    paidAt: v.optional(v.number()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -1075,6 +1097,9 @@ export const update = authedMutation({
     }
 
     validateAmountMinor(args.amountMinor);
+    if (args.paidAt !== undefined) {
+      validatePaidAt(args.paidAt);
+    }
     const label = cleanText(args.label, "Expense label", { max: 120 });
     const labelChanged =
       normalizeItemName(label) !== normalizeItemName(expense.label);
@@ -1117,6 +1142,7 @@ export const update = authedMutation({
       paidBy: args.paidBy,
       splitMode,
       splits,
+      paidAt: args.paidAt ?? expense.paidAt,
     });
     await applyExpenseDelta(ctx, totals, expense, {
       kind: "expense",

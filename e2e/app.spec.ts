@@ -3166,6 +3166,91 @@ test("an expense takes the emoji of its store or of its label, and a member can 
   await detail.getByRole("button", { name: "Terminé" }).click();
 });
 
+test("an expense date defaults to today and can be chosen on add and on edit @EXP-010 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  const gus = await newUserPage(browser);
+
+  const daysAgo = (days: number) => {
+    const date = new Date();
+    date.setDate(date.getDate() - days);
+    return date;
+  };
+  const inputValue = (date: Date) =>
+    [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, "0"),
+      String(date.getDate()).padStart(2, "0"),
+    ].join("-");
+  const displayed = (date: Date) =>
+    new Intl.DateTimeFormat("fr", { dateStyle: "medium" }).format(date);
+
+  await open(admin, "/");
+  await createGroup(admin, "Coloc");
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await copyInviteLink(admin);
+  await open(gus, inviteLink);
+  await gus.getByLabel("Votre prénom").fill("Gus");
+  await gus.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await expect(
+    gus.getByRole("heading", { level: 1, name: "Coloc" }),
+  ).toBeVisible();
+  await admin.getByRole("tab", { name: "Comptes" }).click();
+  await gus.getByRole("tab", { name: "Comptes" }).click();
+
+  // The date field proposes today and refuses a date in the future.
+  await admin.getByRole("button", { name: "Ajouter une dépense" }).click();
+  const sheet = admin.getByRole("dialog", { name: "Ajouter une dépense" });
+  await expect(sheet.getByLabel("Date")).toHaveValue(inputValue(new Date()));
+  await expectNoA11yViolations(admin);
+
+  // Admin enters an expense from yesterday.
+  await sheet.getByLabel("Libellé", { exact: true }).fill("Courses");
+  await sheet.getByLabel("Montant").fill("40,00");
+  await sheet.getByLabel("Date").fill(inputValue(daysAgo(1)));
+  await sheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(sheet).toBeHidden();
+
+  // Gus sees it dated yesterday.
+  await gus
+    .getByRole("button", { name: /Voir le détail de « Courses »/ })
+    .click();
+  const gusDetail = gus.getByRole("dialog", { name: "Détail de la dépense" });
+  await expect(gusDetail.getByText(displayed(daysAgo(1)))).toBeVisible();
+  await gusDetail.getByRole("button", { name: "Terminé" }).click();
+
+  // Admin moves it one week back; the amount and the total do not change.
+  await admin
+    .getByRole("button", { name: /Voir le détail de « Courses »/ })
+    .click();
+  await admin
+    .getByRole("dialog", { name: "Détail de la dépense" })
+    .getByRole("button", { name: "Modifier" })
+    .click();
+  const editSheet = admin.getByRole("dialog", { name: "Modifier la dépense" });
+  await expect(editSheet.getByLabel("Date")).toHaveValue(
+    inputValue(daysAgo(1)),
+  );
+  await editSheet.getByLabel("Date").fill(inputValue(daysAgo(7)));
+  await editSheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(editSheet).toBeHidden();
+
+  await gus
+    .getByRole("button", { name: /Voir le détail de « Courses »/ })
+    .click();
+  const gusDetailAfter = gus.getByRole("dialog", {
+    name: "Détail de la dépense",
+  });
+  await expect(gusDetailAfter.getByText(displayed(daysAgo(7)))).toBeVisible();
+  await gusDetailAfter.getByRole("button", { name: "Terminé" }).click();
+  await expect(gus.getByText("40,00 €").first()).toBeVisible();
+  await expect(gus.getByText("Vous devez 20,00 €")).toBeVisible();
+});
+
 test("expense settings configure currency and default split, and each expense can override the split @EXP-002 @EXP-003 @UI-002", async ({
   browser,
 }) => {

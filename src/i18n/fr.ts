@@ -380,6 +380,8 @@ export const fr: Messages = {
     amountPlaceholder: "0,00",
     amountInvalid: "Saisissez un montant valide supérieur à 0.",
     paidByField: "Payé par",
+    dateField: "Date",
+    dateInvalid: "Choisissez une date entre 2000 et aujourd’hui.",
     splitSectionTitle: "Répartition",
     splitDefaultSummary: (summary: string) => `Par défaut : ${summary}`,
     splitCustomSummary: (summary: string) => `Personnalisée : ${summary}`,
