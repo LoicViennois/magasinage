@@ -1042,7 +1042,7 @@ export function AddExpenseForm({
         </div>
 
         {/* Date: today by default, never in the future */}
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 sm:col-start-2">
           <Label htmlFor={dateId}>{m.expenses.dateField}</Label>
           <div className="relative">
             <Input
