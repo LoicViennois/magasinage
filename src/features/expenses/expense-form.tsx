@@ -2,7 +2,15 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { cn } from "cn";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { Equal, Pencil, Plus, Receipt, RotateCcw, X } from "lucide-react";
+import {
+  ChevronDown,
+  Equal,
+  Pencil,
+  Plus,
+  Receipt,
+  RotateCcw,
+  X,
+} from "lucide-react";
 import { api } from "#convex/_generated/api";
 import type { Id } from "#convex/_generated/dataModel";
 import {
@@ -53,7 +61,13 @@ import { useIsMobile } from "#/hooks/use-mobile";
 import { locale, m } from "#/i18n";
 import { notifyError } from "#/lib/notify";
 import { colorOfMember } from "#/lib/member-colors";
+import {
+  MIN_EXPENSE_DATE,
+  resolvePaidAt,
+  toDateInputValue,
+} from "./expense-date";
 import { SplitBar } from "./expense-modals";
+import { FIELD_SUFFIX_CLASS, PICKER_TRIGGER_CLASS } from "./field-styles";
 import {
   resolveLastCheckedStoreName,
   setLastCheckedStore,
@@ -78,13 +92,6 @@ export type ExpenseOverview = FunctionReturnType<typeof api.expenses.overview>;
 export type ExpenseEntry = FunctionReturnType<
   typeof api.expenses.list
 >["page"][number];
-
-const TWO_MEMBER_PRESETS: ReadonlyArray<[number, number]> = [
-  [50, 50],
-  [60, 40],
-  [70, 30],
-  [80, 20],
-];
 
 /** The round badge of an expense: its emoji, or a receipt when it has none. */
 export function ExpenseIconBadge({
@@ -225,9 +232,11 @@ export function AddExpenseForm({
   const amountId = useId();
   const paidById = useId();
   const paidByLabelId = useId();
+  const dateId = useId();
   const splitErrorId = useId();
   const labelRef = useRef<HTMLInputElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
+  const dateRef = useRef<HTMLInputElement>(null);
   const splitInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const splitCheckboxRefs = useRef<Record<string, HTMLElement | null>>({});
 
@@ -277,6 +286,10 @@ export function AddExpenseForm({
     () => editingExpense?.paidBy ?? me?._id ?? group.members[0]?.userId,
   );
 
+  const [dateText, setDateText] = useState(() =>
+    toDateInputValue(editingExpense?.paidAt ?? Date.now()),
+  );
+
   const [splitUnit, setSplitUnit] = useState<SplitUnit>(() =>
     editingExpense?.splitMode === "amount" ? "amount" : "percentage",
   );
@@ -311,6 +324,7 @@ export function AddExpenseForm({
 
   const [labelError, setLabelError] = useState<string | null>(null);
   const [amountError, setAmountError] = useState<string | null>(null);
+  const [dateError, setDateError] = useState<string | null>(null);
   const [splitError, setSplitError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -636,38 +650,6 @@ export function AddExpenseForm({
     );
   };
 
-  const applyTwoMemberPreset = (first: number, second: number) => {
-    if (memberIds.length !== 2) return;
-    setSplitCustomized(true);
-    setSplitError(null);
-    setPreserveExactInitialAmounts(false);
-    const presetPercentages = [
-      { userId: memberIds[0], percentage: first },
-      { userId: memberIds[1], percentage: second },
-    ];
-    setPreservedPercentages(presetPercentages);
-    setAmountManuallyEdited(false);
-    const allIncluded = new Set<string>(memberIds);
-    const nextInputs =
-      splitUnit === "amount"
-        ? percentagesToAmountInputs(
-            memberIds,
-            allIncluded,
-            presetPercentages,
-            parsedAmount,
-            locale,
-          )
-        : {
-            [memberIds[0]]: String(first),
-            [memberIds[1]]: String(second),
-          };
-    setSplitState({
-      includedIds: allIncluded,
-      manualIds: new Set(),
-      pctInputs: nextInputs,
-    });
-  };
-
   const resetToDefaultSplit = () => {
     setSplitCustomized(false);
     setSplitError(null);
@@ -718,6 +700,13 @@ export function AddExpenseForm({
     if (amountMinor === null) {
       setAmountError(m.expenses.amountInvalid);
       amountRef.current?.focus();
+      return;
+    }
+
+    const paidAt = resolvePaidAt(dateText, Date.now(), editingExpense?.paidAt);
+    if (paidAt === null) {
+      setDateError(m.expenses.dateInvalid);
+      dateRef.current?.focus();
       return;
     }
 
@@ -777,6 +766,7 @@ export function AddExpenseForm({
           emoji: chosenEmoji ?? undefined,
           amountMinor,
           paidBy,
+          paidAt,
           ...splitPayload,
         });
       } else {
@@ -786,6 +776,7 @@ export function AddExpenseForm({
           emoji: chosenEmoji ?? undefined,
           amountMinor,
           paidBy,
+          paidAt,
           ...(splitCustomized ? splitPayload : {}),
         });
         setLastCheckedStore(group._id, null);
@@ -929,7 +920,7 @@ export function AddExpenseForm({
         </div>
       </div>
 
-      {/* Amount & Payer */}
+      {/* Amount, payer & date */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor={amountId}>{m.expenses.amountField}</Label>
@@ -962,7 +953,7 @@ export function AddExpenseForm({
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm font-semibold text-muted-foreground"
+              className={cn(FIELD_SUFFIX_CLASS, "text-sm font-semibold")}
             >
               {symbol}
             </span>
@@ -974,7 +965,7 @@ export function AddExpenseForm({
           )}
         </div>
 
-        <div className="space-y-1.5">
+        <div className="flex flex-col gap-1.5">
           <Label id={paidByLabelId} htmlFor={paidById}>
             {m.expenses.paidByField}
           </Label>
@@ -997,7 +988,7 @@ export function AddExpenseForm({
                 <SelectTrigger
                   id={paidById}
                   aria-labelledby={paidByLabelId}
-                  className="h-11! w-full rounded-xl px-3"
+                  className={PICKER_TRIGGER_CLASS}
                 >
                   <SelectValue>
                     {() =>
@@ -1049,6 +1040,38 @@ export function AddExpenseForm({
             );
           })()}
         </div>
+
+        {/* Date: today by default, never in the future */}
+        <div className="space-y-1.5 sm:col-start-2">
+          <Label htmlFor={dateId}>{m.expenses.dateField}</Label>
+          <div className="relative">
+            <Input
+              ref={dateRef}
+              id={dateId}
+              type="date"
+              value={dateText}
+              min={MIN_EXPENSE_DATE}
+              max={toDateInputValue(Date.now())}
+              onChange={(event) => {
+                setDateText(event.target.value);
+                setDateError(null);
+              }}
+              disabled={!live || pending}
+              aria-invalid={dateError !== null || undefined}
+              aria-describedby={dateError ? `${dateId}-error` : undefined}
+              className="relative appearance-none pr-11 text-left tabular-nums [&::-webkit-date-and-time-value]:text-left [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-datetime-edit]:p-0"
+            />
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(FIELD_SUFFIX_CLASS, "size-4")}
+            />
+          </div>
+          {dateError && (
+            <p id={`${dateId}-error`} className="text-xs text-destructive">
+              {dateError}
+            </p>
+          )}
+        </div>
       </div>
 
       {/* Always-editable split section with live proportional bar */}
@@ -1085,31 +1108,16 @@ export function AddExpenseForm({
         />
 
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <div className="flex flex-wrap items-center justify-end gap-1.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!live || pending}
-              onClick={applyEqualSplit}
-            >
-              <Equal aria-hidden="true" className="size-3.5" />
-              {m.expenses.splitEqual}
-            </Button>
-            {memberIds.length === 2 &&
-              TWO_MEMBER_PRESETS.map(([first, second]) => (
-                <Button
-                  key={`${first}-${second}`}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!live || pending}
-                  onClick={() => applyTwoMemberPreset(first, second)}
-                >
-                  {first}/{second}
-                </Button>
-              ))}
-          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!live || pending}
+            onClick={applyEqualSplit}
+          >
+            <Equal aria-hidden="true" className="size-3.5" />
+            {m.expenses.splitEqual}
+          </Button>
 
           <div
             role="radiogroup"
