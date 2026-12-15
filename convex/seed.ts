@@ -17,8 +17,9 @@ import { guessStoreEmoji, resolveExpenseEmoji } from "./lib/placeEmoji";
 // Demo data for preview deployments, so every Vercel preview is usable
 // right away. The accounts share the DEMO_PASSWORD environment variable,
 // kept out of the repository: never seed production.
-const DEMO_ITEMS = ["Lait", "Café", "Piles AA"];
+// Every demo item is in a store.
 const DEMO_STORE_ITEMS: Array<{ store: string; items: Array<string> }> = [
+  { store: "Supermarché", items: ["Lait", "Café", "Piles AA"] },
   { store: "Boulangerie", items: ["Pain"] },
 ];
 
@@ -171,16 +172,6 @@ export const createDemoGroup = internalMutation({
       });
     }
     let order = 0;
-    for (const text of DEMO_ITEMS) {
-      await ctx.db.insert("items", {
-        groupId,
-        text,
-        completed: false,
-        createdBy: owner._id,
-        order: order++,
-        emoji: guessItemEmoji(text),
-      });
-    }
     for (const [storeOrder, entry] of DEMO_STORE_ITEMS.entries()) {
       const storeId = await ctx.db.insert("stores", {
         groupId,

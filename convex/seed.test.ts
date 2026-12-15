@@ -48,6 +48,7 @@ test("the preview demo store and expenses carry the emojis the app would give th
   }));
   // Saved on the documents, as stores.create and expenses.add do.
   expect(stored.stores.map((s) => [s.name, s.emoji])).toEqual([
+    ["Supermarché", "🛒"],
     ["Boulangerie", "🥖"],
   ]);
   expect(stored.expenses.map((e) => [e.label, e.emoji]).sort()).toEqual([
@@ -92,4 +93,31 @@ test("a preview seeded without expenses gets them once", async () => {
   });
   expect(overview.entryCount).toBe(2);
   expect(overview.totalExpensesMinor).toBe(7200);
+});
+
+test("every preview demo item is in a store", async () => {
+  const t = setup();
+  const alice = await createUser(t, "Alice", "admin");
+  await createUser(t, "Bob", "user");
+  await t.mutation(internal.seed.createDemoGroup, {
+    emails: ["alice@example.com", "bob@example.com"],
+  });
+
+  const [group] = await alice.as.query(api.groups.list, {});
+  const [stores, list] = await Promise.all([
+    alice.as.query(api.stores.list, { groupId: group._id }),
+    alice.as.query(api.items.list, { groupId: group._id }),
+  ]);
+  const storeName = new Map(stores.map((s) => [s._id, s.name]));
+  expect(
+    list.active.map((item) => [
+      item.text,
+      item.storeId && storeName.get(item.storeId),
+    ]),
+  ).toEqual([
+    ["Lait", "Supermarché"],
+    ["Café", "Supermarché"],
+    ["Piles AA", "Supermarché"],
+    ["Pain", "Boulangerie"],
+  ]);
 });
