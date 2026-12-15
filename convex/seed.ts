@@ -12,12 +12,14 @@ import {
 } from "./lib/expenseMath";
 import { guessItemEmoji } from "./lib/itemEmoji";
 import { insertMembership } from "./lib/memberColors";
+import { guessStoreEmoji, resolveExpenseEmoji } from "./lib/placeEmoji";
 
 // Demo data for preview deployments, so every Vercel preview is usable
 // right away. The accounts share the DEMO_PASSWORD environment variable,
 // kept out of the repository: never seed production.
-const DEMO_ITEMS = ["Lait", "Café", "Piles AA"];
+// Every demo item is in a store.
 const DEMO_STORE_ITEMS: Array<{ store: string; items: Array<string> }> = [
+  { store: "Supermarché", items: ["Lait", "Café", "Piles AA"] },
   { store: "Boulangerie", items: ["Pain"] },
 ];
 
@@ -39,6 +41,12 @@ async function insertDemoExpenses(
 ) {
   const memberIds = users.map((user) => user._id);
   const percentages = equalPercentages(memberIds.length);
+  // The emoji expenses.add gives them: the one of the store they are named
+  // after (the bakery), or the one of their label.
+  const stores = await ctx.db
+    .query("stores")
+    .withIndex("by_groupId_and_order", (q) => q.eq("groupId", groupId))
+    .take(50);
   const now = Date.now();
   const entries = DEMO_EXPENSES.map((expense) => {
     const parts = splitAmountMinor(
@@ -60,6 +68,7 @@ async function insertDemoExpenses(
       groupId,
       kind: "expense",
       label: entry.label,
+      emoji: resolveExpenseEmoji(entry.label, stores),
       amountMinor: entry.amountMinor,
       paidBy: entry.paidBy,
       splitMode: "equal",
@@ -163,20 +172,11 @@ export const createDemoGroup = internalMutation({
       });
     }
     let order = 0;
-    for (const text of DEMO_ITEMS) {
-      await ctx.db.insert("items", {
-        groupId,
-        text,
-        completed: false,
-        createdBy: owner._id,
-        order: order++,
-        emoji: guessItemEmoji(text),
-      });
-    }
     for (const [storeOrder, entry] of DEMO_STORE_ITEMS.entries()) {
       const storeId = await ctx.db.insert("stores", {
         groupId,
         name: entry.store,
+        emoji: guessStoreEmoji(entry.store),
         order: storeOrder,
         createdBy: owner._id,
       });

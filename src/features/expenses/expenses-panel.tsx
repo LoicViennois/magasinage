@@ -216,7 +216,7 @@ export function ExpensesPanel({ group }: { group: Group }) {
                           <ArrowRightLeft className="size-5" />
                         </span>
                       ) : (
-                        <ExpenseIconBadge />
+                        <ExpenseIconBadge emoji={entry.emoji} />
                       )}
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold">{rowTitle}</p>

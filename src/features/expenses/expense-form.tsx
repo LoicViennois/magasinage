@@ -15,6 +15,7 @@ import {
 } from "#convex/lib/expenseMath";
 import type { CurrencyCode } from "#convex/lib/expenseMath";
 import { normalizeItemName } from "#convex/lib/itemText";
+import { resolveExpenseEmoji } from "#convex/lib/placeEmoji";
 import { PersonAvatar } from "#/components/app/person-avatar";
 import { Button } from "#/components/ui/button";
 import { Checkbox } from "#/components/ui/checkbox";
@@ -42,6 +43,7 @@ import {
   SelectValue,
 } from "#/components/ui/select";
 import type { Group } from "#/features/groups/members-panel";
+import { EmojiGlyph, EmojiPicker } from "#/features/items/emoji-picker";
 import {
   useCachedQuery,
   useIsLive,
@@ -84,8 +86,14 @@ const TWO_MEMBER_PRESETS: ReadonlyArray<[number, number]> = [
   [80, 20],
 ];
 
-/** Single unique icon displayed for every expense across the app. */
-export function ExpenseIconBadge({ className }: { className?: string }) {
+/** The round badge of an expense: its emoji, or a receipt when it has none. */
+export function ExpenseIconBadge({
+  emoji,
+  className,
+}: {
+  emoji?: string;
+  className?: string;
+}) {
   return (
     <span
       aria-hidden="true"
@@ -94,7 +102,11 @@ export function ExpenseIconBadge({ className }: { className?: string }) {
         className,
       )}
     >
-      <Receipt className="size-5" />
+      {emoji ? (
+        <EmojiGlyph emoji={emoji} className="text-xl" />
+      ) : (
+        <Receipt className="size-5" />
+      )}
     </span>
   );
 }
@@ -242,6 +254,16 @@ export function AddExpenseForm({
   const [label, setLabel] = useState(
     () => editingExpense?.label ?? defaultStoreName ?? "",
   );
+  // Until the member picks one, the emoji follows the label: the one of the
+  // store of that name, or the one the label suggests.
+  const [chosenEmoji, setChosenEmoji] = useState<string | null>(() =>
+    editingExpense?.emoji &&
+    editingExpense.emoji !==
+      resolveExpenseEmoji(editingExpense.label, stores ?? [])
+      ? editingExpense.emoji
+      : null,
+  );
+  const emoji = chosenEmoji ?? resolveExpenseEmoji(label, stores ?? []);
   const [labelTouched, setLabelTouched] = useState(Boolean(editingExpense));
   const [chipSelected, setChipSelected] = useState(
     () => !editingExpense && Boolean(defaultStoreName),
@@ -379,10 +401,14 @@ export function AddExpenseForm({
       (item) => normalizeItemName(item.label) !== targetKey,
     );
     return [
-      existing ?? { label: defaultStoreName, reason: "store" as const },
+      existing ?? {
+        label: defaultStoreName,
+        emoji: resolveExpenseEmoji(defaultStoreName, stores ?? []),
+        reason: "store" as const,
+      },
       ...rest,
     ];
-  }, [defaultStoreName, isFilteringSuggestions, rawSuggestions]);
+  }, [defaultStoreName, isFilteringSuggestions, rawSuggestions, stores]);
 
   const currentPercentages = useMemo(() => {
     if (splitUnit === "amount") {
@@ -748,6 +774,7 @@ export function AddExpenseForm({
         await updateExpense({
           expenseId: editingExpense._id,
           label: trimmedLabel,
+          emoji: chosenEmoji ?? undefined,
           amountMinor,
           paidBy,
           ...splitPayload,
@@ -756,6 +783,7 @@ export function AddExpenseForm({
         await addExpense({
           groupId: group._id,
           label: trimmedLabel,
+          emoji: chosenEmoji ?? undefined,
           amountMinor,
           paidBy,
           ...(splitCustomized ? splitPayload : {}),
@@ -791,44 +819,57 @@ export function AddExpenseForm({
               </span>
             )}
         </div>
-        <div className="relative">
-          <Input
-            ref={labelRef}
-            id={labelId}
-            value={label}
-            onChange={(event) => {
-              setLabel(event.target.value);
-              setLabelTouched(true);
-              setChipSelected(false);
-              if (event.target.value.trim()) {
-                setLabelError(null);
-              }
-            }}
-            placeholder={m.expenses.labelPlaceholder}
-            maxLength={120}
-            autoComplete="off"
+        <div className="flex gap-2">
+          <EmojiPicker
+            kind="expense"
+            itemText={label.trim() || m.expenses.labelField}
+            triggerLabel={m.expenses.emojiLabel(emoji)}
+            emoji={emoji}
             disabled={!live || pending}
-            aria-invalid={labelError !== null || undefined}
-            aria-describedby={labelError ? `${labelId}-error` : undefined}
-            className="h-11 pr-10"
+            triggerClassName="size-11 border bg-card"
+            allowSameEmoji
+            onSelect={setChosenEmoji}
           />
-          {label.length > 0 && (
-            <button
-              type="button"
-              disabled={!live || pending}
-              aria-label={m.expenses.clearLabel}
-              onClick={() => {
-                setLabel("");
-                setLabelTouched(false);
+          <div className="relative min-w-0 flex-1">
+            <Input
+              ref={labelRef}
+              id={labelId}
+              value={label}
+              onChange={(event) => {
+                setLabel(event.target.value);
+                setLabelTouched(true);
                 setChipSelected(false);
-                setLabelError(null);
-                labelRef.current?.focus();
+                if (event.target.value.trim()) {
+                  setLabelError(null);
+                }
               }}
-              className="absolute top-1/2 right-2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-40"
-            >
-              <X aria-hidden="true" className="size-4" />
-            </button>
-          )}
+              placeholder={m.expenses.labelPlaceholder}
+              maxLength={120}
+              autoComplete="off"
+              disabled={!live || pending}
+              aria-invalid={labelError !== null || undefined}
+              aria-describedby={labelError ? `${labelId}-error` : undefined}
+              className="h-11 pr-10"
+            />
+            {label.length > 0 && (
+              <button
+                type="button"
+                disabled={!live || pending}
+                aria-label={m.expenses.clearLabel}
+                onClick={() => {
+                  setLabel("");
+                  setChosenEmoji(null);
+                  setLabelTouched(false);
+                  setChipSelected(false);
+                  setLabelError(null);
+                  labelRef.current?.focus();
+                }}
+                className="absolute top-1/2 right-2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-40"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            )}
+          </div>
         </div>
         {labelError && (
           <p id={`${labelId}-error`} className="text-xs text-destructive">
@@ -855,6 +896,7 @@ export function AddExpenseForm({
                     : m.expenses.chooseSuggestion(suggestion.label)
                 }
                 onClick={() => {
+                  setChosenEmoji(null);
                   if (selected) {
                     setLabel("");
                     setLabelTouched(false);
@@ -876,6 +918,10 @@ export function AddExpenseForm({
                     : "border-border bg-card text-foreground hover:bg-accent",
                 )}
               >
+                <EmojiGlyph
+                  emoji={suggestion.emoji}
+                  className="mr-1.5 text-base"
+                />
                 <span>{suggestion.label}</span>
               </button>
             );

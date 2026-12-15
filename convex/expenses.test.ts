@@ -1,5 +1,6 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, inject, test } from "vitest";
 import { api } from "./_generated/api";
+import { EXPENSE_EMOJI_CATEGORIES, filterPlaceEmojis } from "./lib/placeEmoji";
 import { createUser, setup } from "./test.setup";
 
 const errorCode = (code: string) =>
@@ -714,5 +715,152 @@ describe("expenses", () => {
       balanceMinor: -500,
       isCurrentMember: false,
     });
+  });
+});
+
+describe("expense emojis", () => {
+  const emojiCases = inject("specTables")["EXP-009"].map((row) => ({
+    label: row["Libellé"],
+    expected: row["Emoji"],
+  }));
+
+  test.for(emojiCases)(
+    "an expense labeled $label gets $expected by default @EXP-009",
+    async ({ label, expected }) => {
+      const { ana, groupId } = await setupGroupWithTwoMembers();
+      await ana.as.mutation(api.expenses.add, {
+        groupId,
+        label,
+        amountMinor: 1000,
+      });
+      const { page } = await ana.as.query(api.expenses.list, {
+        groupId,
+        paginationOpts: { numItems: 10, cursor: null },
+      });
+      expect(page[0]).toMatchObject({ label, emoji: expected });
+    },
+  );
+
+  test("an expense takes the emoji of the store it is named after @EXP-009", async () => {
+    const { ana, bob, outsider, groupId } = await setupGroupWithTwoMembers();
+    await ana.as.mutation(api.stores.create, {
+      groupId,
+      name: "Boulangerie",
+      emoji: "🥐",
+    });
+    await ana.as.mutation(api.expenses.add, {
+      groupId,
+      label: "boulangerie",
+      amountMinor: 1200,
+    });
+    await ana.as.mutation(api.expenses.add, {
+      groupId,
+      label: "Restaurant",
+      amountMinor: 4000,
+    });
+    const list = async () =>
+      (
+        await bob.as.query(api.expenses.list, {
+          groupId,
+          paginationOpts: { numItems: 10, cursor: null },
+        })
+      ).page.map((e) => [e.label, e.emoji]);
+    expect(await list()).toEqual([
+      ["Restaurant", "🍽️"],
+      ["boulangerie", "🥐"],
+    ]);
+
+    // Suggestions carry the emoji their label would get.
+    const suggestions = await bob.as.query(api.expenses.labelSuggestions, {
+      groupId,
+      query: "boulangerie",
+    });
+    expect(suggestions[0]).toMatchObject({ emoji: "🥐" });
+
+    await expect(
+      outsider.as.query(api.expenses.labelSuggestions, { groupId }),
+    ).rejects.toMatchObject(errorCode("NOT_FOUND"));
+  });
+
+  test("a member chooses the emoji of an expense, which follows its label until chosen @EXP-009", async () => {
+    const { ana, bob, groupId } = await setupGroupWithTwoMembers();
+    const expenseId = await ana.as.mutation(api.expenses.add, {
+      groupId,
+      label: "Machin",
+      emoji: "🍕",
+      amountMinor: 2000,
+    });
+    const emoji = async () =>
+      (
+        await bob.as.query(api.expenses.list, {
+          groupId,
+          paginationOpts: { numItems: 10, cursor: null },
+        })
+      ).page[0].emoji;
+    const edit = (args: { label: string; emoji?: string }) =>
+      bob.as.mutation(api.expenses.update, {
+        expenseId,
+        amountMinor: 2000,
+        paidBy: ana.userId,
+        splitMode: "equal",
+        ...args,
+      });
+    expect(await emoji()).toBe("🍕");
+
+    // Changing something else keeps the chosen emoji.
+    await edit({ label: "Machin" });
+    expect(await emoji()).toBe("🍕");
+
+    // A new label without a chosen emoji takes the emoji of that label.
+    await edit({ label: "Taxi" });
+    expect(await emoji()).toBe("🚕");
+
+    await edit({ label: "Taxi", emoji: "🛺" });
+    expect(await emoji()).toBe("🛺");
+
+    await expect(edit({ label: "Taxi", emoji: "abc" })).rejects.toMatchObject(
+      errorCode("INVALID_ARGUMENT"),
+    );
+  });
+
+  test("an expense created before emojis shows the emoji of its label, and a reimbursement none @EXP-009", async () => {
+    const { t, ana, bob, groupId } = await setupGroupWithTwoMembers();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("expenses", {
+        groupId,
+        kind: "expense",
+        label: "Cinéma",
+        amountMinor: 1000,
+        paidBy: ana.userId,
+        splitMode: "equal",
+        splits: [
+          { userId: ana.userId, amountMinor: 500, percentage: 50 },
+          { userId: bob.userId, amountMinor: 500, percentage: 50 },
+        ],
+        paidAt: Date.now(),
+        createdBy: ana.userId,
+      });
+    });
+    await bob.as.mutation(api.expenses.settle, {
+      groupId,
+      fromUserId: bob.userId,
+      toUserId: ana.userId,
+      amountMinor: 500,
+    });
+    const { page } = await ana.as.query(api.expenses.list, {
+      groupId,
+      paginationOpts: { numItems: 10, cursor: null },
+    });
+    expect(page.map((e) => [e.kind, e.emoji])).toEqual([
+      ["settlement", undefined],
+      ["expense", "🎬"],
+    ]);
+  });
+
+  test("the emojis proposed for an expense include its default one @EXP-009", () => {
+    const proposed = filterPlaceEmojis("", EXPENSE_EMOJI_CATEGORIES).map(
+      (entry) => entry.emoji,
+    );
+    expect(proposed).toContain("💸");
   });
 });

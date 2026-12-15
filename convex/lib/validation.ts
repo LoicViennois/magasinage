@@ -17,3 +17,14 @@ export function cleanText(
   }
   return trimmed;
 }
+
+const HAS_PICTOGRAPH = /\p{Extended_Pictographic}/u;
+
+/** Trims an emoji chosen by a member and checks it is an emoji. */
+export function cleanEmoji(value: string) {
+  const emoji = cleanText(value, "Emoji", { max: 16 });
+  if (!HAS_PICTOGRAPH.test(emoji)) {
+    throw appError("INVALID_ARGUMENT", "Emoji must be an emoji.");
+  }
+  return emoji;
+}

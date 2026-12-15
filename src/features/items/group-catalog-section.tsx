@@ -12,7 +12,7 @@ import { Skeleton } from "#/components/ui/skeleton";
 import { useSessionQuery } from "#/features/offline/queries";
 import { m } from "#/i18n";
 import { notifyError, notifySuccess } from "#/lib/notify";
-import { GuestEmojiButton, ItemEmojiPicker } from "./emoji-picker";
+import { GuestEmojiButton, EmojiPicker } from "./emoji-picker";
 
 const PAGE_SIZE = 40;
 
@@ -103,7 +103,7 @@ export function GroupCatalogSection({
                     emoji={entry.emoji}
                   />
                 ) : (
-                  <ItemEmojiPicker
+                  <EmojiPicker
                     itemText={entry.label}
                     emoji={entry.emoji}
                     onSelect={(emoji) =>

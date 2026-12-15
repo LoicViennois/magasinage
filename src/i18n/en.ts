@@ -266,7 +266,19 @@ export const en = {
       add: (text: string) => `Add “${text}”`,
     },
   },
+  places: {
+    emojiSearchPlaceholder: "Search (bakery, rent…) or paste an emoji",
+    categories: {
+      shops: "Shops",
+      eating: "Eating out",
+      home: "Home and bills",
+      transport: "Transport and travel",
+      leisure: "Leisure",
+      health: "Health and family",
+    },
+  },
   stores: {
+    emojiLabel: (emoji: string) => `Store emoji (${emoji})`,
     manage: "Stores",
     manageTitle: "Stores",
     manageHint: "Create stores to group your items.",
@@ -296,6 +308,7 @@ export const en = {
       `“${item}” moved to “${store}”.`,
   },
   expenses: {
+    emojiLabel: (emoji: string) => `Expense emoji (${emoji})`,
     title: "Balances",
     reimbursementsTitle: "Balances",
     openReimbursementsAriaLabel: "View balances and reimbursements",

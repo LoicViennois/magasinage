@@ -2,7 +2,14 @@ import { useId, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { cn } from "cn";
 import { EMOJI_CATALOG, filterEmojiCatalog } from "#convex/lib/itemEmoji";
-import type { EmojiCategoryId, EmojiEntry } from "#convex/lib/itemEmoji";
+import type { EmojiCategoryId } from "#convex/lib/itemEmoji";
+import {
+  EXPENSE_EMOJI_CATEGORIES,
+  PLACE_EMOJI_CATALOG,
+  STORE_EMOJI_CATEGORIES,
+  filterPlaceEmojis,
+} from "#convex/lib/placeEmoji";
+import type { PlaceEmojiCategoryId } from "#convex/lib/placeEmoji";
 import { Button } from "#/components/ui/button";
 import {
   Drawer,
@@ -38,11 +45,94 @@ const CATEGORY_ORDER: ReadonlyArray<EmojiCategoryId> = [
 const HAS_PICTOGRAPH = /\p{Extended_Pictographic}/u;
 
 /**
- * Trigger button + responsive picker (bottom sheet on phone, popover on
- * desktop) that changes an item's emoji, in the list and in the group's
- * catalog.
+ * An emoji drawn from an attribute, so it stays out of the text a screen
+ * reader or a test reads: the label that names it says what it means.
  */
-export function ItemEmojiPicker({
+export function EmojiGlyph({
+  emoji,
+  className = "text-xl",
+}: {
+  emoji: string;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      data-emoji={emoji}
+      className={cn(
+        "shrink-0 leading-none before:content-[attr(data-emoji)]",
+        className,
+      )}
+    />
+  );
+}
+
+/** What a picker proposes: grocery items, shops, or any expense. */
+export type EmojiPickerKind = "item" | "store" | "expense";
+
+type PickerSection = {
+  id: string;
+  title: string;
+  entries: Array<{ emoji: string; labelFr: string }>;
+};
+
+type PickerCatalog = {
+  searchPlaceholder: string;
+  knownEmojis: ReadonlySet<string>;
+  sections: (query: string) => Array<PickerSection>;
+};
+
+function placeCatalog(
+  categories: ReadonlyArray<PlaceEmojiCategoryId>,
+): PickerCatalog {
+  return {
+    searchPlaceholder: m.places.emojiSearchPlaceholder,
+    knownEmojis: new Set(
+      PLACE_EMOJI_CATALOG.filter((entry) =>
+        categories.includes(entry.category),
+      ).map((entry) => entry.emoji),
+    ),
+    sections: (query) => {
+      const matches = filterPlaceEmojis(query, categories);
+      return categories
+        .map((id) => ({
+          id,
+          title: m.places.categories[id],
+          entries: matches.filter((entry) => entry.category === id),
+        }))
+        .filter((section) => section.entries.length > 0);
+    },
+  };
+}
+
+function pickerCatalog(kind: EmojiPickerKind): PickerCatalog {
+  if (kind === "store") {
+    return placeCatalog(STORE_EMOJI_CATEGORIES);
+  }
+  if (kind === "expense") {
+    return placeCatalog(EXPENSE_EMOJI_CATEGORIES);
+  }
+  return {
+    searchPlaceholder: m.items.emojiSearchPlaceholder,
+    knownEmojis: new Set(EMOJI_CATALOG.map((entry) => entry.emoji)),
+    sections: (query) => {
+      const matches = filterEmojiCatalog(query);
+      return CATEGORY_ORDER.map((id) => ({
+        id,
+        title: m.items.emojiCategories[id],
+        entries: matches.filter((entry) => entry.category === id),
+      })).filter((section) => section.entries.length > 0);
+    },
+  };
+}
+
+/**
+ * Trigger button + responsive picker (bottom sheet on phone, popover on
+ * desktop) that changes the emoji of an item (in the list and in the group's
+ * catalog), of a store, or of an expense.
+ */
+export function EmojiPicker({
+  kind = "item",
   itemText,
   emoji,
   onSelect,
@@ -51,6 +141,8 @@ export function ItemEmojiPicker({
   disabled = false,
   allowSameEmoji = false,
 }: {
+  kind?: EmojiPickerKind;
+  /** What the emoji belongs to: an item, store or expense name. */
   itemText: string;
   emoji: string;
   onSelect: (emoji: string) => void;
@@ -104,7 +196,11 @@ export function ItemEmojiPicker({
             </DrawerClose>
           </DrawerHeader>
           <div className="overflow-y-auto px-4 pt-2 pb-5">
-            <EmojiPickerBody currentEmoji={emoji} onSelect={handleSelect} />
+            <EmojiPickerBody
+              kind={kind}
+              currentEmoji={emoji}
+              onSelect={handleSelect}
+            />
           </div>
         </DrawerContent>
       </Drawer>
@@ -120,35 +216,38 @@ export function ItemEmojiPicker({
             {m.items.emojiPickerTitle(itemText)}
           </PopoverTitle>
         </PopoverHeader>
-        <EmojiPickerBody currentEmoji={emoji} onSelect={handleSelect} />
+        <EmojiPickerBody
+          kind={kind}
+          currentEmoji={emoji}
+          onSelect={handleSelect}
+        />
       </PopoverContent>
     </Popover>
   );
 }
 
 function EmojiPickerBody({
+  kind,
   currentEmoji,
   onSelect,
 }: {
+  kind: EmojiPickerKind;
   currentEmoji: string;
   onSelect: (emoji: string) => void;
 }) {
   const searchId = useId();
   const [query, setQuery] = useState("");
   const trimmed = query.trim();
-  const matches = filterEmojiCatalog(query);
+  const catalog = pickerCatalog(kind);
   const customEmoji =
     trimmed.length > 0 &&
     trimmed.length <= 16 &&
     HAS_PICTOGRAPH.test(trimmed) &&
-    !EMOJI_CATALOG.some((entry) => entry.emoji === trimmed)
+    !catalog.knownEmojis.has(trimmed)
       ? trimmed
       : null;
 
-  const grouped = CATEGORY_ORDER.map((category) => ({
-    category,
-    entries: matches.filter((entry) => entry.category === category),
-  })).filter((group) => group.entries.length > 0);
+  const grouped = catalog.sections(query);
 
   return (
     <div className="flex flex-col gap-3">
@@ -161,7 +260,7 @@ function EmojiPickerBody({
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder={m.items.emojiSearchPlaceholder}
+          placeholder={catalog.searchPlaceholder}
           autoComplete="off"
         />
       </div>
@@ -186,13 +285,13 @@ function EmojiPickerBody({
         </p>
       ) : (
         <div className="flex max-h-64 flex-col gap-3 overflow-y-auto pr-1">
-          {grouped.map(({ category, entries }) => (
-            <div key={category} className="flex flex-col gap-1.5">
+          {grouped.map(({ id, title, entries }) => (
+            <div key={id} className="flex flex-col gap-1.5">
               <p className="text-xs font-medium text-muted-foreground">
-                {m.items.emojiCategories[category]}
+                {title}
               </p>
               <div className="grid grid-cols-7 gap-1">
-                {entries.map((entry: EmojiEntry) => {
+                {entries.map((entry) => {
                   const selected = entry.emoji === currentEmoji;
                   return (
                     <button

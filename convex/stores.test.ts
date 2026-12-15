@@ -1,5 +1,6 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, inject, test } from "vitest";
 import { api } from "./_generated/api";
+import { STORE_EMOJI_CATEGORIES, filterPlaceEmojis } from "./lib/placeEmoji";
 import { createUser, setup } from "./test.setup";
 
 const errorCode = (code: string) =>
@@ -324,5 +325,120 @@ describe("stores", () => {
     const afterDelete = await ana.as.query(api.items.list, { groupId });
     const readded = afterDelete.active.find((i) => i.text === "Doliprane");
     expect(readded?.storeId).toBeUndefined();
+  });
+});
+
+describe("store emojis", () => {
+  const emojiCases = inject("specTables")["MAG-005"].map((row) => ({
+    name: row["Nom"],
+    expected: row["Emoji"],
+  }));
+
+  async function setupGroup() {
+    const t = setup();
+    const ana = await createUser(t, "Ana", "admin");
+    const outsider = await createUser(t, "Eve", "user");
+    const groupId = await ana.as.mutation(api.groups.create, {
+      name: "Famille",
+    });
+    return { t, ana, outsider, groupId };
+  }
+
+  test.for(emojiCases)(
+    "a store named $name gets $expected by default @MAG-005",
+    async ({ name, expected }) => {
+      const { ana, groupId } = await setupGroup();
+      await ana.as.mutation(api.stores.create, { groupId, name });
+      const [store] = await ana.as.query(api.stores.list, { groupId });
+      expect(store).toMatchObject({ name, emoji: expected });
+    },
+  );
+
+  test("a member chooses the emoji of a new store, then changes it @MAG-005", async () => {
+    const { t, ana, outsider, groupId } = await setupGroup();
+    const bob = await createUser(t, "Bob", "user");
+    const { token } = await ana.as.mutation(api.invitations.create, {
+      groupId,
+    });
+    await bob.as.mutation(api.invitations.accept, { token });
+
+    const chezGus = await bob.as.mutation(api.stores.create, {
+      groupId,
+      name: "Chez Gus",
+      emoji: "🏠",
+    });
+    const boulangerie = await ana.as.mutation(api.stores.create, {
+      groupId,
+      name: "Boulangerie",
+    });
+    const emojis = async () =>
+      (await bob.as.query(api.stores.list, { groupId })).map((s) => s.emoji);
+    expect(await emojis()).toEqual(["🏠", "🥖"]);
+
+    await bob.as.mutation(api.stores.setEmoji, {
+      storeId: boulangerie,
+      emoji: "🥐",
+    });
+    expect(await emojis()).toEqual(["🏠", "🥐"]);
+
+    // Renaming keeps the emoji, even when the new name would suggest another.
+    await ana.as.mutation(api.stores.rename, {
+      storeId: boulangerie,
+      name: "Pharmacie",
+    });
+    await ana.as.mutation(api.stores.rename, {
+      storeId: chezGus,
+      name: "Boucherie",
+    });
+    expect(await emojis()).toEqual(["🏠", "🥐"]);
+
+    await expect(
+      outsider.as.mutation(api.stores.setEmoji, {
+        storeId: boulangerie,
+        emoji: "🥐",
+      }),
+    ).rejects.toMatchObject(errorCode("NOT_FOUND"));
+    await expect(
+      ana.as.mutation(api.stores.setEmoji, {
+        storeId: boulangerie,
+        emoji: "not an emoji",
+      }),
+    ).rejects.toMatchObject(errorCode("INVALID_ARGUMENT"));
+    await expect(
+      ana.as.mutation(api.stores.create, {
+        groupId,
+        name: "Marché",
+        emoji: "abc",
+      }),
+    ).rejects.toMatchObject(errorCode("INVALID_ARGUMENT"));
+  });
+
+  test("a store created before emojis shows the one of its name, and keeps it when renamed @MAG-005", async () => {
+    const { t, ana, groupId } = await setupGroup();
+    const storeId = await t.run(async (ctx) =>
+      ctx.db.insert("stores", {
+        groupId,
+        name: "Pharmacie",
+        order: 0,
+        createdBy: ana.userId,
+      }),
+    );
+    const [before] = await ana.as.query(api.stores.list, { groupId });
+    expect(before.emoji).toBe("💊");
+
+    await ana.as.mutation(api.stores.rename, { storeId, name: "Boucherie" });
+    const [after] = await ana.as.query(api.stores.list, { groupId });
+    expect(after).toMatchObject({ name: "Boucherie", emoji: "💊" });
+  });
+
+  test("the emojis proposed for a store include its default one @MAG-005", () => {
+    const proposed = filterPlaceEmojis("", STORE_EMOJI_CATEGORIES).map(
+      (entry) => entry.emoji,
+    );
+    expect(proposed).toContain("🏪");
+    // Searching the way the default one is named finds it too.
+    expect(
+      filterPlaceEmojis("24h", STORE_EMOJI_CATEGORIES).map((e) => e.emoji),
+    ).toEqual(["🏪"]);
   });
 });

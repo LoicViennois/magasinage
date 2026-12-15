@@ -178,3 +178,46 @@ Scénario: Retirer un 🧑‍🤝‍🧑 membre conserve les 🧾 dépenses pass
   Et après confirmation, la 🧾 dépense "Courses" reste partagée entre les trois (20,00 € chacun)
   Et le solde de Gus (-20,00 €) reste affiché dans les soldes
 ```
+
+## EXP-009 — Une 🧾 _dépense_ porte un emoji
+
+Chaque 🧾 _dépense_ porte un emoji, affiché devant son libellé dans l'historique.
+Un 🤝 _remboursement_ n'en a pas.
+
+- Lors de l'ajout, l'app propose un emoji d'après le libellé, que le
+  🧑‍🤝‍🧑 _membre_ peut changer avant d'enregistrer, et de même en modifiant la
+  🧾 _dépense_. Le choix ne vaut que pour cette 🧾 _dépense_.
+- Si le libellé est le nom d'un 🏪 _magasin_ du 👥 _groupe_ (sans tenir compte
+  des majuscules ni des accents), la 🧾 _dépense_ reprend l'emoji de ce
+  🏪 _magasin_ (MAG-005).
+- Sinon, l'app attribue l'emoji le plus proche qu'elle connaît d'après le
+  libellé (en français ou en anglais, sans tenir compte des majuscules ni des
+  accents), ou `💸` si aucun mot ne correspond.
+  L'emoji par défaut `💸` fait partie de ceux que l'app propose au
+  🧑‍🤝‍🧑 _membre_ qui veut en choisir un autre.
+- Modifier le libellé d'une 🧾 _dépense_ sans choisir d'emoji lui attribue
+  l'emoji correspondant au nouveau libellé ; une 🧾 _dépense_ créée avant les
+  emojis affiche l'emoji attribué d'après son libellé.
+
+Les tests lisent ce tableau : ajouter une ligne ajoute un cas de test.
+
+| Libellé      | Emoji |
+| ------------ | ----- |
+| Restaurant   | `🍽️`  |
+| Essence      | `⛽`  |
+| Cinéma       | `🎬`  |
+| Loyer        | `🏠`  |
+| Courses      | `🛒`  |
+| Taxi         | `🚕`  |
+| Truc inconnu | `💸`  |
+
+```gherkin
+Scénario: Une 🧾 dépense reprend l'emoji du 🏪 magasin ou un emoji d'après son libellé
+  Étant donné que l'👑 admin est dans le 👥 groupe "Coloc" qui a un 🏪 magasin "Boulangerie" avec l'emoji du croissant
+  Quand l'👑 admin ajoute une 🧾 dépense "Boulangerie" de 12,00 €
+  Alors la 🧾 dépense "Boulangerie" affiche l'emoji du croissant
+  Quand l'👑 admin ajoute une 🧾 dépense "Restaurant" de 40,00 €
+  Alors la 🧾 dépense "Restaurant" affiche l'emoji de l'assiette et des couverts
+  Quand l'👑 admin ajoute une 🧾 dépense "Machin" en choisissant l'emoji de la pizza
+  Alors la 🧾 dépense "Machin" affiche l'emoji de la pizza
+```

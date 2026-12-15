@@ -31,8 +31,9 @@ import {
 } from "./lib/expenseValidators";
 import { authedMutation, authedQuery } from "./lib/functions";
 import { normalizeItemName } from "./lib/itemText";
+import { resolveExpenseEmoji } from "./lib/placeEmoji";
 import { enforceRateLimit } from "./lib/rateLimit";
-import { cleanText } from "./lib/validation";
+import { cleanEmoji, cleanText } from "./lib/validation";
 
 const MAX_LABEL_STATS = 500;
 const MAX_STORES_SCAN = 50;
@@ -75,6 +76,8 @@ const expenseEntryValidator = v.object({
   _creationTime: v.number(),
   kind: expenseKindValidator,
   label: v.string(),
+  // Absent on a reimbursement.
+  emoji: v.optional(v.string()),
   amountMinor: v.number(),
   paidBy: v.id("users"),
   paidByName: v.string(),
@@ -95,12 +98,21 @@ const overviewResultValidator = v.object({
 
 const labelSuggestionValidator = v.object({
   label: v.string(),
+  emoji: v.string(),
   reason: v.union(
     v.literal("frequent"),
     v.literal("store"),
     v.literal("common"),
   ),
 });
+
+/** The group's stores (bounded), to take an expense's emoji from its label. */
+async function loadGroupStores(ctx: QueryCtx, groupId: Id<"groups">) {
+  return await ctx.db
+    .query("stores")
+    .withIndex("by_groupId_and_order", (q) => q.eq("groupId", groupId))
+    .take(MAX_STORES_SCAN);
+}
 
 async function loadGroupMembers(ctx: QueryCtx, groupId: Id<"groups">) {
   const memberships = await ctx.db
@@ -831,6 +843,7 @@ export const list = authedQuery({
       }),
     );
     const nameOf = (userId: Id<"users">) => usersById.get(userId) ?? "";
+    const stores = await loadGroupStores(ctx, args.groupId);
 
     return {
       ...result,
@@ -839,6 +852,10 @@ export const list = authedQuery({
         _creationTime: entry._creationTime,
         kind: entry.kind,
         label: entry.label,
+        emoji:
+          entry.kind === "expense"
+            ? (entry.emoji ?? resolveExpenseEmoji(entry.label, stores))
+            : undefined,
         amountMinor: entry.amountMinor,
         paidBy: entry.paidBy,
         paidByName: nameOf(entry.paidBy),
@@ -955,6 +972,7 @@ export const labelSuggestions = authedQuery({
 
     return candidates.slice(0, limit).map(({ label, reason }) => ({
       label,
+      emoji: resolveExpenseEmoji(label, stores),
       reason,
     }));
   },
@@ -964,6 +982,8 @@ export const add = authedMutation({
   args: {
     groupId: v.id("groups"),
     label: v.string(),
+    // Without one, the store of that name or the label decides.
+    emoji: v.optional(v.string()),
     amountMinor: v.number(),
     paidBy: v.optional(v.id("users")),
     splitMode: v.optional(expenseSplitModeValidator),
@@ -976,6 +996,10 @@ export const add = authedMutation({
     await enforceRateLimit(ctx, "write", ctx.user._id);
     validateAmountMinor(args.amountMinor);
     const label = cleanText(args.label, "Expense label", { max: 120 });
+    const emoji =
+      args.emoji === undefined
+        ? resolveExpenseEmoji(label, await loadGroupStores(ctx, args.groupId))
+        : cleanEmoji(args.emoji);
 
     const [members, settingsDoc] = await Promise.all([
       loadGroupMembers(ctx, args.groupId),
@@ -1005,6 +1029,7 @@ export const add = authedMutation({
       groupId: args.groupId,
       kind: "expense",
       label,
+      emoji,
       amountMinor: args.amountMinor,
       paidBy,
       splitMode,
@@ -1027,6 +1052,9 @@ export const update = authedMutation({
   args: {
     expenseId: v.id("expenses"),
     label: v.string(),
+    // Without one, the expense keeps its emoji, or takes the one of its new
+    // label when the label changed.
+    emoji: v.optional(v.string()),
     amountMinor: v.number(),
     paidBy: v.id("users"),
     splitMode: expenseSplitModeValidator,
@@ -1048,6 +1076,17 @@ export const update = authedMutation({
 
     validateAmountMinor(args.amountMinor);
     const label = cleanText(args.label, "Expense label", { max: 120 });
+    const labelChanged =
+      normalizeItemName(label) !== normalizeItemName(expense.label);
+    const emoji =
+      args.emoji !== undefined
+        ? cleanEmoji(args.emoji)
+        : labelChanged || expense.emoji === undefined
+          ? resolveExpenseEmoji(
+              label,
+              await loadGroupStores(ctx, expense.groupId),
+            )
+          : expense.emoji;
 
     const [members, settingsDoc] = await Promise.all([
       loadGroupMembers(ctx, expense.groupId),
@@ -1073,6 +1112,7 @@ export const update = authedMutation({
     const totals = await ensureTotalsInitialized(ctx, expense.groupId);
     await ctx.db.patch("expenses", expense._id, {
       label,
+      emoji,
       amountMinor: args.amountMinor,
       paidBy: args.paidBy,
       splitMode,
@@ -1084,7 +1124,7 @@ export const update = authedMutation({
       paidBy: args.paidBy,
       splits,
     });
-    if (normalizeItemName(label) !== normalizeItemName(expense.label)) {
+    if (labelChanged) {
       await recordLabelUsage(ctx, expense.groupId, label);
     }
     return null;

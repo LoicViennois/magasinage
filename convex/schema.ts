@@ -83,6 +83,9 @@ export default defineSchema({
     name: v.string(),
     order: v.number(),
     createdBy: v.id("users"),
+    // Chosen or guessed from the name at creation. Stores created before
+    // emojis existed have none and fall back to the guess on display.
+    emoji: v.optional(v.string()),
   }).index("by_groupId_and_order", ["groupId", "order"]),
 
   // Demo feature: a shared checklist per group (shopping list, chores…).
@@ -166,6 +169,10 @@ export default defineSchema({
     splits: v.array(expenseSplitValidator),
     paidAt: v.number(),
     createdBy: v.id("users"),
+    // Chosen, or taken from the store or the label when the expense is saved.
+    // Expenses created before emojis existed have none and fall back to the
+    // same guess on display. Reimbursements have none.
+    emoji: v.optional(v.string()),
   })
     .index("by_groupId_and_paidAt", ["groupId", "paidAt"])
     .index("by_groupId_and_kind_and_paidAt", ["groupId", "kind", "paidAt"]),

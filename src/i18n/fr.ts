@@ -272,7 +272,19 @@ export const fr: Messages = {
       add: (text: string) => `Ajouter « ${text} »`,
     },
   },
+  places: {
+    emojiSearchPlaceholder: "Chercher (boulangerie, loyer…) ou coller un emoji",
+    categories: {
+      shops: "Commerces",
+      eating: "Restauration",
+      home: "Maison et factures",
+      transport: "Transport et voyage",
+      leisure: "Loisirs",
+      health: "Santé et famille",
+    },
+  },
   stores: {
+    emojiLabel: (emoji: string) => `Emoji du magasin (${emoji})`,
     manage: "Magasins",
     manageTitle: "Magasins",
     manageHint: "Créez des magasins pour classer vos articles.",
@@ -302,6 +314,7 @@ export const fr: Messages = {
       `« ${item} » déplacé dans « ${store} ».`,
   },
   expenses: {
+    emojiLabel: (emoji: string) => `Emoji de la dépense (${emoji})`,
     title: "Comptes",
     reimbursementsTitle: "Soldes",
     openReimbursementsAriaLabel: "Voir les soldes et les remboursements",

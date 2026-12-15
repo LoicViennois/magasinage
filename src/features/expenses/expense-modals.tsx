@@ -223,7 +223,7 @@ export function ExpenseDetailModal({
         return (
           <div className="flex flex-col gap-5">
             <div className="flex items-center gap-3.5 rounded-2xl border bg-muted/40 p-4">
-              <ExpenseIconBadge className="size-12" />
+              <ExpenseIconBadge emoji={displayed.emoji} className="size-12" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-lg font-bold">{displayed.label}</p>
                 <p className="font-digits text-2xl leading-tight font-bold text-emerald-text">
