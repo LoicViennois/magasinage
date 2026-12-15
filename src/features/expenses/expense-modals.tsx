@@ -43,6 +43,7 @@ import { memberColorStyle } from "#/lib/member-colors";
 import { notifyError, notifySuccess } from "#/lib/notify";
 import { ExpenseIconBadge } from "./expense-form";
 import type { ExpenseEntry } from "./expense-form";
+import { FIELD_SUFFIX_CLASS, PICKER_TRIGGER_CLASS } from "./field-styles";
 
 export function SplitBar({
   rows,
@@ -527,7 +528,7 @@ function EditSettlementForm({
           />
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm font-semibold text-muted-foreground"
+            className={cn(FIELD_SUFFIX_CLASS, "text-sm font-semibold")}
           >
             {symbol}
           </span>
@@ -562,7 +563,7 @@ function EditSettlementForm({
                 <SelectTrigger
                   id={fromId}
                   aria-labelledby={fromLabelId}
-                  className="h-11! w-full rounded-xl px-3"
+                  className={PICKER_TRIGGER_CLASS}
                 >
                   <SelectValue>
                     {() =>
@@ -629,7 +630,7 @@ function EditSettlementForm({
                 <SelectTrigger
                   id={toId}
                   aria-labelledby={toLabelId}
-                  className="h-11! w-full rounded-xl px-3"
+                  className={PICKER_TRIGGER_CLASS}
                 >
                   <SelectValue>
                     {() =>
