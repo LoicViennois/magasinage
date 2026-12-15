@@ -400,7 +400,7 @@ export const en = {
     editExpense: (label: string) => `Edit “${label}”`,
     viewExpenseDetail: (label: string) => `View details of “${label}”`,
     detailTitle: "Expense details",
-    paidOn: (date: string) => `Added on ${date}`,
+    paidOn: (date: string) => `Paid on ${date}`,
     splitBreakdownHeading: "Split breakdown",
     editButton: "Edit",
     editSettlementTitle: "Edit reimbursement",

@@ -409,7 +409,7 @@ export const fr: Messages = {
     editExpense: (label: string) => `Modifier « ${label} »`,
     viewExpenseDetail: (label: string) => `Voir le détail de « ${label} »`,
     detailTitle: "Détail de la dépense",
-    paidOn: (date: string) => `Ajoutée le ${date}`,
+    paidOn: (date: string) => `Payée le ${date}`,
     splitBreakdownHeading: "Détail de la répartition",
     editButton: "Modifier",
     editSettlementTitle: "Modifier le remboursement",
