@@ -144,7 +144,6 @@ export const fr: Messages = {
   },
   shell: {
     home: "Accueil",
-    build: "Version",
     skipToContent: "Aller au contenu",
     moreProjects: "D’autres projets de Loïc Viennois",
     repository: "Code source sur GitHub",

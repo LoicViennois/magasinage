@@ -262,21 +262,6 @@ test("the account page puts its title on the awning", async ({ browser }) => {
   await expect(banner.getByText("Magasinage")).toBeVisible();
 });
 
-test("the account menu shows the running build @UI-009 @UI-002", async ({
-  browser,
-}) => {
-  const page = await newUserPage(browser, { storageState: ADMIN_STATE });
-  await open(page, "/");
-  await page.getByRole("button", { name: "Menu du compte" }).click();
-  const build = page.getByRole("menuitem", { name: /^Version [0-9a-f]{7}$/ });
-  await expect(build).toBeVisible();
-  await expect(build).toHaveAttribute(
-    "href",
-    "https://github.com/LoicViennois/magasinage/commits/main",
-  );
-  await expectNoA11yViolations(page);
-});
-
 test("the launch screen uses the app's green in both themes @UI-010", async ({
   page,
 }) => {
