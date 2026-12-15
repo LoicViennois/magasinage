@@ -3111,6 +3111,38 @@ test("amount splits preserve exact typed cents on add and edit @EXP-003", async 
   await expect(admin.getByText(/On vous doit 8\s*765,44\s*€/)).toBeVisible();
 });
 
+test("an expense preview shows its payer in their member color and its date, and the split only in the detail", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Preview");
+  await admin.getByRole("tab", { name: "Comptes" }).click();
+
+  await admin.getByRole("button", { name: "Ajouter une dépense" }).click();
+  const sheet = admin.getByRole("dialog", { name: "Ajouter une dépense" });
+  await sheet.getByLabel("Libellé", { exact: true }).fill("Biocoop");
+  await sheet.getByLabel("Montant").fill("85,00");
+  await sheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(sheet).toBeHidden();
+
+  const row = admin.getByRole("button", {
+    name: /Voir le détail de « Biocoop »/,
+  });
+  const today = new Intl.DateTimeFormat("fr", { dateStyle: "medium" }).format(
+    new Date(),
+  );
+  await expect(row.getByText("Payé par", { exact: true })).toBeVisible();
+  await expect(row.getByText("Admin E2E", { exact: true })).toBeVisible();
+  await expect(row.getByText(today, { exact: true })).toBeVisible();
+  await expect(row.getByText("Parts égales")).toHaveCount(0);
+  await expectNoA11yViolations(admin);
+
+  await row.click();
+  const detail = admin.getByRole("dialog", { name: "Détail de la dépense" });
+  await expect(detail.getByText("Détail de la répartition")).toBeVisible();
+});
+
 test("checking an item in a store pre-fills the new expense label with that store @EXP-004", async ({
   browser,
 }) => {

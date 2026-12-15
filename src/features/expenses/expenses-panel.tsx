@@ -4,7 +4,6 @@ import { cn } from "cn";
 import { useMutation } from "convex/react";
 import { ArrowRightLeft, ChevronRight, Plus, Receipt } from "lucide-react";
 import { api } from "#convex/_generated/api";
-import type { CurrencyCode } from "#convex/lib/expenseMath";
 import { EXPENSES_PAGE_SIZE, formatMinorAmount } from "#convex/lib/expenseMath";
 import { RoutePending } from "#/components/app/route-status";
 import { Badge } from "#/components/ui/badge";
@@ -18,6 +17,7 @@ import {
 } from "#/features/offline/queries";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { locale, m } from "#/i18n";
+import { colorOfMember, memberColorStyle } from "#/lib/member-colors";
 import { notifyError, notifySuccess } from "#/lib/notify";
 import { ExpenseFormModal, ExpenseIconBadge } from "./expense-form";
 import type { ExpenseEntry } from "./expense-form";
@@ -27,24 +27,10 @@ function memberDisplayName(name: string): string {
   return name.trim() || m.expenses.formerMember;
 }
 
-function formatSplitBadge(entry: ExpenseEntry, currency: CurrencyCode): string {
-  if (entry.splitMode === "equal") {
-    return m.expenses.equalPartsLabel;
-  }
-  if (entry.splitMode === "amount") {
-    return entry.splits
-      .filter((s) => s.amountMinor > 0)
-      .map((s) => formatMinorAmount(s.amountMinor, currency, locale))
-      .join(" / ");
-  }
-  return entry.splits
-    .filter((s) => s.percentage > 0)
-    .map((s) =>
-      Number.isInteger(s.percentage)
-        ? `${s.percentage}%`
-        : `${s.percentage.toLocaleString(locale, { maximumFractionDigits: 2 })}%`,
-    )
-    .join("/");
+function formatEntryDate(timestamp: number): string {
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(
+    new Date(timestamp),
+  );
 }
 
 /**
@@ -234,22 +220,46 @@ export function ExpensesPanel({ group }: { group: Group }) {
                       )}
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold">{rowTitle}</p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {isSettlement
-                            ? m.expenses.reimbursementEntrySubtitle
-                            : `${m.expenses.paidBySummary(payerName)} · ${formatSplitBadge(entry, currency)}`}
-                        </p>
-                      </div>
-                      <span
-                        className={cn(
-                          "shrink-0 font-semibold font-digits",
-                          isSettlement
-                            ? "text-muted-foreground"
-                            : "text-foreground",
+                        {isSettlement ? (
+                          <p className="truncate text-xs text-muted-foreground">
+                            {m.expenses.reimbursementEntrySubtitle}
+                          </p>
+                        ) : (
+                          <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                            <span className="shrink-0">
+                              {m.expenses.paidByField}
+                            </span>
+                            <span
+                              className={cn(
+                                "min-w-0 truncate rounded-full px-2 py-0.5 font-semibold",
+                                memberColorStyle(
+                                  colorOfMember(group.members, entry.paidBy),
+                                ).avatar,
+                              )}
+                            >
+                              {payerName}
+                            </span>
+                          </p>
                         )}
-                      >
-                        {amount}
-                      </span>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-0.5">
+                        <span
+                          className={cn(
+                            "font-semibold font-digits",
+                            isSettlement
+                              ? "text-muted-foreground"
+                              : "text-foreground",
+                          )}
+                        >
+                          {amount}
+                        </span>
+                        <time
+                          dateTime={new Date(entry.paidAt).toISOString()}
+                          className="text-xs text-muted-foreground"
+                        >
+                          {formatEntryDate(entry.paidAt)}
+                        </time>
+                      </div>
                     </button>
                   </SwipeRow>
                 );
