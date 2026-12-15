@@ -1059,7 +1059,7 @@ export function AddExpenseForm({
               disabled={!live || pending}
               aria-invalid={dateError !== null || undefined}
               aria-describedby={dateError ? `${dateId}-error` : undefined}
-              className="relative pr-11 tabular-nums [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-datetime-edit]:p-0"
+              className="relative appearance-none pr-11 text-left tabular-nums [&::-webkit-date-and-time-value]:text-left [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-datetime-edit]:p-0"
             />
             <ChevronDown
               aria-hidden="true"
