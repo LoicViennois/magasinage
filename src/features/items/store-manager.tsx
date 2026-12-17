@@ -20,7 +20,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { cn } from "cn";
 import { useMutation } from "convex/react";
-import { Check, GripVertical, Pencil, Plus, Store, X } from "lucide-react";
+import { Check, GripVertical, Pencil, Plus, X } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import type { Id } from "#convex/_generated/dataModel";
 import { normalizeItemName } from "#convex/lib/itemText";
@@ -61,20 +61,6 @@ export type StoreEntry = {
   createdBy: Id<"users">;
   emoji: string;
 };
-
-/** Icon for the places that are not a store, such as "Without a store". */
-export function StoreIconBadge({
-  className = "size-6",
-}: {
-  className?: string;
-}) {
-  return (
-    <Store
-      aria-hidden="true"
-      className={`${className} shrink-0 text-muted-foreground`}
-    />
-  );
-}
 
 /**
  * Settings sub-page panel for creating, renaming, reordering, and deleting

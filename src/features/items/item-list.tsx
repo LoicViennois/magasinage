@@ -56,8 +56,8 @@ import { toast } from "#/components/ui/toast";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
 import { notifyError, notifySuccess } from "#/lib/notify";
-import { EmojiGlyph, EmojiPicker, GuestEmojiButton } from "./emoji-picker";
-import { CreateStoreForItemDialog, StoreIconBadge } from "./store-manager";
+import { EmojiPicker, GuestEmojiButton } from "./emoji-picker";
+import { CreateStoreForItemDialog } from "./store-manager";
 import type { StoreEntry } from "./store-manager";
 import { SwipeRow } from "./swipe-row";
 
@@ -924,13 +924,12 @@ function ActiveItems({
         })}
 
         {activeDragId !== null && (
-          <div className="flex flex-col gap-2.5 pt-1 animate-in fade-in-0 slide-in-from-bottom-2 duration-150">
+          <div className="flex flex-col gap-2 pt-1 animate-in fade-in-0 slide-in-from-bottom-2 duration-150">
             {emptyStores.map(({ store }) => (
               <EmptyStoreDropZone
                 key={store._id}
                 id={storeDropId(store._id)}
                 name={store.name}
-                icon={<EmojiGlyph emoji={store.emoji} />}
                 hint={m.stores.dropHint}
               />
             ))}
@@ -947,7 +946,7 @@ function ActiveItems({
               icon={
                 <Plus
                   aria-hidden="true"
-                  className="size-5 shrink-0 text-primary"
+                  className="size-4 shrink-0 text-primary"
                 />
               }
               hint={m.stores.dropHint}
@@ -1154,15 +1153,16 @@ function EmptyStoreDropZone({
       ref={setNodeRef}
       data-empty-store-drop={name}
       className={cn(
-        "flex min-h-14 items-center justify-between gap-3 rounded-3xl border-2 border-dashed px-4 py-3 transition-colors",
+        "flex min-h-12 items-center justify-between gap-3 rounded-3xl border-2 border-dashed px-4 transition-colors",
         isOver
           ? "border-primary bg-primary/10 text-foreground"
-          : "border-input bg-card/60 text-muted-foreground",
+          : "border-input text-muted-foreground",
       )}
     >
-      <div className="flex min-w-0 items-center gap-2.5">
-        {icon ?? <StoreIconBadge />}
-        <span className="lettering truncate text-xl text-foreground">
+      {/* Quiet like a store's title: no emoji, small capitals. */}
+      <div className="flex min-w-0 items-center gap-2">
+        {icon}
+        <span className="truncate text-[0.8125rem] font-semibold tracking-wider uppercase">
           {name}
         </span>
       </div>
