@@ -4,6 +4,8 @@ import {
 } from "convex/server";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
+import { internal } from "./_generated/api";
+import { internalMutation } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { MAX_MEMBERS_PER_GROUP, requireMember } from "./lib/access";
 import { appError } from "./lib/errors";
@@ -1300,9 +1302,17 @@ export const updateSettlement = authedMutation({
   },
 });
 
+/** How long a removal can be undone (EXP-011), in ms. */
+export const RESTORE_WINDOW_MS = 10 * 60 * 1000;
+
+/**
+ * Removes an expense or a reimbursement. It is kept aside for
+ * `RESTORE_WINDOW_MS` so that `restore` can put it back (EXP-011); the
+ * returned id names it there.
+ */
 export const remove = authedMutation({
   args: { expenseId: v.id("expenses") },
-  returns: v.null(),
+  returns: v.id("removedExpenses"),
   handler: async (ctx, args) => {
     const expense = await ctx.db.get("expenses", args.expenseId);
     if (!expense) {
@@ -1311,8 +1321,47 @@ export const remove = authedMutation({
     await requireMember(ctx, expense.groupId, ctx.user);
     await enforceRateLimit(ctx, "write", ctx.user._id);
     const totals = await ensureTotalsInitialized(ctx, expense.groupId);
-    await ctx.db.delete("expenses", expense._id);
+    const { _id, _creationTime, ...fields } = expense;
+    const removedId = await ctx.db.insert("removedExpenses", fields);
+    await ctx.db.delete("expenses", _id);
     await applyExpenseDelta(ctx, totals, expense, null);
+    await ctx.scheduler.runAfter(
+      RESTORE_WINDOW_MS,
+      internal.expenses.purgeRemoved,
+      { removedId },
+    );
+    return removedId;
+  },
+});
+
+/** Puts back a removed expense or reimbursement as it was (EXP-011). */
+export const restore = authedMutation({
+  args: { removedId: v.id("removedExpenses") },
+  returns: v.id("expenses"),
+  handler: async (ctx, args) => {
+    const removed = await ctx.db.get("removedExpenses", args.removedId);
+    if (!removed) {
+      throw appError("NOT_FOUND", "Removed expense not found.");
+    }
+    await requireMember(ctx, removed.groupId, ctx.user);
+    await enforceRateLimit(ctx, "write", ctx.user._id);
+    const totals = await ensureTotalsInitialized(ctx, removed.groupId);
+    const { _id, _creationTime, ...fields } = removed;
+    const expenseId = await ctx.db.insert("expenses", fields);
+    await ctx.db.delete("removedExpenses", _id);
+    await applyExpenseDelta(ctx, totals, null, removed);
+    return expenseId;
+  },
+});
+
+/** Makes a removal final once it can no longer be undone. */
+export const purgeRemoved = internalMutation({
+  args: { removedId: v.id("removedExpenses") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    if (await ctx.db.get("removedExpenses", args.removedId)) {
+      await ctx.db.delete("removedExpenses", args.removedId);
+    }
     return null;
   },
 });

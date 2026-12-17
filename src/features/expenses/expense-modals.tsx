@@ -40,10 +40,11 @@ import { useIsLive } from "#/features/offline/queries";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { locale, m } from "#/i18n";
 import { memberColorStyle } from "#/lib/member-colors";
-import { notifyError, notifySuccess } from "#/lib/notify";
+import { notifyError } from "#/lib/notify";
 import { ExpenseIconBadge } from "./expense-form";
 import type { ExpenseEntry } from "./expense-form";
 import { FIELD_SUFFIX_CLASS, PICKER_TRIGGER_CLASS } from "./field-styles";
+import { useRemoveExpenseWithUndo } from "./use-remove-expense";
 
 export function SplitBar({
   rows,
@@ -398,7 +399,7 @@ function EditSettlementForm({
   onDone: () => void;
 }) {
   const updateSettlement = useMutation(api.expenses.updateSettlement);
-  const removeExpense = useMutation(api.expenses.remove);
+  const removeWithUndo = useRemoveExpenseWithUndo();
   const live = useIsLive();
 
   const fromId = useId();
@@ -488,11 +489,7 @@ function EditSettlementForm({
   const onDelete = async () => {
     setPending(true);
     try {
-      await removeExpense({ expenseId: settlement._id });
-      notifySuccess(m.expenses.removedSettlement);
-      onDone();
-    } catch (error) {
-      notifyError(error);
+      if (await removeWithUndo(settlement)) onDone();
     } finally {
       setPending(false);
     }

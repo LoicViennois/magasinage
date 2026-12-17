@@ -18,7 +18,8 @@ import {
   useSessionPaginatedQuery,
 } from "#/features/offline/queries";
 import { locale, m } from "#/i18n";
-import { notifyError, notifySuccess } from "#/lib/notify";
+import { notifyError } from "#/lib/notify";
+import { useRemoveExpenseWithUndo } from "./use-remove-expense";
 import type { ExpenseEntry } from "./expense-form";
 import { SettlementFormModal } from "./expense-modals";
 
@@ -47,6 +48,7 @@ export function ReimbursementsPanel({ group }: { group: Group }) {
   const me = useCachedQuery(api.users.me);
   const settle = useMutation(api.expenses.settle);
   const removeExpense = useMutation(api.expenses.remove);
+  const removeWithUndo = useRemoveExpenseWithUndo();
   const live = useIsLive();
 
   const [settlingKey, setSettlingKey] = useState<string | null>(null);
@@ -104,13 +106,8 @@ export function ReimbursementsPanel({ group }: { group: Group }) {
     }
   };
 
-  const onRemoveSettlement = async (expenseId: Id<"expenses">) => {
-    try {
-      await removeExpense({ expenseId });
-      notifySuccess(m.expenses.removedSettlement);
-    } catch (error) {
-      notifyError(error);
-    }
+  const onRemoveSettlement = async (entry: ExpenseEntry) => {
+    await removeWithUndo(entry);
   };
 
   return (
@@ -258,7 +255,7 @@ export function ReimbursementsPanel({ group }: { group: Group }) {
                   innerClassName="min-h-14 justify-between gap-2 py-2 pr-3 pl-4"
                   surface="bg-card"
                   removeLabel={m.expenses.removeExpense(title)}
-                  onRemove={() => void onRemoveSettlement(entry._id)}
+                  onRemove={() => void onRemoveSettlement(entry)}
                 >
                   <button
                     type="button"
