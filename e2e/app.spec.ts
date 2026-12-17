@@ -2562,7 +2562,11 @@ test("stores appear dynamically on drag, reorder with items, and remember item s
   await expect(
     storeSection.getByRole("checkbox", { name: "Baguette" }),
   ).toBeVisible();
-  await expect(storeSection.locator('h3 [data-emoji="🥖"]')).toBeVisible();
+  await expect(
+    storeSection.getByRole("heading", { name: `${storeName} (1)` }),
+  ).toBeVisible();
+  // The title of a store in the list shows its name without its emoji.
+  await expect(storeSection.locator("h3 [data-emoji]")).toHaveCount(0);
   await expectNoA11yViolations(admin);
 });
 

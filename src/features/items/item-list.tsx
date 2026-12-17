@@ -860,7 +860,7 @@ function ActiveItems({
         },
       }}
     >
-      <div className="flex flex-col gap-2 sm:gap-3.5">
+      <div className="flex flex-col gap-3 sm:gap-4">
         {showUnstoredList && (
           <DroppableSortableList
             containerKey={UNSTORED_KEY}
@@ -875,39 +875,34 @@ function ActiveItems({
         )}
 
         {displayStores.map(({ store, items: storeItems }) => {
-          const headingId = `store-heading-${store._id}`;
           const listId = `store-items-${store._id}`;
           const expanded = !collapsedStores.has(store._id);
           return (
-            <section
+            <StoreSection
               key={store._id}
-              aria-labelledby={headingId}
-              className="space-y-1"
+              storeId={store._id}
+              name={store.name}
+              count={storeItems.length}
+              listId={listId}
+              expanded={expanded}
+              onToggle={() => toggleStore(store._id)}
+              dropEnabled={activeDragId !== null && !expanded}
+              highlighted={
+                dragPreview !== null &&
+                currentDragContainer === store._id &&
+                dragPreview.sourceContainer !== store._id
+              }
             >
-              <StoreHeader
-                storeId={store._id}
-                headingId={headingId}
-                listId={listId}
-                label={`${store.name} (${storeItems.length})`}
-                emoji={store.emoji}
-                expanded={expanded}
-                onToggle={() => toggleStore(store._id)}
-                dropEnabled={activeDragId !== null && !expanded}
-              />
               <DroppableSortableList
                 id={listId}
                 containerKey={store._id}
                 storeName={store.name}
                 items={storeItems}
                 hidden={!expanded}
-                highlighted={
-                  dragPreview !== null &&
-                  currentDragContainer === store._id &&
-                  dragPreview.sourceContainer !== store._id
-                }
+                bare
                 nextIds={nextIds}
               />
-            </section>
+            </StoreSection>
           );
         })}
 
@@ -983,66 +978,89 @@ function ActiveItems({
   );
 }
 
-function StoreHeader({
+/**
+ * A store is one card: a quiet title on a tinted band, its items below.
+ * Folded, the card is only its title, which then takes the drop of an item.
+ */
+function StoreSection({
   storeId,
-  headingId,
+  name,
+  count,
   listId,
-  label,
-  emoji,
   expanded,
   onToggle,
   dropEnabled,
+  highlighted,
+  children,
 }: {
   storeId: Id<"stores">;
-  headingId: string;
+  name: string;
+  count: number;
   listId: string;
-  label: string;
-  emoji: string;
   expanded: boolean;
   onToggle: () => void;
   dropEnabled: boolean;
+  highlighted: boolean;
+  children: React.ReactNode;
 }) {
-  // A collapsed store has no visible rows, so its title takes the drop.
+  const headingId = `store-heading-${storeId}`;
+  const label = `${name} (${count})`;
   const { setNodeRef, isOver } = useDroppable({
     id: storeDropId(storeId),
     disabled: !dropEnabled,
   });
   return (
-    <div
-      ref={setNodeRef}
-      data-collapsed-store-drop={dropEnabled ? label : undefined}
+    <section
+      aria-labelledby={headingId}
       className={cn(
-        "flex items-center gap-1 rounded-2xl pr-[calc(0.25rem+1px)] pl-[calc(1rem+1px)] transition-colors",
-        dropEnabled && "ring-2 ring-primary/20",
-        isOver && "bg-primary/10 ring-primary",
+        "overflow-hidden rounded-3xl border bg-card transition-colors",
+        (highlighted || dropEnabled) && "ring-2 ring-primary/20",
+        (highlighted || isOver) && "border-primary",
       )}
     >
-      <h3 id={headingId} className="min-w-0 flex-1">
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-controls={listId}
-          onClick={onToggle}
-          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg text-left outline-none hover:text-foreground/80 focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          <span className="flex min-w-0 items-center gap-2.5">
-            <EmojiGlyph emoji={emoji} />
-            <span className="lettering truncate text-lg">{label}</span>
-          </span>
-          <span
-            aria-hidden="true"
-            className="flex size-11 shrink-0 items-center justify-center text-muted-foreground"
+      <div
+        ref={setNodeRef}
+        data-collapsed-store-drop={dropEnabled ? label : undefined}
+        className={cn(
+          "flex items-center bg-tint pr-1 pl-4 transition-colors",
+          expanded && "border-b",
+          isOver && "bg-primary/10",
+        )}
+      >
+        <h3 id={headingId} className="min-w-0 flex-1">
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={listId}
+            onClick={onToggle}
+            className="group flex min-h-11 w-full items-center gap-2 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            <ChevronRight
-              className={cn(
-                "size-5 transition-transform",
-                expanded && "rotate-90",
-              )}
+            <span className="min-w-0 flex-1 truncate text-[0.8125rem] font-semibold tracking-wider text-muted-foreground uppercase group-hover:text-foreground">
+              {name}
+            </span>
+            {/* Read as "(n)", shown as a small pill. */}
+            <span className="sr-only">{` (${count})`}</span>
+            <span
+              aria-hidden="true"
+              data-count={count}
+              className="min-w-6 shrink-0 rounded-full bg-card px-2 py-0.5 text-center text-xs font-semibold text-muted-foreground tabular-nums before:content-[attr(data-count)]"
             />
-          </span>
-        </button>
-      </h3>
-    </div>
+            <span
+              aria-hidden="true"
+              className="-ml-2 flex size-11 shrink-0 items-center justify-center text-muted-foreground"
+            >
+              <ChevronRight
+                className={cn(
+                  "size-5 transition-transform",
+                  expanded && "rotate-90",
+                )}
+              />
+            </span>
+          </button>
+        </h3>
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -1053,6 +1071,7 @@ function DroppableSortableList({
   items,
   hidden = false,
   highlighted = false,
+  bare = false,
   nextIds,
 }: {
   id?: string;
@@ -1061,6 +1080,8 @@ function DroppableSortableList({
   items: Array<ListItem>;
   hidden?: boolean;
   highlighted?: boolean;
+  /** Inside a store's card, which draws the frame. */
+  bare?: boolean;
   nextIds: Map<Id<"items">, Id<"items"> | null>;
 }) {
   // Only act as a droppable when temporarily empty during a drag, so items can
@@ -1080,7 +1101,9 @@ function DroppableSortableList({
         id={id}
         hidden={hidden}
         className={cn(
-          "min-h-14 divide-y divide-dashed overflow-hidden rounded-3xl border bg-card transition-colors",
+          "min-h-14 divide-y divide-dashed",
+          !bare &&
+            "overflow-hidden rounded-3xl border bg-card transition-colors",
           highlighted && "border-primary ring-2 ring-primary/20",
         )}
       >
