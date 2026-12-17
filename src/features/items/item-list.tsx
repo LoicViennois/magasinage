@@ -107,20 +107,36 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
       )}
 
       {items.completed.length > 0 && (
-        <section aria-labelledby="completed-heading" className="space-y-2">
-          <div className="flex items-center gap-1 pr-[calc(0.25rem+1px)] pl-[calc(1rem+1px)]">
+        // Done items: same quiet title as a store, but a dashed card left
+        // on the page, with a check in front, so it never reads as a store.
+        <section
+          aria-labelledby="completed-heading"
+          className="overflow-hidden rounded-3xl border border-dashed border-input"
+        >
+          <div
+            className={cn(
+              "flex items-center pr-1 pl-4",
+              showCompleted && "border-b border-dashed border-input",
+            )}
+          >
             <h3
               id="completed-heading"
               onClick={() => setShowCompleted(!showCompleted)}
-              className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 select-none hover:text-foreground/80"
+              className="group flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 select-none"
             >
               <CircleCheck
                 aria-hidden="true"
-                className="size-5 shrink-0 text-muted-foreground"
+                className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
               />
-              <span className="lettering truncate text-lg">
-                {m.items.completedHeading(items.completed.length)}
+              <span className="min-w-0 flex-1 truncate text-[0.8125rem] font-semibold tracking-wider text-muted-foreground uppercase group-hover:text-foreground">
+                {m.items.completedLabel}
               </span>
+              <span className="sr-only">{` (${items.completed.length})`}</span>
+              <span
+                aria-hidden="true"
+                data-count={items.completed.length}
+                className="min-w-6 shrink-0 rounded-full bg-tint px-2 py-0.5 text-center text-xs font-semibold text-muted-foreground tabular-nums before:content-[attr(data-count)]"
+              />
             </h3>
             <Button
               variant="ghost"
@@ -150,11 +166,10 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
               />
             </button>
           </div>
-          {/* Done items stay on the page, off the white sheet. */}
           <ul
             id="completed-items"
             hidden={!showCompleted}
-            className="divide-y divide-dashed overflow-hidden rounded-3xl border border-dashed border-input"
+            className="divide-y divide-dashed"
           >
             {items.completed.map((item) => (
               <ItemRow key={item._id} item={item} surface="bg-background" />
