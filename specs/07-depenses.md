@@ -249,17 +249,18 @@ Scénario: L'👑 admin saisit une 🧾 dépense d'hier puis corrige sa date
 
 ## EXP-011 — Annuler la suppression d'une 🧾 _dépense_
 
-Juste après avoir supprimé une 🧾 _dépense_ ou un 🤝 _remboursement_, le
-🧑‍🤝‍🧑 _membre_ peut annuler la suppression : l'entrée revient à l'identique
-(libellé, emoji, montant, payeur, date et ⚖️ _répartition_) et les soldes et le
-total retrouvent leurs valeurs d'avant, pour tous les 🧑‍🤝‍🧑 _membres_ en temps
-réel.
+Juste après avoir supprimé une 🧾 _dépense_ ou un 🤝 _remboursement_, l'app
+propose au 🧑‍🤝‍🧑 _membre_ d'annuler la suppression pendant quelques secondes.
+S'il annule, l'entrée revient à l'identique (libellé, emoji, montant, payeur,
+date et ⚖️ _répartition_) et les soldes et le total retrouvent leurs valeurs
+d'avant, pour tous les 🧑‍🤝‍🧑 _membres_ en temps réel.
 
-- L'annulation reste possible pendant 10 minutes après la suppression ; au-delà,
-  la suppression est définitive (`NOT_FOUND`).
 - Une entrée ne peut être restaurée qu'une fois.
 - Seul un 🧑‍🤝‍🧑 _membre_ du 👥 _groupe_ peut annuler la suppression
   (`NOT_FOUND` sinon).
+- Une annulation qui parvient plus de 10 minutes après la suppression (par
+  exemple après une coupure de réseau) est refusée (`NOT_FOUND`) : la
+  suppression est alors définitive.
 
 ```gherkin
 Scénario: L'👑 admin supprime une 🧾 dépense puis annule
