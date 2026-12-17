@@ -3364,6 +3364,60 @@ test("amount splits preserve exact typed cents on add and edit @EXP-003", async 
   await expect(admin.getByText(/On vous doit 8\s*765,44\s*€/)).toBeVisible();
 });
 
+test("a deleted expense comes back for everyone when the member taps Annuler @EXP-011", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Coloc");
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await copyInviteLink(admin);
+  const gus = await newUserPage(browser);
+  await open(gus, inviteLink);
+  await gus.getByLabel("Votre prénom").fill("Gus");
+  await gus.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await expect(admin.getByText("2 membres")).toBeVisible();
+
+  await admin.getByRole("tab", { name: "Comptes" }).click();
+  await gus.getByRole("tab", { name: "Comptes" }).click();
+  await admin.getByRole("button", { name: "Ajouter une dépense" }).click();
+  const sheet = admin.getByRole("dialog", { name: "Ajouter une dépense" });
+  await sheet.getByLabel("Libellé", { exact: true }).fill("Courses");
+  await sheet.getByLabel("Montant").fill("40");
+  await sheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(sheet).toBeHidden();
+  const gusRow = gus.getByRole("button", {
+    name: /Voir le détail de « Courses »/,
+  });
+  await expect(gusRow).toBeVisible();
+  await expect(gus.getByText("Vous devez 20,00 €")).toBeVisible();
+
+  // The admin deletes it (the trash behind the swiped row, as the keyboard
+  // reaches it): it is gone for Gus too.
+  const trash = admin.getByRole("button", { name: "Supprimer « Courses »" });
+  await trash.focus();
+  await trash.click();
+  await expect(gusRow).toBeHidden();
+  await expect(gus.getByText("Vous devez 20,00 €")).toBeHidden();
+
+  // Annuler brings it back as it was, for everyone.
+  await admin.getByRole("button", { name: "Annuler" }).dblclick();
+  await expect(admin.getByText("« Courses » supprimée")).toBeHidden();
+  await expect(gusRow).toBeVisible();
+  await expect(gusRow.getByText("40,00 €")).toBeVisible();
+  await expect(gus.getByText("Vous devez 20,00 €")).toBeVisible();
+  await expect(admin.getByText("On vous doit 20,00 €")).toBeVisible();
+  // Only once, even on a double tap.
+  await admin.waitForTimeout(500);
+  await expect(
+    admin.getByRole("button", { name: /Voir le détail de « Courses »/ }),
+  ).toHaveCount(1);
+  await expectNoA11yViolations(admin);
+});
+
 test("an expense preview shows its payer in their member color and its date, and the split only in the detail", async ({
   browser,
 }) => {

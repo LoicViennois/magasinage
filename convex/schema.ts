@@ -177,6 +177,21 @@ export default defineSchema({
     .index("by_groupId_and_paidAt", ["groupId", "paidAt"])
     .index("by_groupId_and_kind_and_paidAt", ["groupId", "kind", "paidAt"]),
 
+  // Expenses and reimbursements just removed, kept for a few minutes so the
+  // removal can be undone (EXP-011), then purged.
+  removedExpenses: defineTable({
+    groupId: v.id("groups"),
+    kind: expenseKindValidator,
+    label: v.string(),
+    amountMinor: v.number(),
+    paidBy: v.id("users"),
+    splitMode: expenseSplitModeValidator,
+    splits: v.array(expenseSplitValidator),
+    paidAt: v.number(),
+    createdBy: v.id("users"),
+    emoji: v.optional(v.string()),
+  }).index("by_groupId", ["groupId"]),
+
   // Incrementally maintained totals for a group's shared expenses.
   expenseTotals: defineTable({
     groupId: v.id("groups"),

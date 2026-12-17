@@ -246,3 +246,28 @@ Scénario: L'👑 admin saisit une 🧾 dépense d'hier puis corrige sa date
   Alors Gus voit "Courses" datée d'il y a une semaine
   Et le total des 🧾 dépenses reste 40,00 €
 ```
+
+## EXP-011 — Annuler la suppression d'une 🧾 _dépense_
+
+Juste après avoir supprimé une 🧾 _dépense_ ou un 🤝 _remboursement_, l'app
+propose au 🧑‍🤝‍🧑 _membre_ d'annuler la suppression pendant quelques secondes.
+S'il annule, l'entrée revient à l'identique (libellé, emoji, montant, payeur,
+date et ⚖️ _répartition_) et les soldes et le total retrouvent leurs valeurs
+d'avant, pour tous les 🧑‍🤝‍🧑 _membres_ en temps réel.
+
+- Une entrée ne peut être restaurée qu'une fois.
+- Seul un 🧑‍🤝‍🧑 _membre_ du 👥 _groupe_ peut annuler la suppression
+  (`NOT_FOUND` sinon).
+- Une annulation qui parvient plus de 10 minutes après la suppression (par
+  exemple après une coupure de réseau) est refusée (`NOT_FOUND`) : la
+  suppression est alors définitive.
+
+```gherkin
+Scénario: L'👑 admin supprime une 🧾 dépense puis annule
+  Étant donné que l'👑 admin et Gus sont dans le 👥 groupe "Coloc"
+  Et que l'👑 admin a payé une 🧾 dépense "Courses" de 40,00 € partagée à 50/50
+  Quand l'👑 admin supprime la 🧾 dépense "Courses"
+  Et appuie sur "Annuler"
+  Alors Gus voit de nouveau "Courses" de 40,00 € dans l'onglet "Comptes"
+  Et le total des 🧾 dépenses vaut 40,00 €
+```

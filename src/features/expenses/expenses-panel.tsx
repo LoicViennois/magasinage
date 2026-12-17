@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
-import { useMutation } from "convex/react";
 import { ArrowRightLeft, ChevronRight, Plus, Receipt } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import { EXPENSES_PAGE_SIZE, formatMinorAmount } from "#convex/lib/expenseMath";
@@ -18,8 +17,8 @@ import {
 import { useIsMobile } from "#/hooks/use-mobile";
 import { locale, m } from "#/i18n";
 import { colorOfMember, memberColorStyle } from "#/lib/member-colors";
-import { notifyError, notifySuccess } from "#/lib/notify";
 import { ExpenseFormModal, ExpenseIconBadge } from "./expense-form";
+import { useRemoveExpenseWithUndo } from "./use-remove-expense";
 import type { ExpenseEntry } from "./expense-form";
 import { ExpenseDetailModal, SettlementFormModal } from "./expense-modals";
 
@@ -52,7 +51,7 @@ export function ExpensesPanel({ group }: { group: Group }) {
     { initialNumItems: EXPENSES_PAGE_SIZE },
   );
   const me = useCachedQuery(api.users.me);
-  const removeExpense = useMutation(api.expenses.remove);
+  const removeWithUndo = useRemoveExpenseWithUndo();
   const isPhone = useIsMobile();
   const live = useIsLive();
 
@@ -85,16 +84,7 @@ export function ExpensesPanel({ group }: { group: Group }) {
           : m.expenses.youAreSettled;
 
   const onRemoveEntry = async (entry: ExpenseEntry) => {
-    try {
-      await removeExpense({ expenseId: entry._id });
-      notifySuccess(
-        entry.kind === "settlement"
-          ? m.expenses.removedSettlement
-          : m.expenses.removedExpense(entry.label),
-      );
-    } catch (error) {
-      notifyError(error);
-    }
+    await removeWithUndo(entry);
   };
 
   return (

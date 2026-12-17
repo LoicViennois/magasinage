@@ -1,4 +1,4 @@
-import { describe, expect, inject, test } from "vitest";
+import { describe, expect, inject, test, vi } from "vitest";
 import { api } from "./_generated/api";
 import { EXPENSE_EMOJI_CATEGORIES, filterPlaceEmojis } from "./lib/placeEmoji";
 import { createUser, setup } from "./test.setup";
@@ -968,5 +968,88 @@ describe("expense emojis", () => {
       (entry) => entry.emoji,
     );
     expect(proposed).toContain("💸");
+  });
+
+  test("a removed expense or reimbursement can be restored as it was for 10 minutes, once, by members only @EXP-011", async () => {
+    vi.useFakeTimers();
+    try {
+      const { t, ana, bob, outsider, groupId } =
+        await setupGroupWithTwoMembers();
+      const DAY_MS = 24 * 60 * 60 * 1000;
+      const paidAt = Date.now() - DAY_MS;
+      const expenseId = await ana.as.mutation(api.expenses.add, {
+        groupId,
+        label: "Courses",
+        amountMinor: 4000,
+        paidBy: bob.userId,
+        emoji: "🍕",
+        paidAt,
+      });
+      const listPage = async () =>
+        (
+          await bob.as.query(api.expenses.list, {
+            groupId,
+            paginationOpts: { numItems: 500, cursor: null },
+          })
+        ).page;
+      const [original] = await listPage();
+      const before = await bob.as.query(api.expenses.overview, { groupId });
+
+      const removedId = await ana.as.mutation(api.expenses.remove, {
+        expenseId,
+      });
+      expect(await listPage()).toHaveLength(0);
+
+      // A non-member cannot restore it.
+      await expect(
+        outsider.as.mutation(api.expenses.restore, { removedId }),
+      ).rejects.toMatchObject(errorCode("NOT_FOUND"));
+
+      // Bob restores it: same entry, same totals and balances.
+      await bob.as.mutation(api.expenses.restore, { removedId });
+      const [restored] = await listPage();
+      const { _id: _a, _creationTime: _b, ...originalFields } = original;
+      const { _id: _c, _creationTime: _d, ...restoredFields } = restored;
+      expect(restoredFields).toEqual(originalFields);
+      expect(await bob.as.query(api.expenses.overview, { groupId })).toEqual(
+        before,
+      );
+
+      // Only once.
+      await expect(
+        ana.as.mutation(api.expenses.restore, { removedId }),
+      ).rejects.toMatchObject(errorCode("NOT_FOUND"));
+
+      // A reimbursement too.
+      const settlementId = await bob.as.mutation(api.expenses.settle, {
+        groupId,
+        fromUserId: ana.userId,
+        toUserId: bob.userId,
+        amountMinor: 2000,
+      });
+      const settled = await ana.as.query(api.expenses.overview, { groupId });
+      const removedSettlement = await ana.as.mutation(api.expenses.remove, {
+        expenseId: settlementId,
+      });
+      await ana.as.mutation(api.expenses.restore, {
+        removedId: removedSettlement,
+      });
+      expect(await ana.as.query(api.expenses.overview, { groupId })).toEqual(
+        settled,
+      );
+
+      // After 10 minutes, the removal is final.
+      const [latest] = await listPage();
+      const lateId = await ana.as.mutation(api.expenses.remove, {
+        expenseId: latest._id,
+      });
+      vi.advanceTimersByTime(10 * 60 * 1000 + 1);
+      await t.finishInProgressScheduledFunctions();
+      await expect(
+        ana.as.mutation(api.expenses.restore, { removedId: lateId }),
+      ).rejects.toMatchObject(errorCode("NOT_FOUND"));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
