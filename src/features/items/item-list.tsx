@@ -132,11 +132,6 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
                 {m.items.completedLabel}
               </span>
               <span className="sr-only">{` (${items.completed.length})`}</span>
-              <span
-                aria-hidden="true"
-                data-count={items.completed.length}
-                className="min-w-6 shrink-0 rounded-full bg-tint px-2 py-0.5 text-center text-xs font-semibold text-muted-foreground tabular-nums before:content-[attr(data-count)]"
-              />
             </h3>
             <Button
               variant="ghost"
@@ -149,6 +144,13 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
             >
               <Trash2 aria-hidden="true" />
             </Button>
+            {/* After the trash, so the count lines up with those of stores. */}
+            <span
+              aria-hidden="true"
+              data-count={items.completed.length}
+              onClick={() => setShowCompleted(!showCompleted)}
+              className="min-w-6 shrink-0 cursor-pointer rounded-full bg-tint px-2 py-0.5 text-center text-xs font-semibold text-muted-foreground tabular-nums select-none before:content-[attr(data-count)]"
+            />
             <button
               type="button"
               aria-expanded={showCompleted}
