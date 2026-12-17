@@ -231,6 +231,7 @@ export const fr: Messages = {
     addTitle: "Ajouter un élément",
     add: "Ajouter",
     empty: "La liste est vide.",
+    completedLabel: "Fait",
     completedHeading: (count: number) => `Fait (${count})`,
     clearCompleted: "Effacer les éléments faits",
     markDone: (text: string) => `Marquer « ${text} » comme fait`,

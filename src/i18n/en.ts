@@ -225,6 +225,7 @@ export const en = {
     addTitle: "Add an item",
     add: "Add",
     empty: "Nothing on the list.",
+    completedLabel: "Done",
     completedHeading: (count: number) => `Done (${count})`,
     clearCompleted: "Clear done items",
     markDone: (text: string) => `Mark “${text}” as done`,

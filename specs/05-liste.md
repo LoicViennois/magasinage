@@ -273,8 +273,9 @@ Scénario: Gus dépose le beurre sur la boulangerie repliée
 
 ## MAG-005 — Un 🏪 _magasin_ a un emoji, par défaut ou choisi
 
-Chaque 🏪 _magasin_ porte un emoji, affiché devant son nom dans la
-📝 _liste_ et dans la gestion des 🏪 _magasins_.
+Chaque 🏪 _magasin_ porte un emoji, affiché devant son nom dans la gestion
+des 🏪 _magasins_. Dans la 📝 _liste_, le titre d'un 🏪 _magasin_ montre son nom
+sans son emoji.
 
 - À la création d'un 🏪 _magasin_, le 🧑‍🤝‍🧑 _membre_ peut choisir son emoji. Sans
   choix, l'app attribue l'emoji le plus proche qu'elle connaît d'après le nom
