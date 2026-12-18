@@ -458,6 +458,207 @@ describe("items", () => {
       ana.as.mutation(api.items.add, { groupId, text: "Le 501e" }),
     ).rejects.toEqual(errorCode("CONFLICT"));
   });
+
+  describe("done items order", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    test("done items are ordered by done datetime, last checked on top @ITM-005", async () => {
+      vi.setSystemTime(new Date("2026-12-18T10:00:00Z"));
+      const t = setup();
+      const ana = await createUser(t, "Ana");
+      const bob = await createUser(t, "Bob");
+      const eve = await createUser(t, "Eve");
+      const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
+      const { token } = await ana.as.mutation(api.invitations.create, {
+        groupId,
+      });
+      await bob.as.mutation(api.invitations.accept, { token });
+
+      const lait = await ana.as.mutation(api.items.add, {
+        groupId,
+        text: "Lait",
+      });
+      const pain = await ana.as.mutation(api.items.add, {
+        groupId,
+        text: "Pain",
+      });
+      const oeufs = await ana.as.mutation(api.items.add, {
+        groupId,
+        text: "Œufs",
+      });
+
+      await expect(
+        eve.as.mutation(api.items.setCompleted, {
+          itemId: lait,
+          completed: true,
+        }),
+      ).rejects.toEqual(errorCode("NOT_FOUND"));
+
+      vi.advanceTimersByTime(1000);
+      await bob.as.mutation(api.items.setCompleted, {
+        itemId: oeufs,
+        completed: true,
+      });
+      vi.advanceTimersByTime(1000);
+      await ana.as.mutation(api.items.setCompleted, {
+        itemId: lait,
+        completed: true,
+      });
+      vi.advanceTimersByTime(1000);
+      await bob.as.mutation(api.items.setCompleted, {
+        itemId: pain,
+        completed: true,
+      });
+
+      const anaList = await ana.as.query(api.items.list, { groupId });
+      const bobList = await bob.as.query(api.items.list, { groupId });
+      expect(anaList.completed.map((i) => i.text)).toEqual([
+        "Pain",
+        "Lait",
+        "Œufs",
+      ]);
+      expect(bobList.completed.map((i) => i.text)).toEqual([
+        "Pain",
+        "Lait",
+        "Œufs",
+      ]);
+      expect(anaList.completed[0].completedAt).toBeGreaterThan(
+        anaList.completed[1].completedAt!,
+      );
+      expect(anaList.completed[1].completedAt).toBeGreaterThan(
+        anaList.completed[2].completedAt!,
+      );
+
+      // Unchecking clears completedAt; re-checking puts the item on top.
+      await bob.as.mutation(api.items.setCompleted, {
+        itemId: oeufs,
+        completed: false,
+      });
+      const afterUncheck = await ana.as.query(api.items.list, { groupId });
+      expect(afterUncheck.active.map((i) => i.text)).toEqual(["Œufs"]);
+      expect(afterUncheck.active[0].completedAt).toBeUndefined();
+      expect(afterUncheck.completed.map((i) => i.text)).toEqual([
+        "Pain",
+        "Lait",
+      ]);
+
+      vi.advanceTimersByTime(1000);
+      await bob.as.mutation(api.items.setCompleted, {
+        itemId: oeufs,
+        completed: true,
+      });
+      const afterRecheck = await ana.as.query(api.items.list, { groupId });
+      expect(afterRecheck.completed.map((i) => i.text)).toEqual([
+        "Œufs",
+        "Pain",
+        "Lait",
+      ]);
+
+      // Setting completed: true on an already-done item is idempotent.
+      const painCompletedAt = afterRecheck.completed.find(
+        (i) => i._id === pain,
+      )?.completedAt;
+      vi.advanceTimersByTime(1000);
+      await ana.as.mutation(api.items.setCompleted, {
+        itemId: pain,
+        completed: true,
+      });
+      const afterIdempotent = await ana.as.query(api.items.list, { groupId });
+      expect(afterIdempotent.completed.map((i) => i.text)).toEqual([
+        "Œufs",
+        "Pain",
+        "Lait",
+      ]);
+      expect(
+        afterIdempotent.completed.find((i) => i._id === pain)?.completedAt,
+      ).toBe(painCompletedAt);
+    });
+
+    test("done items checked within the same millisecond still keep last checked on top @ITM-005", async () => {
+      vi.setSystemTime(new Date("2026-12-18T10:00:00Z"));
+      const t = setup();
+      const ana = await createUser(t, "Ana");
+      const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
+
+      const lait = await ana.as.mutation(api.items.add, {
+        groupId,
+        text: "Lait",
+      });
+      const pain = await ana.as.mutation(api.items.add, {
+        groupId,
+        text: "Pain",
+      });
+      const oeufs = await ana.as.mutation(api.items.add, {
+        groupId,
+        text: "Œufs",
+      });
+
+      await ana.as.mutation(api.items.setCompleted, {
+        itemId: oeufs,
+        completed: true,
+      });
+      await ana.as.mutation(api.items.setCompleted, {
+        itemId: lait,
+        completed: true,
+      });
+      await ana.as.mutation(api.items.setCompleted, {
+        itemId: pain,
+        completed: true,
+      });
+
+      const list = await ana.as.query(api.items.list, { groupId });
+      expect(list.completed.map((i) => i.text)).toEqual([
+        "Pain",
+        "Lait",
+        "Œufs",
+      ]);
+    });
+
+    test("legacy done items without a done datetime appear after newly checked items @ITM-005", async () => {
+      vi.setSystemTime(new Date("2026-12-18T10:00:00Z"));
+      const t = setup();
+      const ana = await createUser(t, "Ana");
+      const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
+
+      await t.run(async (ctx) => {
+        await ctx.db.insert("items", {
+          groupId,
+          text: "Ancien 1",
+          completed: true,
+          createdBy: ana.userId,
+          order: 10,
+        });
+        await ctx.db.insert("items", {
+          groupId,
+          text: "Ancien 2",
+          completed: true,
+          createdBy: ana.userId,
+          order: 20,
+        });
+      });
+
+      const lait = await ana.as.mutation(api.items.add, {
+        groupId,
+        text: "Lait",
+      });
+      await ana.as.mutation(api.items.setCompleted, {
+        itemId: lait,
+        completed: true,
+      });
+
+      const list = await ana.as.query(api.items.list, { groupId });
+      expect(list.completed.map((i) => i.text)).toEqual([
+        "Lait",
+        "Ancien 2",
+        "Ancien 1",
+      ]);
+    });
+  });
 });
 
 describe("group deletion", () => {

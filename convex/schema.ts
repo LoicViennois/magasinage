@@ -102,11 +102,20 @@ export default defineSchema({
     emoji: v.optional(v.string()),
     // Optional store this item belongs to.
     storeId: v.optional(v.id("stores")),
-  }).index("by_groupId_and_completed_and_order", [
-    "groupId",
-    "completed",
-    "order",
-  ]),
+    // When the item was checked off. Items checked before this existed have
+    // none and sort after timestamped ones.
+    completedAt: v.optional(v.number()),
+  })
+    .index("by_groupId_and_completed_and_order", [
+      "groupId",
+      "completed",
+      "order",
+    ])
+    .index("by_groupId_and_completed_and_completedAt", [
+      "groupId",
+      "completed",
+      "completedAt",
+    ]),
 
   // Remembered buying order and store per group, updated when members manually
   // move items so re-added items return to their store and order.
