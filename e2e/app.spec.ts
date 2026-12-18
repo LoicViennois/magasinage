@@ -1840,6 +1840,11 @@ function itemsToDo(page: Page) {
     .filter({ has: page.getByRole("checkbox", { checked: false }) });
 }
 
+/** The done items of an open list (when unfolded), top to bottom. */
+function itemsDone(page: Page) {
+  return page.locator("#completed-items").getByRole("listitem");
+}
+
 /**
  * Removes an item. Its trash sits behind the row until a swipe or the
  * keyboard reveals it: focusing it slides the row open.
@@ -1954,6 +1959,55 @@ test("members reorder the list by its handles, and everyone sees the new order @
   await guest.getByRole("checkbox", { name: "Pain" }).click();
   await expect(itemsToDo(admin)).toHaveText(["Pain", "Oeufs", "Lait"]);
   await expectNoA11yViolations(guest);
+});
+
+test("done items are ordered with the last checked on top for everyone @ITM-005", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "FaitOrdre");
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "FaitOrdre" }),
+  ).toBeVisible();
+  await addItems(admin, "Lait", "Pain", "Œufs");
+
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await copyInviteLink(admin);
+  await admin.getByRole("tab", { name: "Liste" }).click();
+
+  const guest = await newUserPage(browser);
+  await open(guest, inviteLink);
+  await guest.getByLabel("Votre prénom").fill("Gus");
+  await guest.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await expect(itemsToDo(guest)).toHaveText(["Lait", "Pain", "Œufs"]);
+
+  // Gus checks items out of list order; wait for each count so the cross-off
+  // animation completes before the next check.
+  await guest.getByRole("checkbox", { name: "Œufs" }).click();
+  await expect(guest.getByRole("button", { name: "Fait (1)" })).toBeVisible();
+  await guest.getByRole("checkbox", { name: "Lait" }).click();
+  await expect(guest.getByRole("button", { name: "Fait (2)" })).toBeVisible();
+  await guest.getByRole("checkbox", { name: "Pain" }).click();
+  await expect(guest.getByRole("button", { name: "Fait (3)" })).toBeVisible();
+
+  await admin.getByRole("button", { name: "Fait (3)" }).click();
+  await expect(itemsDone(admin)).toHaveText(["Pain", "Lait", "Œufs"]);
+  await guest.getByRole("button", { name: "Fait (3)" }).click();
+  await expect(itemsDone(guest)).toHaveText(["Pain", "Lait", "Œufs"]);
+
+  // Unchecking and re-checking puts the item back on top of "Fait".
+  await guest.getByRole("checkbox", { name: "Œufs" }).click();
+  await expect(itemsToDo(guest)).toHaveText(["Œufs"]);
+  await expect(itemsDone(guest)).toHaveText(["Pain", "Lait"]);
+  await guest.getByRole("checkbox", { name: "Œufs" }).click();
+  await expect(guest.getByRole("button", { name: "Fait (3)" })).toBeVisible();
+  await expect(itemsDone(guest)).toHaveText(["Œufs", "Pain", "Lait"]);
+  await expect(itemsDone(admin)).toHaveText(["Œufs", "Pain", "Lait"]);
+  await expectNoA11yViolations(admin);
 });
 
 test("reordering by touch keeps the list tab open even with horizontal drift @ITM-004", async ({

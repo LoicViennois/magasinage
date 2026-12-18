@@ -431,6 +431,16 @@ function byListOrder(a: ListItem, b: ListItem) {
   return a._creationTime - b._creationTime;
 }
 
+/** Done order: most recently checked first; legacy items without a timestamp last. */
+function byCompletedAt(a: ListItem, b: ListItem) {
+  const timeA = a.completedAt ?? Number.NEGATIVE_INFINITY;
+  const timeB = b.completedAt ?? Number.NEGATIVE_INFINITY;
+  if (timeA !== timeB) {
+    return timeA > timeB ? -1 : 1;
+  }
+  return b._creationTime - a._creationTime;
+}
+
 /** Drags follow the finger up and down only. */
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
@@ -1189,7 +1199,7 @@ function DraggedRow({ item }: { item: ListItem }) {
   );
 }
 
-/** Puts the items to do back in list order, once an item comes back. */
+/** Keeps both lists in server order during optimistic updates. */
 function setItems(
   store: OptimisticLocalStore,
   args: ListArgs,
@@ -1197,7 +1207,7 @@ function setItems(
 ) {
   store.setQuery(api.items.list, args, {
     active: all.filter((i) => !i.completed).sort(byListOrder),
-    completed: all.filter((i) => i.completed),
+    completed: all.filter((i) => i.completed).sort(byCompletedAt),
   });
 }
 
@@ -1245,10 +1255,21 @@ function ItemRow({
         return;
       }
       const all = [...current.active, ...current.completed];
+      const latestCompletedAt = current.completed.reduce(
+        (max, i) => Math.max(max, i.completedAt ?? 0),
+        0,
+      );
+      const completedAt = completed
+        ? Math.max(Date.now(), latestCompletedAt + 1)
+        : undefined;
       setItems(
         store,
         args,
-        all.map((i) => (i._id === itemId ? { ...i, completed } : i)),
+        all.map((i) =>
+          i._id === itemId && i.completed !== completed
+            ? { ...i, completed, completedAt }
+            : i,
+        ),
       );
     },
   );

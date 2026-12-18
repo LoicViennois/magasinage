@@ -40,6 +40,7 @@ const itemValidator = v.object({
   order: v.optional(v.number()),
   emoji: v.optional(v.string()),
   storeId: v.optional(v.id("stores")),
+  completedAt: v.optional(v.number()),
 });
 
 const suggestionValidator = v.object({
@@ -514,7 +515,7 @@ export const list = authedQuery({
       activeItems(ctx, args.groupId),
       ctx.db
         .query("items")
-        .withIndex("by_groupId_and_completed_and_order", (q) =>
+        .withIndex("by_groupId_and_completed_and_completedAt", (q) =>
           q.eq("groupId", args.groupId).eq("completed", true),
         )
         .order("desc")
@@ -834,8 +835,29 @@ export const setCompleted = authedMutation({
   args: { itemId: v.id("items"), completed: v.boolean() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    await getItemForMember(ctx, args.itemId, ctx.user);
-    await ctx.db.patch("items", args.itemId, { completed: args.completed });
+    const item = await getItemForMember(ctx, args.itemId, ctx.user);
+    if (args.completed === item.completed) {
+      return null;
+    }
+    let completedAt: number | undefined;
+    if (args.completed) {
+      const latest = await ctx.db
+        .query("items")
+        .withIndex("by_groupId_and_completed_and_completedAt", (q) =>
+          q.eq("groupId", item.groupId).eq("completed", true),
+        )
+        .order("desc")
+        .first();
+      const now = Date.now();
+      completedAt =
+        latest?.completedAt !== undefined
+          ? Math.max(now, latest.completedAt + 1)
+          : now;
+    }
+    await ctx.db.patch("items", args.itemId, {
+      completed: args.completed,
+      completedAt,
+    });
     return null;
   },
 });

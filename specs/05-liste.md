@@ -43,6 +43,24 @@ Scénario: Gus remonte le pain, l'👑 admin le voit
   Alors l'👑 admin voit "Pain" puis "Lait" sans recharger la page
 ```
 
+## ITM-005 — Les 🛒 _éléments_ faits sont triés du dernier coché au plus ancien
+
+Dans la section « Fait », les 🛒 _éléments_ cochés apparaissent par date et
+heure de coche décroissantes : le dernier 🛒 _élément_ coché est tout en haut,
+pour tout le 👥 _groupe_ en temps réel.
+
+- Décocher puis recocher un 🛒 _élément_ le place en haut de « Fait ».
+- Les 🛒 _éléments_ cochés avant que la date de coche soit enregistrée restent
+  affichés en bas de « Fait ».
+
+```gherkin
+Scénario: Le dernier 🛒 élément coché apparaît en haut de « Fait »
+  Étant donné que l'👑 admin et Gus sont dans le 👥 groupe "Famille"
+  Et que la 📝 liste contient "Lait", "Pain" puis "Œufs"
+  Quand Gus coche "Œufs", puis "Lait", puis "Pain"
+  Alors l'👑 admin voit dans "Fait (3)" l'ordre "Pain", "Lait", puis "Œufs" sans recharger la page
+```
+
 ## ORD-001 — Retenir l'ordre des 🛒 _éléments_
 
 Quand un 🧑‍🤝‍🧑 _membre_ déplace manuellement un 🛒 _élément_ par rapport aux
