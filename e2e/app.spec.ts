@@ -2160,6 +2160,42 @@ test("a checked item is crossed off where it stands, then moves to the done list
   await expect(itemsToDo(admin)).toHaveText(["Pain"]);
 });
 
+test("a member renames an item by sliding it right or from the keyboard, and everyone sees it @ITM-006 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Coquilles");
+  await addItems(admin, "Lai", "Pain");
+  const viewer = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(viewer, admin.url());
+
+  // A finger slides the row to the right: the name opens in place.
+  const row = await itemsToDo(admin).first().boundingBox();
+  if (!row) throw new Error("no row");
+  await swipe(
+    admin,
+    row.y + row.height / 2,
+    row.x + 70,
+    row.x + 70 + row.width / 2,
+  );
+  const field = admin.getByRole("textbox", { name: "Nouveau nom" });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("Lai");
+  await expectNoA11yViolations(admin);
+  await field.fill("Lait");
+  await field.press("Enter");
+  await expect(itemsToDo(viewer)).toHaveText([/Lait/, /Pain/]);
+
+  // With the keyboard: the edit button behind the row, then Escape gives up.
+  const edit = admin.getByRole("button", { name: "Renommer « Pain »" });
+  await edit.focus();
+  await edit.press("Enter");
+  await field.fill("Brioche");
+  await field.press("Escape");
+  await expect(itemsToDo(admin)).toHaveText([/Lait/, /Pain/]);
+});
+
 test("re-added items return to their manually sorted order @ORD-001", async ({
   browser,
 }) => {

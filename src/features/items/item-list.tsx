@@ -31,12 +31,14 @@ import { cn } from "cn";
 import { useMutation } from "convex/react";
 import type { OptimisticLocalStore } from "convex/browser";
 import {
+  Check,
   ChevronRight,
   CircleCheck,
   Plus,
   ShoppingBasket,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import { setLastCheckedStore } from "#/features/expenses/last-checked-store";
@@ -1256,7 +1258,8 @@ const CROSS_OFF_MS = 320;
 
 /**
  * An item row: its label picks the row up, its round checkbox is on the right.
- * Sliding it to the left removes the item, with a toast to undo.
+ * Sliding it to the left removes the item, with a toast to undo; sliding it to
+ * the right renames it in place.
  */
 function ItemRow({
   item,
@@ -1329,6 +1332,45 @@ function ItemRow({
   const addItem = useMutation(api.items.add);
   const moveItem = useMutation(api.items.move);
   const setEmoji = useMutation(api.emojiCatalog.setEmoji);
+  const rename = useMutation(api.items.rename).withOptimisticUpdate(
+    (store, { itemId, text }) => {
+      const current = store.getQuery(api.items.list, args);
+      if (!current) {
+        return;
+      }
+      const renamed = (i: ListItem) => (i._id === itemId ? { ...i, text } : i);
+      store.setQuery(api.items.list, args, {
+        active: current.active.map(renamed),
+        completed: current.completed.map(renamed),
+      });
+    },
+  );
+  // The name being typed while the row is being renamed.
+  const [draft, setDraft] = useState<string | null>(null);
+  const editing = draft !== null;
+  // Back on the label once the field closes, for the keyboard.
+  const label = useRef<HTMLDivElement>(null);
+  const refocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!editing && refocus.current) {
+      refocus.current = false;
+      label.current?.focus();
+    }
+  }, [editing]);
+  const closeEditor = () => {
+    refocus.current = true;
+    setDraft(null);
+  };
+  const saveName = () => {
+    const text = draft?.trim();
+    if (!text) {
+      return;
+    }
+    closeEditor();
+    if (text !== item.text) {
+      void rename({ itemId: item._id, text }).catch(notifyError);
+    }
+  };
   // Guests can use the list but not change its emojis.
   const me = useCachedQuery(api.users.me);
 
@@ -1411,9 +1453,12 @@ function ItemRow({
       innerClassName="pl-4 pr-1"
       surface={surface}
       dragging={dragging}
-      draggable={dragZone !== undefined}
+      draggable={dragZone !== undefined && !editing}
+      disabled={editing}
       removeLabel={m.items.remove(item.text)}
       onRemove={removeWithUndo}
+      editLabel={m.items.rename(item.text)}
+      onEdit={() => setDraft(item.text)}
     >
       {/* Outside the drag zone: a tap changes the emoji, a long press on the
           label moves the row. */}
@@ -1439,37 +1484,98 @@ function ItemRow({
           }}
         />
       )}
-      <div
-        {...dragZone}
-        className={cn(
-          "flex min-h-14 min-w-0 flex-1 items-center rounded-lg py-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-          dragZone?.className,
-        )}
-      >
-        <span
-          className={
-            item.completed || crossing
-              ? "crossed-off truncate text-[1.0625rem] text-muted-foreground"
-              : "truncate text-[1.0625rem]"
-          }
+      {editing ? (
+        <form
+          data-no-swipe=""
+          onSubmit={(event) => {
+            event.preventDefault();
+            saveName();
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              closeEditor();
+            }
+          }}
+          className="flex min-h-14 min-w-0 flex-1 items-center gap-1 py-2 pr-1"
         >
-          {item.text}
-        </span>
-      </div>
-      <label
-        className={cn(
-          "flex size-12 shrink-0 items-center justify-center",
-          live && "cursor-pointer",
-        )}
-      >
-        <Checkbox
-          className="size-6 rounded-full border-2"
-          aria-label={item.text}
-          checked={item.completed || crossing}
-          disabled={!live}
-          onCheckedChange={check}
-        />
-      </label>
+          <Label htmlFor={`rename-${item._id}`} className="sr-only">
+            {m.items.renameLabel}
+          </Label>
+          <Input
+            id={`rename-${item._id}`}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            maxLength={200}
+            autoComplete="off"
+            enterKeyHint="done"
+            autoFocus
+            className="h-10 min-w-0 flex-1 text-[1.0625rem]"
+          />
+          <Button
+            type="submit"
+            variant="ghost"
+            size="icon"
+            className="size-11 shrink-0"
+            aria-label={m.common.save}
+            disabled={!live || !draft.trim()}
+          >
+            <Check aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-11 shrink-0 text-muted-foreground"
+            aria-label={m.common.cancel}
+            onClick={closeEditor}
+          >
+            <X aria-hidden="true" />
+          </Button>
+        </form>
+      ) : (
+        <>
+          <div
+            {...dragZone}
+            ref={(node) => {
+              label.current = node;
+              const zoneRef = dragZone?.ref;
+              if (typeof zoneRef === "function") {
+                zoneRef(node);
+              }
+            }}
+            tabIndex={dragZone?.tabIndex ?? -1}
+            className={cn(
+              "flex min-h-14 min-w-0 flex-1 items-center rounded-lg py-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              dragZone?.className,
+            )}
+          >
+            <span
+              className={
+                item.completed || crossing
+                  ? "crossed-off truncate text-[1.0625rem] text-muted-foreground"
+                  : "truncate text-[1.0625rem]"
+              }
+            >
+              {item.text}
+            </span>
+          </div>
+          <label
+            className={cn(
+              "flex size-12 shrink-0 items-center justify-center",
+              live && "cursor-pointer",
+            )}
+          >
+            <Checkbox
+              className="size-6 rounded-full border-2"
+              aria-label={item.text}
+              checked={item.completed || crossing}
+              disabled={!live}
+              onCheckedChange={check}
+            />
+          </label>
+        </>
+      )}
     </SwipeRow>
   );
 }
