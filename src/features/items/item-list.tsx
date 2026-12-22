@@ -7,7 +7,6 @@ import {
   MeasuringStrategy,
   MouseSensor,
   TouchSensor,
-  closestCenter,
   useDroppable,
   useSensor,
   useSensors,
@@ -64,6 +63,7 @@ import { toast } from "#/components/ui/toast";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
 import { notifyError, notifySuccess } from "#/lib/notify";
+import { DROP_BLOCK, hiddenBlockFirst } from "./drop-target";
 import { EmojiPicker, GuestEmojiButton } from "./emoji-picker";
 import { CreateStoreForItemDialog } from "./store-manager";
 import type { StoreEntry } from "./store-manager";
@@ -583,6 +583,9 @@ function ActiveItems({
   const args = { groupId };
   const [activeDragId, setActiveDragId] = useState<Id<"items"> | null>(null);
   const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
+  // Over a drop zone or a folded store, the preview keeps the item where it
+  // was: its card must then not look like the target.
+  const [overStoreDrop, setOverStoreDrop] = useState(false);
   const [collapsedStores, toggleStore] = useCollapsedStores();
   const [pendingNewStoreItem, setPendingNewStoreItem] = useState<{
     id: Id<"items">;
@@ -707,6 +710,7 @@ function ActiveItems({
 
   const onDragStart = ({ active }: DragStartEvent) => {
     buzz();
+    setOverStoreDrop(false);
     const itemId = active.id as Id<"items">;
     const item = itemById.get(itemId);
     const sourceContainer: ContainerKey =
@@ -728,7 +732,9 @@ function ActiveItems({
   };
 
   const onDragOver = ({ active, over }: DragOverEvent) => {
-    if (!over || parseStoreDrop(over.id)) {
+    const onStoreDrop = over !== null && parseStoreDrop(over.id) !== null;
+    setOverStoreDrop(onStoreDrop);
+    if (!over || onStoreDrop) {
       return;
     }
     setDragPreview((prev) => {
@@ -854,7 +860,7 @@ function ActiveItems({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCenter}
+      collisionDetection={hiddenBlockFirst}
       modifiers={[verticalOnly]}
       autoScroll={verticalAutoScroll}
       measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
@@ -901,6 +907,7 @@ function ActiveItems({
             containerKey={UNSTORED_KEY}
             items={displayUnstored}
             highlighted={
+              !overStoreDrop &&
               dragPreview !== null &&
               currentDragContainer === UNSTORED_KEY &&
               dragPreview.sourceContainer !== UNSTORED_KEY
@@ -923,6 +930,7 @@ function ActiveItems({
               onToggle={() => toggleStore(store._id)}
               dropEnabled={activeDragId !== null && !expanded}
               highlighted={
+                !overStoreDrop &&
                 dragPreview !== null &&
                 currentDragContainer === store._id &&
                 dragPreview.sourceContainer !== store._id
@@ -1045,6 +1053,7 @@ function StoreSection({
   });
   return (
     <section
+      {...DROP_BLOCK}
       aria-labelledby={headingId}
       className={cn(
         "overflow-hidden rounded-3xl border bg-card transition-colors",
@@ -1132,6 +1141,8 @@ function DroppableSortableList({
     >
       <ul
         ref={setNodeRef}
+        // A store's list is part of its card.
+        {...(!bare && DROP_BLOCK)}
         id={id}
         hidden={hidden}
         className={cn(
@@ -1169,6 +1180,7 @@ function EmptyStoreDropZone({
   return (
     <div
       ref={setNodeRef}
+      {...DROP_BLOCK}
       data-empty-store-drop={name}
       className={cn(
         "flex min-h-12 items-center justify-between gap-3 rounded-3xl border-2 border-dashed px-4 transition-colors",

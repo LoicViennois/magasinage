@@ -2557,7 +2557,7 @@ async function dragToStoreDropZone(
   expect(box).toBeTruthy();
   if (!box) return;
   const toX = box.x + box.width / 2;
-  const toY = box.y + box.height / 2;
+  let toY = box.y + box.height / 2;
   for (let step = 1; step <= 10; step++) {
     await touch(
       "touchMove",
@@ -2566,6 +2566,14 @@ async function dragToStoreDropZone(
     );
     await page.waitForTimeout(16);
   }
+  // Passing over a store can push the zones down: like a finger, aim where
+  // the zone is now.
+  await page.waitForTimeout(100);
+  const moved = await dropZone.boundingBox();
+  expect(moved).toBeTruthy();
+  if (!moved) return;
+  toY = moved.y + moved.height / 2;
+  await touch("touchMove", x + (toX - x), toY);
   await page.waitForTimeout(100);
   await touch("touchEnd", toX, toY);
   await cdp.detach();
@@ -3814,4 +3822,59 @@ test("group settings gather members, expenses, stores, and item catalog as sub-p
     "aria-selected",
     "true",
   );
+});
+
+test("an item dragged half over two stores goes to the upper one, the one it hides @MAG-004", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Magasin recouvert");
+  await addItems(admin, "Dessert");
+
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("link", { name: /Magasins/ }).click();
+  await addStores(admin, "Papeterie", "Primeur");
+  await admin.getByRole("link", { name: "Retour" }).click();
+  await admin.getByRole("tab", { name: "Liste" }).click();
+
+  const handle = admin.getByRole("button", { name: "Déplacer « Dessert »" });
+  const start = await handle.boundingBox();
+  expect(start).toBeTruthy();
+  if (!start) return;
+  const x = start.x + start.width / 2;
+  const y = start.y + start.height / 2;
+  const cdp = await admin.context().newCDPSession(admin);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", curY = y) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: type === "touchEnd" ? [] : [{ x, y: curY }],
+    });
+  await touch("touchStart");
+  // A finger rests a moment on a row before the row follows it.
+  await admin.waitForTimeout(400);
+  await touch("touchMove", y + 12);
+  const upper = admin.locator('[data-empty-store-drop="Papeterie"]');
+  const lower = admin.locator('[data-empty-store-drop="Primeur"]');
+  await expect(lower).toBeVisible();
+  // The zones slide in: measure them once they are still.
+  await admin.waitForTimeout(400);
+  const above = await upper.boundingBox();
+  const below = await lower.boundingBox();
+  expect(above && below).toBeTruthy();
+  if (!above || !below) return;
+  // The row covers both zones, its middle already just over the lower one.
+  const toY = (above.y + above.height + below.y) / 2 + 12;
+  for (let step = 1; step <= 10; step++) {
+    await touch("touchMove", y + 12 + ((toY - (y + 12)) * step) / 10);
+    await admin.waitForTimeout(16);
+  }
+  await admin.waitForTimeout(100);
+  await touch("touchEnd");
+
+  await expect(
+    admin
+      .getByRole("region", { name: "Papeterie" })
+      .getByRole("checkbox", { name: "Dessert" }),
+  ).toBeVisible();
 });
