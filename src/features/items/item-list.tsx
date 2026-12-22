@@ -34,6 +34,7 @@ import {
   Check,
   ChevronRight,
   CircleCheck,
+  Pencil,
   Plus,
   ShoppingBasket,
   Sparkles,
@@ -52,6 +53,11 @@ import { normalizeItemName } from "#convex/lib/itemText";
 import { RoutePending } from "#/components/app/route-status";
 import { Button } from "#/components/ui/button";
 import { Checkbox } from "#/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "#/components/ui/dropdown-menu";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { toast } from "#/components/ui/toast";
@@ -1258,8 +1264,8 @@ const CROSS_OFF_MS = 320;
 
 /**
  * An item row: its label picks the row up, its round checkbox is on the right.
- * Sliding it to the left removes the item, with a toast to undo; tapping its
- * name or sliding it to the right renames it in place.
+ * Tapping its name offers to rename or remove it; sliding it to the left
+ * removes it, with a toast to undo, and to the right renames it in place.
  */
 function ItemRow({
   item,
@@ -1348,6 +1354,15 @@ function ItemRow({
   // The name being typed while the row is being renamed.
   const [draft, setDraft] = useState<string | null>(null);
   const editing = draft !== null;
+  // A tap on the name offers what can be done with the item.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const name = useRef<HTMLSpanElement>(null);
+  // Renaming: the closing menu must leave the focus to the field.
+  const renaming = useRef(false);
+  const openMenu = () => {
+    renaming.current = false;
+    setMenuOpen(true);
+  };
   // Set at once when the field closes: a late blur must not save again.
   const open = useRef(false);
   const startEdit = () => {
@@ -1573,10 +1588,11 @@ function ItemRow({
               dragZone?.className,
             )}
           >
-            {/* A tap renames. On its own element, not the button that moves: a
-                screen reader activating "Move" must not rename. */}
+            {/* A tap opens the menu. On its own element, not the button that
+                moves: a screen reader activating "Move" must not open it. */}
             <span
-              onClick={live ? startEdit : undefined}
+              ref={name}
+              onClick={live ? openMenu : undefined}
               className="flex min-w-0 flex-1 items-center self-stretch"
             >
               <span
@@ -1590,6 +1606,33 @@ function ItemRow({
               </span>
             </span>
           </div>
+          <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+            <DropdownMenuContent
+              anchor={name}
+              aria-label={m.items.actions(item.text)}
+              finalFocus={() => !renaming.current}
+              className="w-48 rounded-2xl"
+            >
+              <DropdownMenuItem
+                className="min-h-12 gap-3 rounded-xl px-3 text-base"
+                onClick={() => {
+                  renaming.current = true;
+                  startEdit();
+                }}
+              >
+                <Pencil aria-hidden="true" />
+                {m.items.renameAction}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                variant="destructive"
+                className="min-h-12 gap-3 rounded-xl px-3 text-base"
+                onClick={removeWithUndo}
+              >
+                <Trash2 aria-hidden="true" />
+                {m.items.removeAction}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <label
             className={cn(
               "flex size-12 shrink-0 items-center justify-center",

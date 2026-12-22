@@ -2164,7 +2164,7 @@ test("a checked item is crossed off where it stands, then moves to the done list
   await expect(itemsToDo(admin)).toHaveText(["Pain"]);
 });
 
-test("a member renames an item by sliding it right or from the keyboard, and everyone sees it @ITM-006 @UI-002", async ({
+test("a member renames an item from its menu, a swipe or the keyboard, and everyone sees it @ITM-006 @UI-002", async ({
   browser,
 }) => {
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
@@ -2191,8 +2191,15 @@ test("a member renames an item by sliding it right or from the keyboard, and eve
   await field.press("Enter");
   await expect(itemsToDo(viewer)).toHaveText([/Lait/, /Pain/]);
 
-  // A tap on the name opens it too; tapping elsewhere saves.
+  // A tap on the name offers to rename or remove; tapping elsewhere saves.
+  const choose = async (item: string, action: string) => {
+    await admin.getByText(item, { exact: true }).tap();
+    await admin.getByRole("menuitem", { name: action }).tap();
+  };
   await admin.getByText("Lait", { exact: true }).tap();
+  await expect(admin.getByRole("menu")).toBeVisible();
+  await expectNoA11yViolations(admin);
+  await admin.getByRole("menuitem", { name: "Renommer" }).tap();
   await expect(field).toBeFocused();
   await field.fill("Lait soja");
   await admin.getByRole("heading", { name: "Coquilles" }).tap();
@@ -2200,10 +2207,16 @@ test("a member renames an item by sliding it right or from the keyboard, and eve
   await expect(itemsToDo(viewer)).toHaveText([/Lait soja/, /Pain/]);
 
   // Cancel gives up, without saving on the way.
-  await admin.getByText("Lait soja", { exact: true }).tap();
+  await choose("Lait soja", "Renommer");
   await field.fill("Vin");
   await admin.getByRole("button", { name: "Annuler", exact: true }).tap();
   await expect(itemsToDo(admin)).toHaveText([/Lait soja/, /Pain/]);
+
+  // Removing from the menu offers to undo, like the swipe.
+  await choose("Pain", "Supprimer");
+  await expect(itemsToDo(viewer)).toHaveText([/Lait soja/]);
+  await admin.getByRole("button", { name: "Annuler", exact: true }).tap();
+  await expect(itemsToDo(viewer)).toHaveText([/Lait soja/, /Pain/]);
 
   // With the keyboard: the edit button behind the row, then Escape gives up.
   const edit = admin.getByRole("button", { name: "Renommer « Pain »" });

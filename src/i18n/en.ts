@@ -234,6 +234,9 @@ export const en = {
     undo: "Undo",
     rename: (text: string) => `Rename “${text}”`,
     renameLabel: "New name",
+    actions: (text: string) => `Actions for “${text}”`,
+    renameAction: "Rename",
+    removeAction: "Delete",
     move: (text: string) => `Move “${text}”`,
     moveInstructions:
       "To move an item, press Space or Enter, then the up and down arrows. Press Space or Enter again to drop it, or Escape to cancel.",
