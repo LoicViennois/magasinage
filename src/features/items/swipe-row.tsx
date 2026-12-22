@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { cn } from "cn";
-import { Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useIsLive } from "#/features/offline/queries";
 import { Button } from "#/components/ui/button";
 
@@ -12,14 +12,18 @@ const SWIPE_SLOP_PX = 8;
 const REMOVE_SHARE = 0.4;
 /** Or a flick faster than this (px per ms), once past a short distance. */
 const REMOVE_FLICK = 0.6;
+/** A row slid to the right past this share of its width opens for editing. */
+const EDIT_SHARE = 0.25;
 /** How long the row takes to leave, in ms. */
 const LEAVE_MS = 160;
 
 /**
  * A row that slides to the left under a finger over a red background; let go
  * past 40% of the width (or with a flick) and `onRemove` runs. Short of that,
- * the row springs back. The trash button stays behind the row for the
- * keyboard and screen readers: focusing it slides the row a little open.
+ * the row springs back. With `onEdit`, it also slides to the right: let go
+ * past 25% of the width (or with a flick) and it springs back and opens for
+ * editing. The trash (and edit) buttons stay behind the row for the keyboard
+ * and screen readers: focusing one slides the row a little open.
  */
 export function SwipeRow({
   as: Tag = "li",
@@ -34,6 +38,8 @@ export function SwipeRow({
   disabled = false,
   removeLabel,
   onRemove,
+  editLabel,
+  onEdit,
   children,
 }: {
   as?: "li" | "div";
@@ -54,6 +60,9 @@ export function SwipeRow({
   disabled?: boolean;
   removeLabel: string;
   onRemove: () => void;
+  editLabel?: string;
+  /** Called from the pointer or click event, so it can open the keyboard. */
+  onEdit?: () => void;
   children: React.ReactNode;
 }) {
   const live = useIsLive();
@@ -62,7 +71,8 @@ export function SwipeRow({
   // While a finger drags the row, or the row leaves: how far it has slid.
   const [sliding, setSliding] = useState<number | null>(null);
   const [leaving, setLeaving] = useState(false);
-  const [focused, setFocused] = useState(false);
+  // The side whose button the keyboard is on: -1 trash, 1 edit.
+  const [focused, setFocused] = useState<-1 | 0 | 1>(0);
   const swipe = useRef<{
     id: number;
     x: number;
@@ -111,15 +121,16 @@ export function SwipeRow({
       if (Math.abs(dx) < SWIPE_SLOP_PX && Math.abs(dy) < SWIPE_SLOP_PX) {
         return;
       }
-      // Mostly up or down, the page scrolls; to the right, the row stays.
-      if (Math.abs(dy) >= Math.abs(dx) || dx > 0) {
+      // Mostly up or down, the page scrolls; without an edit, the row does
+      // not go right.
+      if (Math.abs(dy) >= Math.abs(dx) || (dx > 0 && !onEdit)) {
         swipe.current = undefined;
         return;
       }
       s.swiping = true;
       event.currentTarget.setPointerCapture(event.pointerId);
     }
-    const position = Math.min(0, Math.max(-s.width, dx));
+    const position = Math.min(onEdit ? s.width : 0, Math.max(-s.width, dx));
     const elapsed = event.timeStamp - s.lastTime;
     if (elapsed > 0) {
       s.velocity = (position - s.last) / elapsed;
@@ -141,6 +152,18 @@ export function SwipeRow({
     justSwiped.current = true;
     setTimeout(() => (justSwiped.current = false), 0);
     const position = sliding ?? 0;
+    if (
+      onEdit &&
+      event.type === "pointerup" &&
+      (position > s.width * EDIT_SHARE ||
+        (s.velocity > REMOVE_FLICK && position > SWIPE_SLOP_PX * 4))
+    ) {
+      setSliding(null);
+      // Now, not after the animation: a phone only opens its keyboard for a
+      // field focused while the finger's event is handled.
+      onEdit();
+      return;
+    }
     const far =
       event.type === "pointerup" && position < -s.width * REMOVE_SHARE;
     const flick =
@@ -157,7 +180,7 @@ export function SwipeRow({
     setTimeout(onRemove, LEAVE_MS);
   };
 
-  const offset = sliding ?? (focused && enabled ? -REVEAL_PX : 0);
+  const offset = sliding ?? (enabled ? focused * REVEAL_PX : 0);
 
   return (
     <Tag
@@ -205,12 +228,38 @@ export function SwipeRow({
       >
         {children}
       </div>
+      {/* The green under a row slid right, and edit for the keyboard. */}
+      {onEdit && (
+        <div
+          className={cn(
+            "absolute inset-0 z-0 flex items-center justify-start bg-primary text-primary-foreground",
+            offset <= 0 && "pointer-events-none opacity-0",
+          )}
+        >
+          <Button
+            variant="ghost"
+            aria-label={editLabel}
+            title={editLabel}
+            className="h-full rounded-none text-inherit hover:bg-transparent hover:text-inherit"
+            style={{ width: REVEAL_PX }}
+            disabled={!enabled}
+            onFocus={() => setFocused(1)}
+            onBlur={() => setFocused(0)}
+            onClick={() => {
+              setFocused(0);
+              onEdit();
+            }}
+          >
+            <Pencil aria-hidden="true" className="size-6" />
+          </Button>
+        </div>
+      )}
       {/* The red under the row, and the trash for the keyboard. */}
       <div
         className={cn(
           "absolute inset-0 z-0 flex items-center justify-end bg-destructive text-white dark:text-neutral-900",
           // Hidden at rest, so no red fringe shows at the rounded corners.
-          offset === 0 && !leaving && "pointer-events-none opacity-0",
+          offset >= 0 && !leaving && "pointer-events-none opacity-0",
         )}
       >
         <Button
@@ -221,8 +270,8 @@ export function SwipeRow({
           style={{ width: REVEAL_PX }}
           disabled={!enabled}
           // Reached with the keyboard, the trash slides into view.
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onFocus={() => setFocused(-1)}
+          onBlur={() => setFocused(0)}
           onClick={onRemove}
         >
           <Trash2 aria-hidden="true" className="size-6" />

@@ -831,6 +831,81 @@ export const add = authedMutation({
   },
 });
 
+/**
+ * A rename is a correction: the new name joins the group's history, and a name
+ * added only once (a typo) is forgotten, leaving its remembered store and
+ * place to the new one.
+ */
+async function correctItemHistory(
+  ctx: MutationCtx,
+  item: Doc<"items">,
+  text: string,
+) {
+  const { groupId } = item;
+  const oldKey = normalizeItemName(item.text);
+  const newKey = normalizeItemName(text);
+  const oldStat = await ctx.db
+    .query("itemStats")
+    .withIndex("by_groupId_and_normalizedText", (q) =>
+      q.eq("groupId", groupId).eq("normalizedText", oldKey),
+    )
+    .unique();
+
+  // Same name, written differently: only its spelling changes.
+  if (oldKey === newKey) {
+    if (oldStat) {
+      await ctx.db.patch("itemStats", oldStat._id, { text });
+    }
+    return;
+  }
+
+  if (oldStat && oldStat.count > 1) {
+    await ctx.db.patch("itemStats", oldStat._id, { count: oldStat.count - 1 });
+  } else if (oldStat) {
+    await ctx.db.delete("itemStats", oldStat._id);
+    const [oldOrder, newOrder] = await Promise.all(
+      [oldKey, newKey].map((key) =>
+        ctx.db
+          .query("itemOrders")
+          .withIndex("by_groupId_and_normalizedText", (q) =>
+            q.eq("groupId", groupId).eq("normalizedText", key),
+          )
+          .unique(),
+      ),
+    );
+    if (oldOrder && !newOrder) {
+      await ctx.db.patch("itemOrders", oldOrder._id, {
+        normalizedText: newKey,
+      });
+    }
+  }
+
+  const others = (await activeItems(ctx, groupId)).filter(
+    (i) => i._id !== item._id,
+  );
+  await recordItemHistory(ctx, groupId, text, others);
+}
+
+/** Renames an item, which keeps its place, store and state. */
+export const rename = authedMutation({
+  args: { itemId: v.id("items"), text: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const item = await getItemForMember(ctx, args.itemId, ctx.user);
+    await enforceRateLimit(ctx, "write", ctx.user._id);
+    const text = cleanText(args.text, "Item", { max: 200 });
+    if (text === item.text) {
+      return null;
+    }
+    await ctx.db.patch("items", item._id, {
+      text,
+      emoji: await resolveItemEmojiForAdd(ctx, item.groupId, text),
+    });
+    await correctItemHistory(ctx, item, text);
+    return null;
+  },
+});
+
 export const setCompleted = authedMutation({
   args: { itemId: v.id("items"), completed: v.boolean() },
   returns: v.null(),

@@ -2071,6 +2071,10 @@ test("resting a finger on an item picks it up with a buzz, and moving sooner sli
   expect(await admin.evaluate(() => Reflect.get(window, "buzzes"))).toEqual([
     10,
   ]);
+  // Picking a row up is not a tap: its name does not open.
+  await expect(
+    admin.getByRole("textbox", { name: "Nouveau nom" }),
+  ).toBeHidden();
 
   // Moving at once is no pick-up: the row slides, nothing is buzzed or moved.
   const row = await itemsToDo(admin).nth(1).boundingBox();
@@ -2158,6 +2162,69 @@ test("a checked item is crossed off where it stands, then moves to the done list
   await admin.getByRole("checkbox", { name: "Pain" }).click();
   await admin.clock.runFor(500);
   await expect(itemsToDo(admin)).toHaveText(["Pain"]);
+});
+
+test("a member renames an item from its menu, a swipe or the keyboard, and everyone sees it @ITM-006 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Coquilles");
+  await addItems(admin, "Lai", "Pain");
+  const viewer = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(viewer, admin.url());
+
+  // A finger slides the row to the right: the name opens in place.
+  const row = await itemsToDo(admin).first().boundingBox();
+  if (!row) throw new Error("no row");
+  await swipe(
+    admin,
+    row.y + row.height / 2,
+    row.x + 70,
+    row.x + 70 + row.width / 2,
+  );
+  const field = admin.getByRole("textbox", { name: "Nouveau nom" });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("Lai");
+  await expectNoA11yViolations(admin);
+  await field.fill("Lait");
+  await field.press("Enter");
+  await expect(itemsToDo(viewer)).toHaveText([/Lait/, /Pain/]);
+
+  // A tap on the name offers to rename or remove; tapping elsewhere saves.
+  const choose = async (item: string, action: string) => {
+    await admin.getByText(item, { exact: true }).tap();
+    await admin.getByRole("menuitem", { name: action }).tap();
+  };
+  await admin.getByText("Lait", { exact: true }).tap();
+  await expect(admin.getByRole("menu")).toBeVisible();
+  await expectNoA11yViolations(admin);
+  await admin.getByRole("menuitem", { name: "Renommer" }).tap();
+  await expect(field).toBeFocused();
+  await field.fill("Lait soja");
+  await admin.getByRole("heading", { name: "Coquilles" }).tap();
+  await expect(field).toBeHidden();
+  await expect(itemsToDo(viewer)).toHaveText([/Lait soja/, /Pain/]);
+
+  // Cancel gives up, without saving on the way.
+  await choose("Lait soja", "Renommer");
+  await field.fill("Vin");
+  await admin.getByRole("button", { name: "Annuler", exact: true }).tap();
+  await expect(itemsToDo(admin)).toHaveText([/Lait soja/, /Pain/]);
+
+  // Removing from the menu offers to undo, like the swipe.
+  await choose("Pain", "Supprimer");
+  await expect(itemsToDo(viewer)).toHaveText([/Lait soja/]);
+  await admin.getByRole("button", { name: "Annuler", exact: true }).tap();
+  await expect(itemsToDo(viewer)).toHaveText([/Lait soja/, /Pain/]);
+
+  // With the keyboard: the edit button behind the row, then Escape gives up.
+  const edit = admin.getByRole("button", { name: "Renommer « Pain »" });
+  await edit.focus();
+  await edit.press("Enter");
+  await field.fill("Brioche");
+  await field.press("Escape");
+  await expect(itemsToDo(admin)).toHaveText([/Lait soja/, /Pain/]);
 });
 
 test("re-added items return to their manually sorted order @ORD-001", async ({

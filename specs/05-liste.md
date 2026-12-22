@@ -61,6 +61,30 @@ Scénario: Le dernier 🛒 élément coché apparaît en haut de « Fait »
   Alors l'👑 admin voit dans "Fait (3)" l'ordre "Pain", "Lait", puis "Œufs" sans recharger la page
 ```
 
+## ITM-006 — Renommer un 🛒 _élément_
+
+Un 🧑‍🤝‍🧑 _membre_ peut renommer un 🛒 _élément_ de la 📝 _liste_, à faire ou
+fait. Le nouveau nom est partagé en temps réel avec le 👥 _groupe_.
+
+- Le 🛒 _élément_ garde sa place, son 🏪 _magasin_ et son état (à faire ou
+  fait). Son emoji suit le nouveau nom (EMJ-001, EMJ-005).
+- Le nom suit les mêmes règles qu'à l'ajout : il n'est pas vide et fait au plus
+  200 caractères.
+- Le 👥 _groupe_ retient le nouveau nom pour les propositions lors de l'ajout.
+  Un nom qui n'avait été ajouté qu'une fois, comme une faute de frappe, est
+  oublié : il n'est plus proposé, et son 🏪 _magasin_ et sa place retenus
+  passent au nouveau nom.
+- Une personne qui n'est pas 🧑‍🤝‍🧑 _membre_ du 👥 _groupe_ ne peut pas renommer
+  (`NOT_FOUND`).
+
+```gherkin
+Scénario: Gus corrige une faute de frappe, l'👑 admin le voit
+  Étant donné que l'👑 admin et Gus sont dans le 👥 groupe "Famille"
+  Et que la 📝 liste contient "Lai" puis "Pain"
+  Quand Gus renomme "Lai" en "Lait"
+  Alors l'👑 admin voit "Lait" puis "Pain" sans recharger la page
+```
+
 ## ORD-001 — Retenir l'ordre des 🛒 _éléments_
 
 Quand un 🧑‍🤝‍🧑 _membre_ déplace manuellement un 🛒 _élément_ par rapport aux

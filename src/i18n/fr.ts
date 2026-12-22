@@ -238,6 +238,11 @@ export const fr: Messages = {
     remove: (text: string) => `Retirer « ${text} »`,
     removed: (text: string) => `« ${text} » retiré`,
     undo: "Annuler",
+    rename: (text: string) => `Renommer « ${text} »`,
+    renameLabel: "Nouveau nom",
+    actions: (text: string) => `Actions pour « ${text} »`,
+    renameAction: "Renommer",
+    removeAction: "Supprimer",
     move: (text: string) => `Déplacer « ${text} »`,
     moveInstructions:
       "Pour déplacer un élément, appuyez sur Espace ou Entrée, puis sur les flèches haut et bas. Appuyez de nouveau sur Espace ou Entrée pour le déposer, ou sur Échap pour annuler.",

@@ -31,12 +31,15 @@ import { cn } from "cn";
 import { useMutation } from "convex/react";
 import type { OptimisticLocalStore } from "convex/browser";
 import {
+  Check,
   ChevronRight,
   CircleCheck,
+  Pencil,
   Plus,
   ShoppingBasket,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import { setLastCheckedStore } from "#/features/expenses/last-checked-store";
@@ -50,6 +53,11 @@ import { normalizeItemName } from "#convex/lib/itemText";
 import { RoutePending } from "#/components/app/route-status";
 import { Button } from "#/components/ui/button";
 import { Checkbox } from "#/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "#/components/ui/dropdown-menu";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { toast } from "#/components/ui/toast";
@@ -1256,7 +1264,8 @@ const CROSS_OFF_MS = 320;
 
 /**
  * An item row: its label picks the row up, its round checkbox is on the right.
- * Sliding it to the left removes the item, with a toast to undo.
+ * Tapping its name offers to rename or remove it; sliding it to the left
+ * removes it, with a toast to undo, and to the right renames it in place.
  */
 function ItemRow({
   item,
@@ -1329,6 +1338,61 @@ function ItemRow({
   const addItem = useMutation(api.items.add);
   const moveItem = useMutation(api.items.move);
   const setEmoji = useMutation(api.emojiCatalog.setEmoji);
+  const rename = useMutation(api.items.rename).withOptimisticUpdate(
+    (store, { itemId, text }) => {
+      const current = store.getQuery(api.items.list, args);
+      if (!current) {
+        return;
+      }
+      const renamed = (i: ListItem) => (i._id === itemId ? { ...i, text } : i);
+      store.setQuery(api.items.list, args, {
+        active: current.active.map(renamed),
+        completed: current.completed.map(renamed),
+      });
+    },
+  );
+  // The name being typed while the row is being renamed.
+  const [draft, setDraft] = useState<string | null>(null);
+  const editing = draft !== null;
+  // A tap on the name offers what can be done with the item.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const name = useRef<HTMLSpanElement>(null);
+  // Renaming: the closing menu must leave the focus to the field.
+  const renaming = useRef(false);
+  const openMenu = () => {
+    renaming.current = false;
+    setMenuOpen(true);
+  };
+  // Set at once when the field closes: a late blur must not save again.
+  const open = useRef(false);
+  const startEdit = () => {
+    open.current = true;
+    setDraft(item.text);
+  };
+  // Back on the label once the field closes, for the keyboard.
+  const label = useRef<HTMLDivElement>(null);
+  const refocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!editing && refocus.current) {
+      refocus.current = false;
+      label.current?.focus();
+    }
+  }, [editing]);
+  const closeEditor = (focusLabel = true) => {
+    open.current = false;
+    refocus.current = focusLabel;
+    setDraft(null);
+  };
+  const saveName = (focusLabel = true) => {
+    const text = draft?.trim();
+    if (!open.current || !text) {
+      return;
+    }
+    closeEditor(focusLabel);
+    if (text !== item.text) {
+      void rename({ itemId: item._id, text }).catch(notifyError);
+    }
+  };
   // Guests can use the list but not change its emojis.
   const me = useCachedQuery(api.users.me);
 
@@ -1411,9 +1475,12 @@ function ItemRow({
       innerClassName="pl-4 pr-1"
       surface={surface}
       dragging={dragging}
-      draggable={dragZone !== undefined}
+      draggable={dragZone !== undefined && !editing}
+      disabled={editing}
       removeLabel={m.items.remove(item.text)}
       onRemove={removeWithUndo}
+      editLabel={m.items.rename(item.text)}
+      onEdit={startEdit}
     >
       {/* Outside the drag zone: a tap changes the emoji, a long press on the
           label moves the row. */}
@@ -1439,37 +1506,149 @@ function ItemRow({
           }}
         />
       )}
-      <div
-        {...dragZone}
-        className={cn(
-          "flex min-h-14 min-w-0 flex-1 items-center rounded-lg py-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-          dragZone?.className,
-        )}
-      >
-        <span
-          className={
-            item.completed || crossing
-              ? "crossed-off truncate text-[1.0625rem] text-muted-foreground"
-              : "truncate text-[1.0625rem]"
-          }
+      {editing ? (
+        <form
+          data-no-swipe=""
+          onSubmit={(event) => {
+            event.preventDefault();
+            saveName();
+          }}
+          // Tapping elsewhere saves, so a stray tap leaves nothing open.
+          onBlur={(event) => {
+            if (event.currentTarget.contains(event.relatedTarget)) {
+              return;
+            }
+            if (live && draft.trim()) {
+              saveName(false);
+            } else if (open.current) {
+              closeEditor(false);
+            }
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              closeEditor();
+            }
+          }}
+          className="flex min-h-14 min-w-0 flex-1 items-center gap-1 py-2 pr-1"
         >
-          {item.text}
-        </span>
-      </div>
-      <label
-        className={cn(
-          "flex size-12 shrink-0 items-center justify-center",
-          live && "cursor-pointer",
-        )}
-      >
-        <Checkbox
-          className="size-6 rounded-full border-2"
-          aria-label={item.text}
-          checked={item.completed || crossing}
-          disabled={!live}
-          onCheckedChange={check}
-        />
-      </label>
+          <Label htmlFor={`rename-${item._id}`} className="sr-only">
+            {m.items.renameLabel}
+          </Label>
+          <Input
+            id={`rename-${item._id}`}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            maxLength={200}
+            autoComplete="off"
+            enterKeyHint="done"
+            autoFocus
+            className="h-10 min-w-0 flex-1 text-[1.0625rem]"
+          />
+          <Button
+            type="submit"
+            variant="ghost"
+            size="icon"
+            className="size-11 shrink-0"
+            aria-label={m.common.save}
+            disabled={!live || !draft.trim()}
+            // Keeps the focus in the field, so the press is not a blur.
+            onPointerDown={(event) => event.preventDefault()}
+            onMouseDown={(event) => event.preventDefault()}
+          >
+            <Check aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-11 shrink-0 text-muted-foreground"
+            aria-label={m.common.cancel}
+            onPointerDown={(event) => event.preventDefault()}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => closeEditor()}
+          >
+            <X aria-hidden="true" />
+          </Button>
+        </form>
+      ) : (
+        <>
+          <div
+            {...dragZone}
+            ref={(node) => {
+              label.current = node;
+              const zoneRef = dragZone?.ref;
+              if (typeof zoneRef === "function") {
+                zoneRef(node);
+              }
+            }}
+            tabIndex={dragZone?.tabIndex ?? -1}
+            className={cn(
+              "flex min-h-14 min-w-0 flex-1 items-center rounded-lg py-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              dragZone?.className,
+            )}
+          >
+            {/* A tap opens the menu. On its own element, not the button that
+                moves: a screen reader activating "Move" must not open it. */}
+            <span
+              ref={name}
+              onClick={live ? openMenu : undefined}
+              className="flex min-w-0 flex-1 items-center self-stretch"
+            >
+              <span
+                className={
+                  item.completed || crossing
+                    ? "crossed-off truncate text-[1.0625rem] text-muted-foreground"
+                    : "truncate text-[1.0625rem]"
+                }
+              >
+                {item.text}
+              </span>
+            </span>
+          </div>
+          <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+            <DropdownMenuContent
+              anchor={name}
+              aria-label={m.items.actions(item.text)}
+              finalFocus={() => !renaming.current}
+              className="w-48 rounded-2xl"
+            >
+              <DropdownMenuItem
+                className="min-h-12 gap-3 rounded-xl px-3 text-base"
+                onClick={() => {
+                  renaming.current = true;
+                  startEdit();
+                }}
+              >
+                <Pencil aria-hidden="true" />
+                {m.items.renameAction}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                variant="destructive"
+                className="min-h-12 gap-3 rounded-xl px-3 text-base"
+                onClick={removeWithUndo}
+              >
+                <Trash2 aria-hidden="true" />
+                {m.items.removeAction}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <label
+            className={cn(
+              "flex size-12 shrink-0 items-center justify-center",
+              live && "cursor-pointer",
+            )}
+          >
+            <Checkbox
+              className="size-6 rounded-full border-2"
+              aria-label={item.text}
+              checked={item.completed || crossing}
+              disabled={!live}
+              onCheckedChange={check}
+            />
+          </label>
+        </>
+      )}
     </SwipeRow>
   );
 }
