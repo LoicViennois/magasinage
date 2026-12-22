@@ -2071,6 +2071,10 @@ test("resting a finger on an item picks it up with a buzz, and moving sooner sli
   expect(await admin.evaluate(() => Reflect.get(window, "buzzes"))).toEqual([
     10,
   ]);
+  // Picking a row up is not a tap: its name does not open.
+  await expect(
+    admin.getByRole("textbox", { name: "Nouveau nom" }),
+  ).toBeHidden();
 
   // Moving at once is no pick-up: the row slides, nothing is buzzed or moved.
   const row = await itemsToDo(admin).nth(1).boundingBox();
@@ -2187,13 +2191,27 @@ test("a member renames an item by sliding it right or from the keyboard, and eve
   await field.press("Enter");
   await expect(itemsToDo(viewer)).toHaveText([/Lait/, /Pain/]);
 
+  // A tap on the name opens it too; tapping elsewhere saves.
+  await admin.getByText("Lait", { exact: true }).tap();
+  await expect(field).toBeFocused();
+  await field.fill("Lait soja");
+  await admin.getByRole("heading", { name: "Coquilles" }).tap();
+  await expect(field).toBeHidden();
+  await expect(itemsToDo(viewer)).toHaveText([/Lait soja/, /Pain/]);
+
+  // Cancel gives up, without saving on the way.
+  await admin.getByText("Lait soja", { exact: true }).tap();
+  await field.fill("Vin");
+  await admin.getByRole("button", { name: "Annuler", exact: true }).tap();
+  await expect(itemsToDo(admin)).toHaveText([/Lait soja/, /Pain/]);
+
   // With the keyboard: the edit button behind the row, then Escape gives up.
   const edit = admin.getByRole("button", { name: "Renommer « Pain »" });
   await edit.focus();
   await edit.press("Enter");
   await field.fill("Brioche");
   await field.press("Escape");
-  await expect(itemsToDo(admin)).toHaveText([/Lait/, /Pain/]);
+  await expect(itemsToDo(admin)).toHaveText([/Lait soja/, /Pain/]);
 });
 
 test("re-added items return to their manually sorted order @ORD-001", async ({

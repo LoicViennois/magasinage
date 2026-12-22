@@ -1258,8 +1258,8 @@ const CROSS_OFF_MS = 320;
 
 /**
  * An item row: its label picks the row up, its round checkbox is on the right.
- * Sliding it to the left removes the item, with a toast to undo; sliding it to
- * the right renames it in place.
+ * Sliding it to the left removes the item, with a toast to undo; tapping its
+ * name or sliding it to the right renames it in place.
  */
 function ItemRow({
   item,
@@ -1348,6 +1348,12 @@ function ItemRow({
   // The name being typed while the row is being renamed.
   const [draft, setDraft] = useState<string | null>(null);
   const editing = draft !== null;
+  // Set at once when the field closes: a late blur must not save again.
+  const open = useRef(false);
+  const startEdit = () => {
+    open.current = true;
+    setDraft(item.text);
+  };
   // Back on the label once the field closes, for the keyboard.
   const label = useRef<HTMLDivElement>(null);
   const refocus = useRef(false);
@@ -1357,16 +1363,17 @@ function ItemRow({
       label.current?.focus();
     }
   }, [editing]);
-  const closeEditor = () => {
-    refocus.current = true;
+  const closeEditor = (focusLabel = true) => {
+    open.current = false;
+    refocus.current = focusLabel;
     setDraft(null);
   };
-  const saveName = () => {
+  const saveName = (focusLabel = true) => {
     const text = draft?.trim();
-    if (!text) {
+    if (!open.current || !text) {
       return;
     }
-    closeEditor();
+    closeEditor(focusLabel);
     if (text !== item.text) {
       void rename({ itemId: item._id, text }).catch(notifyError);
     }
@@ -1458,7 +1465,7 @@ function ItemRow({
       removeLabel={m.items.remove(item.text)}
       onRemove={removeWithUndo}
       editLabel={m.items.rename(item.text)}
-      onEdit={() => setDraft(item.text)}
+      onEdit={startEdit}
     >
       {/* Outside the drag zone: a tap changes the emoji, a long press on the
           label moves the row. */}
@@ -1491,6 +1498,17 @@ function ItemRow({
             event.preventDefault();
             saveName();
           }}
+          // Tapping elsewhere saves, so a stray tap leaves nothing open.
+          onBlur={(event) => {
+            if (event.currentTarget.contains(event.relatedTarget)) {
+              return;
+            }
+            if (live && draft.trim()) {
+              saveName(false);
+            } else if (open.current) {
+              closeEditor(false);
+            }
+          }}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.preventDefault();
@@ -1519,6 +1537,9 @@ function ItemRow({
             className="size-11 shrink-0"
             aria-label={m.common.save}
             disabled={!live || !draft.trim()}
+            // Keeps the focus in the field, so the press is not a blur.
+            onPointerDown={(event) => event.preventDefault()}
+            onMouseDown={(event) => event.preventDefault()}
           >
             <Check aria-hidden="true" />
           </Button>
@@ -1528,7 +1549,9 @@ function ItemRow({
             size="icon"
             className="size-11 shrink-0 text-muted-foreground"
             aria-label={m.common.cancel}
-            onClick={closeEditor}
+            onPointerDown={(event) => event.preventDefault()}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => closeEditor()}
           >
             <X aria-hidden="true" />
           </Button>
@@ -1550,14 +1573,21 @@ function ItemRow({
               dragZone?.className,
             )}
           >
+            {/* A tap renames. On its own element, not the button that moves: a
+                screen reader activating "Move" must not rename. */}
             <span
-              className={
-                item.completed || crossing
-                  ? "crossed-off truncate text-[1.0625rem] text-muted-foreground"
-                  : "truncate text-[1.0625rem]"
-              }
+              onClick={live ? startEdit : undefined}
+              className="flex min-w-0 flex-1 items-center self-stretch"
             >
-              {item.text}
+              <span
+                className={
+                  item.completed || crossing
+                    ? "crossed-off truncate text-[1.0625rem] text-muted-foreground"
+                    : "truncate text-[1.0625rem]"
+                }
+              >
+                {item.text}
+              </span>
             </span>
           </div>
           <label
