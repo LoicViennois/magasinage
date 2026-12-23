@@ -85,6 +85,9 @@ défaut le nom de ce 🏪 _magasin_ comme libellé.
 
 - Cette mémorisation est locale à l'appareil : les coches d'un autre
   🧑‍🤝‍🧑 _membre_ ne modifient pas le libellé proposé.
+- Le nom du 🏪 _magasin_ est proposé pendant 15 minutes après la dernière coche
+  d'un de ses 🛒 _éléments_. Chaque nouvelle coche relance ce délai ; une fois
+  le délai écoulé, le libellé par défaut est vide.
 - Si le dernier 🛒 _élément_ coché n'est rattaché à aucun 🏪 _magasin_, si ce
   🏪 _magasin_ a été supprimé, ou une fois la 🧾 _dépense_ enregistrée, le
   libellé par défaut est vide.
