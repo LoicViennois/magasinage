@@ -3551,6 +3551,93 @@ test("a deleted expense comes back for everyone when the member taps Annuler @EX
   await expectNoA11yViolations(admin);
 });
 
+test("a member edits an expense or a reimbursement by sliding its row to the right, or with the keyboard @EXP-001 @EXP-007 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Glisse");
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await copyInviteLink(admin);
+  const gus = await newUserPage(browser);
+  await open(gus, inviteLink);
+  await gus.getByLabel("Votre prénom").fill("Gus");
+  await gus.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await expect(admin.getByText("2 membres")).toBeVisible();
+
+  await admin.getByRole("tab", { name: "Comptes" }).click();
+  await gus.getByRole("tab", { name: "Comptes" }).click();
+  await admin.getByRole("button", { name: "Ajouter une dépense" }).click();
+  const addSheet = admin.getByRole("dialog", { name: "Ajouter une dépense" });
+  await addSheet.getByLabel("Libellé", { exact: true }).fill("Courses");
+  await addSheet.getByLabel("Montant").fill("40");
+  await addSheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(addSheet).toBeHidden();
+
+  const rows = admin
+    .getByRole("region", { name: "Dépenses" })
+    .getByRole("listitem");
+  const slideRight = async (row: Locator, share: number) => {
+    const box = await row.boundingBox();
+    if (!box) throw new Error("no row");
+    const x = box.x + 70;
+    await swipe(admin, box.y + box.height / 2, x, x + box.width * share);
+  };
+  const expense = rows.filter({ hasText: "Courses" });
+  const editSheet = admin.getByRole("dialog", { name: "Modifier la dépense" });
+
+  // A short slide springs back.
+  await slideRight(expense, 0.06);
+  await admin.waitForTimeout(400);
+  await expect(admin.getByRole("dialog")).toHaveCount(0);
+
+  // A long one opens the form right away, with the expense in it.
+  await slideRight(expense, 0.5);
+  await expect(editSheet).toBeVisible();
+  await expect(editSheet.getByLabel("Libellé", { exact: true })).toHaveValue(
+    "Courses",
+  );
+  await expectNoA11yViolations(admin);
+  await editSheet.getByLabel("Montant").fill("60");
+  await editSheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(editSheet).toBeHidden();
+  await expect(gus.getByText("Vous devez 30,00 €")).toBeVisible();
+
+  // The keyboard reaches the same edit button behind the row.
+  const edit = admin.getByRole("button", { name: "Modifier « Courses »" });
+  await edit.focus();
+  await expectNoA11yViolations(admin);
+  await edit.press("Enter");
+  await expect(editSheet).toBeVisible();
+  await editSheet.getByRole("button", { name: "Annuler" }).click();
+  await expect(editSheet).toBeHidden();
+
+  // A tap still opens the detail.
+  await expense.getByRole("button", { name: /Voir le détail/ }).tap();
+  const detail = admin.getByRole("dialog", { name: "Détail de la dépense" });
+  await expect(detail).toBeVisible();
+  await detail.getByRole("button", { name: "Terminé" }).click();
+  await expect(detail).toBeHidden();
+
+  // A reimbursement in the same list slides the same way.
+  await admin
+    .getByRole("link", { name: /Voir les soldes et les remboursements/ })
+    .click();
+  await admin
+    .getByRole("button", { name: /^Valider le remboursement/ })
+    .click();
+  await expect(admin.getByText("Tout est équilibré !")).toBeVisible();
+  await admin.goBack();
+  await expect(rows).toHaveCount(2);
+  await slideRight(rows.filter({ hasNotText: "Courses" }), 0.5);
+  await expect(
+    admin.getByRole("dialog", { name: "Modifier le remboursement" }),
+  ).toBeVisible();
+});
+
 test("an expense preview shows its payer in their member color and its date, and the split only in the detail", async ({
   browser,
 }) => {
