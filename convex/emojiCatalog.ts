@@ -8,6 +8,7 @@ import {
   DEFAULT_CATALOG_ITEMS,
   DEFAULT_ITEM_EMOJI,
   buildOverrideMap,
+  resolveDisplayEmoji,
   lookupOverrideEmoji,
   matchDefaultEmoji,
   singularKeyVariants,
@@ -44,18 +45,6 @@ export async function loadGroupEmojiMap(
   groupId: Id<"groups">,
 ): Promise<Map<string, string>> {
   return buildOverrideMap(await loadGroupEmojis(ctx, groupId));
-}
-
-/** The emoji an item label shows in a group, given the group's choices. */
-export function resolveDisplayEmoji(
-  text: string,
-  groupEmojis: ReadonlyMap<string, string>,
-): string {
-  return (
-    lookupOverrideEmoji(text, groupEmojis) ??
-    matchDefaultEmoji(text) ??
-    DEFAULT_ITEM_EMOJI
-  );
 }
 
 /** The emoji stored on a newly added item of a group. */

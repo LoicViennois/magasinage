@@ -9,15 +9,13 @@ import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import type { Group } from "#/features/groups/members-panel";
 import { SwipeRow } from "#/features/items/swipe-row";
-import {
-  useCachedQuery,
-  useIsLive,
-  useSessionPaginatedQuery,
-} from "#/features/offline/queries";
+import { useCachedQuery } from "#/features/offline/queries";
+import { useCanChange } from "#/features/offline/use-outbox";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { locale, m } from "#/i18n";
 import { colorOfMember, memberColorStyle } from "#/lib/member-colors";
 import { ExpenseFormModal, ExpenseIconBadge } from "./expense-form";
+import { useExpenseEntries, useExpenseOverview } from "./use-expenses";
 import { useRemoveExpenseWithUndo } from "./use-remove-expense";
 import type { ExpenseEntry } from "./expense-form";
 import { ExpenseDetailModal, SettlementFormModal } from "./expense-modals";
@@ -38,22 +36,19 @@ function formatEntryDate(timestamp: number): string {
  * the interactive expense/reimbursement list (with the desktop Add button).
  */
 export function ExpensesPanel({ group }: { group: Group }) {
-  const overview = useCachedQuery(api.expenses.overview, {
-    groupId: group._id,
-  });
+  const overview = useExpenseOverview(group._id);
   const {
-    results: entries,
+    entries,
     status: entriesStatus,
     loadMore,
-  } = useSessionPaginatedQuery(
-    api.expenses.list,
-    { groupId: group._id },
-    { initialNumItems: EXPENSES_PAGE_SIZE },
-  );
+  } = useExpenseEntries(group._id);
   const me = useCachedQuery(api.users.me);
-  const removeWithUndo = useRemoveExpenseWithUndo();
+  const removeWithUndo = useRemoveExpenseWithUndo(
+    group._id,
+    overview?.currency,
+  );
   const isPhone = useIsMobile();
-  const live = useIsLive();
+  const canChange = useCanChange();
 
   const [addOpen, setAddOpen] = useState(false);
   const [viewing, setViewing] = useState<ExpenseEntry | null>(null);
@@ -83,17 +78,13 @@ export function ExpensesPanel({ group }: { group: Group }) {
           ? m.expenses.allSettled
           : m.expenses.youAreSettled;
 
-  const onRemoveEntry = async (entry: ExpenseEntry) => {
-    await removeWithUndo(entry);
-  };
-
   return (
     <div className={cn("flex flex-col gap-5", isPhone && "pb-20")}>
       {!isPhone && (
         <div className="flex justify-end">
           <Button
             size="sm"
-            disabled={!live}
+            disabled={!canChange}
             onClick={() => setAddOpen(true)}
             className="h-10 rounded-full"
           >
@@ -176,7 +167,7 @@ export function ExpensesPanel({ group }: { group: Group }) {
 
                 return (
                   <SwipeRow
-                    key={entry._id}
+                    key={entry.clientId ?? entry._id}
                     innerClassName="min-h-16 justify-between gap-2 py-2 px-4"
                     surface="bg-card"
                     editLabel={
@@ -190,7 +181,8 @@ export function ExpensesPanel({ group }: { group: Group }) {
                         : setEditing(entry)
                     }
                     removeLabel={m.expenses.removeExpense(rowTitle)}
-                    onRemove={() => void onRemoveEntry(entry)}
+                    disabled={!canChange}
+                    onRemove={() => removeWithUndo(entry)}
                   >
                     <button
                       type="button"
@@ -289,7 +281,7 @@ export function ExpensesPanel({ group }: { group: Group }) {
           }
         }}
         onEdit={(entry) => setEditing(entry)}
-        onDelete={onRemoveEntry}
+        onDelete={removeWithUndo}
       />
       <ExpenseFormModal
         group={group}

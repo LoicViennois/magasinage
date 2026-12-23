@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import {
   ADMIN,
   addItems,
+  addStores,
   createGroup,
   expect,
   expectNoA11yViolations,
@@ -83,7 +84,7 @@ async function openListWithMilk(page: Page) {
   return page.url();
 }
 
-test("a signed-in person opens their list without network, read-only until it is back @UI-007 @UI-002 @UI-003", async ({
+test("a signed-in person opens their list without network and can still use it @UI-007 @OFF-001 @UI-002 @UI-003", async ({
   browser,
 }) => {
   const page = await newUserPage(browser);
@@ -96,18 +97,17 @@ test("a signed-in person opens their list without network, read-only until it is
   await expect(milk).toBeVisible();
   const banner = page.getByRole("status").filter({ hasText: "Hors connexion" });
   await expect(banner).toBeVisible();
-  await expect(milk).toBeDisabled();
+  await expect(milk).toBeEnabled();
   await expectNoA11yViolations(page);
 
   // The list is live again once the network answers.
   await page.context().setOffline(false);
   await expect(banner).toBeHidden({ timeout: 30_000 });
-  await expect(milk).toBeEnabled();
   await milk.click();
   await expect(milk).toBeHidden();
 });
 
-test("a signed-in person who loses the network with the list open can no longer change it, even after a reload @UI-007", async ({
+test("a signed-in person who loses the network with the list open keeps it, even after a reload, without what needs the server @UI-007 @OFF-001", async ({
   browser,
 }) => {
   const page = await newUserPage(browser);
@@ -117,18 +117,24 @@ test("a signed-in person who loses the network with the list open can no longer 
   const banner = page.getByRole("status").filter({ hasText: "Hors connexion" });
   await expect(milk).toBeEnabled();
 
+  const emoji = page.getByRole("button", {
+    name: /Changer l’emoji de « Lait »/,
+  });
+  await expect(emoji).toBeEnabled();
+
   await page.context().setOffline(true);
   await expect(banner).toBeVisible();
-  await expect(milk).toBeDisabled();
+  await expect(milk).toBeEnabled();
+  await expect(emoji).toBeDisabled();
 
   await page.reload();
   await expect(milk).toBeVisible();
   await expect(banner).toBeVisible();
-  await expect(milk).toBeDisabled();
+  await expect(emoji).toBeDisabled();
 
   await page.context().setOffline(false);
   await expect(banner).toBeHidden({ timeout: 30_000 });
-  await expect(milk).toBeEnabled();
+  await expect(emoji).toBeEnabled();
 });
 
 test("a signed-in person who reopens the app stays signed in while going back and forth @UI-007 @ACC-007", async ({
@@ -231,4 +237,234 @@ test("a signed-in person recovers automatically after a transient session fetch 
   // Without refreshing or switching tabs, the session recovers and goes live.
   await expect(milk).toBeEnabled({ timeout: 15_000 });
   await expect(banner).toBeHidden();
+});
+
+/** Renames an item from the menu its name opens. */
+async function renameItem(page: Page, from: string, to: string) {
+  await page.getByText(from, { exact: true }).click();
+  await page.getByRole("menuitem", { name: "Renommer" }).click();
+  const field = page.getByRole("textbox", { name: "Nouveau nom" });
+  await field.fill(to);
+  await field.press("Enter");
+  await expect(field).toBeHidden();
+}
+
+async function addExpense(page: Page, label: string, amount: string) {
+  await page.getByRole("button", { name: "Ajouter une dépense" }).click();
+  const sheet = page.getByRole("dialog", { name: "Ajouter une dépense" });
+  await sheet.getByLabel("Libellé", { exact: true }).fill(label);
+  await sheet.getByLabel("Montant").fill(amount);
+  await sheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(sheet).toBeHidden();
+}
+
+const expenseRow = (page: Page, label: string) =>
+  page.getByRole("button", { name: `Voir le détail de « ${label} »` });
+
+async function editAmount(page: Page, label: string, amount: string) {
+  await expenseRow(page, label).click();
+  await page
+    .getByRole("dialog", { name: "Détail de la dépense" })
+    .getByRole("button", { name: "Modifier" })
+    .click();
+  const sheet = page.getByRole("dialog", { name: "Modifier la dépense" });
+  await sheet.getByLabel("Montant").fill(amount);
+  await sheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(sheet).toBeHidden();
+}
+
+test("a trip to a pharmacy without network reaches the group once, even if the app is closed in between @OFF-001 @OFF-002 @UI-002", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await signInWithServiceWorker(page);
+  await createGroup(page, "Pharmacie sans réseau");
+  await addItems(page, "Pansement", "Sirop");
+  await page.getByRole("tab", { name: "Comptes" }).click();
+  await expect(page.getByText("Aucune dépense pour l’instant.")).toBeVisible();
+  await page.getByRole("tab", { name: "Liste" }).click();
+  const listUrl = page.url();
+  const banner = page.getByRole("status").filter({ hasText: "Hors connexion" });
+  const other = await newUserPage(browser);
+  await signInWithServiceWorker(other);
+  await open(other, listUrl);
+  await expect(other.getByRole("checkbox", { name: "Sirop" })).toBeVisible();
+
+  await page.context().setOffline(true);
+  await expect(banner).toBeVisible();
+  await renameItem(page, "Pansement", "Pansements");
+  await page.getByRole("checkbox", { name: "Sirop" }).click();
+  await expect(page.getByText("Fait (1)")).toBeVisible();
+  await addItems(page, "Aspirine");
+  await page.getByRole("tab", { name: "Comptes" }).click();
+  await addExpense(page, "Pharmacie", "12,50");
+  await expect(expenseRow(page, "Pharmacie")).toHaveCount(1);
+  await expect(expenseRow(page, "Pharmacie")).toContainText("12,50 €");
+  await expect(banner).toContainText("4 modifications en attente");
+  await expectNoA11yViolations(page);
+
+  // Closed, then opened again, still without network.
+  await page.goto(listUrl);
+  await expect(
+    page.getByRole("checkbox", { name: "Pansements" }),
+  ).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Aspirine" })).toBeVisible();
+  await expect(page.getByText("Fait (1)")).toBeVisible();
+  await expect(banner).toContainText("4 modifications en attente");
+  await expect(other.getByRole("checkbox", { name: "Aspirine" })).toHaveCount(
+    0,
+  );
+
+  await page.context().setOffline(false);
+  await expect(other.getByRole("checkbox", { name: "Aspirine" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(
+    other.getByRole("checkbox", { name: "Pansements" }),
+  ).toBeVisible();
+  await expect(other.getByText("Fait (1)")).toBeVisible();
+  await other.getByRole("tab", { name: "Comptes" }).click();
+  await expect(expenseRow(other, "Pharmacie")).toHaveCount(1);
+  await expect(banner).toBeHidden({ timeout: 30_000 });
+  await expect(page.getByText(/en attente/)).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Aspirine" })).toHaveCount(1);
+});
+
+test("an expense changed meanwhile keeps the group's version, and the member is told until they close the message @OFF-004 @OFF-005 @UI-002", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await signInWithServiceWorker(page);
+  await createGroup(page, "Conflit");
+  await page.getByRole("tab", { name: "Comptes" }).click();
+  await addExpense(page, "Courses", "40");
+  const accountsUrl = page.url();
+  const other = await newUserPage(browser);
+  await signInWithServiceWorker(other);
+  await open(other, accountsUrl);
+  await expect(expenseRow(other, "Courses")).toContainText("40,00 €");
+
+  await page.context().setOffline(true);
+  await expect(
+    page.getByRole("status").filter({ hasText: "Hors connexion" }),
+  ).toBeVisible();
+  await editAmount(page, "Courses", "45");
+  await expect(expenseRow(page, "Courses")).toContainText("45,00 €");
+  await editAmount(other, "Courses", "42");
+  await expect(expenseRow(other, "Courses")).toContainText("42,00 €");
+
+  await page.context().setOffline(false);
+  const message = page.getByRole("alert").filter({ hasText: "enregistrée" });
+  await expect(message).toBeVisible({ timeout: 30_000 });
+  await expect(message).toContainText(
+    "Modifier la dépense « Courses » (45,00 €)",
+  );
+  await expect(message).toContainText("Un autre membre l’a modifiée");
+  await expect(expenseRow(page, "Courses")).toContainText("42,00 €");
+  await expectNoA11yViolations(page);
+
+  await page.reload();
+  await expect(message).toBeVisible();
+  await message.getByRole("button", { name: "J’ai compris" }).click();
+  await expect(message).toBeHidden();
+  await page.reload();
+  await expect(expenseRow(page, "Courses")).toContainText("42,00 €");
+  await expect(message).toBeHidden();
+});
+
+test("stores are added, renamed and reordered without network @OFF-001", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await signInWithServiceWorker(page);
+  await createGroup(page, "Magasins");
+  await page.getByRole("tab", { name: "Paramètres" }).click();
+  await page.getByRole("link", { name: /Magasins/ }).click();
+  await addStores(page, "Boulangerie", "Bio");
+  const storesUrl = page.url();
+  const names = (of: Page) => of.getByRole("listitem");
+  await expect(names(page)).toHaveText([/Boulangerie/, /Bio/]);
+
+  await page.context().setOffline(true);
+  const banner = page.getByRole("status").filter({ hasText: "Hors connexion" });
+  await expect(banner).toBeVisible();
+  await addStores(page, "Pharmacie");
+  await page.getByRole("button", { name: "Renommer « Bio »" }).click();
+  const field = page.getByRole("textbox", { name: "Nouveau nom du magasin" });
+  await field.fill("Biocoop");
+  await field.press("Enter");
+  await expect(names(page)).toHaveText([/Boulangerie/, /Biocoop/, /Pharmacie/]);
+
+  // The keyboard moves the new store to the top.
+  const handle = page.getByRole("button", { name: /Déplacer « Pharmacie »/ });
+  await handle.focus();
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(300);
+  await page.keyboard.press("ArrowUp");
+  await page.waitForTimeout(300);
+  await page.keyboard.press("ArrowUp");
+  await page.waitForTimeout(300);
+  await page.keyboard.press("Space");
+  const inOrder = [/Pharmacie/, /Boulangerie/, /Biocoop/];
+  await expect(names(page)).toHaveText(inOrder);
+
+  await page.context().setOffline(false);
+  await expect(banner).toBeHidden({ timeout: 30_000 });
+  await expect(page.getByText(/en attente/)).toHaveCount(0);
+  const other = await newUserPage(browser);
+  await signInWithServiceWorker(other);
+  await open(other, storesUrl);
+  await expect(names(other)).toHaveText(inOrder);
+  await expect(names(page)).toHaveText(inOrder);
+});
+
+test("signing out with waiting changes asks first, and erases them only with network @OFF-006 @UI-002", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await signInWithServiceWorker(page);
+  const listUrl = await openListWithMilk(page);
+  const milk = page.getByRole("checkbox", { name: "Lait" });
+  const signOut = async () => {
+    await page.getByRole("button", { name: "Menu du compte" }).click();
+    await page.getByRole("menuitem", { name: "Se déconnecter" }).click();
+  };
+  const question = page.getByRole("alertdialog", { name: "Se déconnecter ?" });
+  const confirm = question.getByRole("button", { name: "Se déconnecter" });
+
+  // The website answers, but not the backend: the change cannot leave.
+  await page.routeWebSocket(/\/sync/, () => undefined);
+  await page.goto(listUrl);
+  await milk.click();
+  await expect(page.getByText("Fait (1)")).toBeVisible();
+
+  await signOut();
+  await expect(question).toContainText("1 modification en attente");
+  await expectNoA11yViolations(page);
+  await question.getByRole("button", { name: "Annuler" }).click();
+  await expect(question).toBeHidden();
+  await expect(page.getByText("Fait (1)")).toBeVisible();
+
+  // Without network, the person stays signed in and loses nothing.
+  await page.context().setOffline(true);
+  await signOut();
+  await confirm.click();
+  await expect(page.getByText(/vous êtes toujours connecté/)).toBeVisible();
+  await expect(page.getByText("Fait (1)")).toBeVisible();
+
+  await page.context().setOffline(false);
+  await signOut();
+  await confirm.click();
+  await expect(page).toHaveURL(/\/login/);
+  const kept = await page.evaluate(() =>
+    Object.keys(localStorage).filter((key) => key.includes("outbox")),
+  );
+  expect(kept).toEqual([]);
+
+  // Nothing was sent: the item is still to do.
+  const other = await newUserPage(browser);
+  await signInWithServiceWorker(other);
+  await open(other, listUrl);
+  await expect(other.getByRole("checkbox", { name: "Lait" })).toBeVisible();
+  await expect(other.getByText(/Fait \(/)).toHaveCount(0);
 });

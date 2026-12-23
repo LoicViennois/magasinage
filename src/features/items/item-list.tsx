@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   DndContext,
@@ -28,7 +28,6 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { cn } from "cn";
 import { useMutation } from "convex/react";
-import type { OptimisticLocalStore } from "convex/browser";
 import {
   Check,
   ChevronRight,
@@ -47,7 +46,9 @@ import {
   useIsLive,
   useSessionQuery,
 } from "#/features/offline/queries";
-import type { Doc, Id } from "#convex/_generated/dataModel";
+import type { ChangeArgs } from "#/features/offline/changes";
+import { useCanChange, useMakeChange } from "#/features/offline/use-outbox";
+import type { Id } from "#convex/_generated/dataModel";
 import { normalizeItemName } from "#convex/lib/itemText";
 import { RoutePending } from "#/components/app/route-status";
 import { Button } from "#/components/ui/button";
@@ -66,16 +67,17 @@ import { notifyError, notifySuccess } from "#/lib/notify";
 import { DROP_BLOCK, hiddenBlockFirst } from "./drop-target";
 import { EmojiPicker, GuestEmojiButton } from "./emoji-picker";
 import { CreateStoreForItemDialog } from "./store-manager";
-import type { StoreEntry } from "./store-manager";
+import type { ListItem, StoreEntry } from "./pending";
+import { useItems, useStores } from "./use-list";
 import { SwipeRow } from "./swipe-row";
 
 /**
- * The group's shared checklist. Every member sees changes in real time;
- * toggles and deletions are applied optimistically.
+ * The group's shared checklist. Every member sees changes in real time, and
+ * makes theirs with or without network.
  */
 export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
-  const items = useCachedQuery(api.items.list, { groupId });
-  const stores = useCachedQuery(api.stores.list, { groupId }) ?? [];
+  const items = useItems(groupId);
+  const stores = useStores(groupId) ?? [];
   const clearCompleted = useMutation(api.items.clearCompleted);
   const [showCompleted, setShowCompleted] = useShowCompleted();
   const isPhone = useIsMobile();
@@ -182,7 +184,11 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
             className="divide-y divide-dashed"
           >
             {items.completed.map((item) => (
-              <ItemRow key={item._id} item={item} surface="bg-background" />
+              <ItemRow
+                key={item.clientId ?? item._id}
+                item={item}
+                surface="bg-background"
+              />
             ))}
           </ul>
         </section>
@@ -268,53 +274,58 @@ export function AddItemForm({
   autoFocus?: boolean;
   suggestionsAbove?: boolean;
 }) {
-  const addItem = useMutation(api.items.add);
-  // Saved data shown without network cannot be changed (spec UI-007).
-  const live = useIsLive();
+  const makeChange = useMakeChange(groupId);
+  const canChange = useCanChange();
+  const items = useItems(groupId);
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
-  const [pending, setPending] = useState(false);
 
   const trimmedQuery = text.trim();
   const query = normalizeItemName(text);
-  const suggestions = useSessionQuery(api.items.suggestions, {
-    groupId,
-    limit: 30,
-    query: trimmedQuery || undefined,
-  });
+  // Without a name typed, also known without network.
+  const usual = useCachedQuery(api.items.suggestions, { groupId, limit: 30 });
+  const matching = useSessionQuery(
+    api.items.suggestions,
+    trimmedQuery ? { groupId, limit: 30, query: trimmedQuery } : "skip",
+  );
+  const suggestions = trimmedQuery ? matching : usual;
   const lastSuggestions = useRef<NonNullable<typeof suggestions>>([]);
   if (suggestions !== undefined) {
     lastSuggestions.current = suggestions;
   }
 
-  const submitValue = async (value: string, clearInput: boolean) => {
-    if (!value.trim()) {
+  const submitValue = (value: string, clearInput: boolean) => {
+    const name = value.trim();
+    if (!name) {
       return;
     }
-    setPending(true);
-    try {
-      await addItem({ groupId, text: value });
-      if (clearInput) {
-        setText("");
-      }
-      input.current?.focus();
-    } catch (error) {
-      notifyError(error);
-    } finally {
-      setPending(false);
+    makeChange(
+      "items.add",
+      { groupId, text: name },
+      m.offline.changes.addItem(name),
+    );
+    if (clearInput) {
+      setText("");
     }
+    input.current?.focus();
   };
 
-  const onSubmit = async (event: React.FormEvent) => {
+  const onSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    await submitValue(text, true);
+    submitValue(text, true);
   };
 
-  const visibleSuggestions =
-    suggestions ??
-    lastSuggestions.current
-      .filter((s) => !query || normalizeItemName(s.text).includes(query))
-      .slice(0, 30);
+  const active = items?.active;
+  const visibleSuggestions = useMemo(() => {
+    // An item just added leaves the suggestions before the server says so.
+    const listed = new Set(active?.map((i) => normalizeItemName(i.text)));
+    return (
+      suggestions ??
+      lastSuggestions.current.filter(
+        (s) => !query || normalizeItemName(s.text).includes(query),
+      )
+    ).filter((s) => !listed.has(normalizeItemName(s.text)));
+  }, [suggestions, query, active]);
   const hasPaired = visibleSuggestions.some((s) => s.reason === "paired");
 
   // The suggestions fill exactly three rows: the box has that fixed height,
@@ -366,13 +377,11 @@ export function AddItemForm({
             <button
               key={suggestion.text}
               type="button"
-              disabled={pending}
+              disabled={!canChange}
               aria-label={m.items.suggestions.add(suggestion.text)}
               onPointerDown={(event) => event.preventDefault()}
               onMouseDown={(event) => event.preventDefault()}
-              onClick={() =>
-                void submitValue(suggestion.text, query.length > 0)
-              }
+              onClick={() => submitValue(suggestion.text, query.length > 0)}
               className={cn(
                 "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
                 paired
@@ -402,7 +411,7 @@ export function AddItemForm({
   );
 
   const formNode = (
-    <form onSubmit={(event) => void onSubmit(event)} className="flex gap-2">
+    <form onSubmit={onSubmit} className="flex gap-2">
       <Label htmlFor="new-item" className="sr-only">
         {m.items.addLabel}
       </Label>
@@ -415,13 +424,13 @@ export function AddItemForm({
         maxLength={200}
         autoComplete="off"
         autoFocus={autoFocus}
-        disabled={!live}
+        disabled={!canChange}
         className="h-12"
       />
       <Button
         type="submit"
         size="lg"
-        disabled={pending || !live || !text.trim()}
+        disabled={!canChange || !text.trim()}
         // A press would move the focus to the button, and the phone keyboard
         // would close then open again: the field keeps the focus instead.
         onPointerDown={(event) => event.preventDefault()}
@@ -441,29 +450,6 @@ export function AddItemForm({
       {!suggestionsAbove && suggestionsNode}
     </div>
   );
-}
-
-type ListArgs = { groupId: Id<"groups"> };
-type ListItem = Doc<"items"> & { emoji: string };
-
-/** List order: items without a saved place first, then by place. */
-function byListOrder(a: ListItem, b: ListItem) {
-  const placeA = a.order ?? Number.NEGATIVE_INFINITY;
-  const placeB = b.order ?? Number.NEGATIVE_INFINITY;
-  if (placeA !== placeB) {
-    return placeA < placeB ? -1 : 1;
-  }
-  return a._creationTime - b._creationTime;
-}
-
-/** Done order: most recently checked first; legacy items without a timestamp last. */
-function byCompletedAt(a: ListItem, b: ListItem) {
-  const timeA = a.completedAt ?? Number.NEGATIVE_INFINITY;
-  const timeB = b.completedAt ?? Number.NEGATIVE_INFINITY;
-  if (timeA !== timeB) {
-    return timeA > timeB ? -1 : 1;
-  }
-  return b._creationTime - a._creationTime;
 }
 
 /** Drags follow the finger up and down only. */
@@ -580,7 +566,6 @@ function ActiveItems({
   items: Array<ListItem>;
   stores: Array<StoreEntry>;
 }) {
-  const args = { groupId };
   const [activeDragId, setActiveDragId] = useState<Id<"items"> | null>(null);
   const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
   // Over a drop zone or a folded store, the preview keeps the item where it
@@ -591,38 +576,9 @@ function ActiveItems({
     id: Id<"items">;
     text: string;
   } | null>(null);
-  const createStore = useMutation(api.stores.create);
-
-  const move = useMutation(api.items.move).withOptimisticUpdate(
-    (localStore, { itemId, beforeItemId, storeId }) => {
-      const current = localStore.getQuery(api.items.list, args);
-      if (!current) {
-        return;
-      }
-      const moved = current.active.find((i) => i._id === itemId);
-      if (!moved) {
-        return;
-      }
-      const nextStoreId =
-        storeId === null
-          ? undefined
-          : storeId !== undefined
-            ? storeId
-            : moved.storeId;
-      const updated: ListItem = { ...moved, storeId: nextStoreId };
-      const others = current.active.filter((i) => i._id !== itemId);
-      const index =
-        beforeItemId === null
-          ? others.length
-          : others.findIndex((i) => i._id === beforeItemId);
-      if (index === -1) {
-        others.push(updated);
-      } else {
-        others.splice(index, 0, updated);
-      }
-      localStore.setQuery(api.items.list, args, { ...current, active: others });
-    },
-  );
+  const makeChange = useMakeChange(groupId);
+  const move = (args: ChangeArgs<"items.move">, text: string) =>
+    makeChange("items.move", args, m.offline.changes.moveItem(text));
   const sensors = useSensors(
     // Moving before the delay is scrolling or sliding instead, for a mouse
     // and for a finger alike.
@@ -810,11 +766,14 @@ function ActiveItems({
         }
         return;
       }
-      void move({
-        itemId,
-        beforeItemId: null,
-        storeId: dropTarget.kind === "none" ? null : dropTarget.storeId,
-      }).catch(notifyError);
+      move(
+        {
+          itemId,
+          beforeItemId: null,
+          storeId: dropTarget.kind === "none" ? null : dropTarget.storeId,
+        },
+        textOf(itemId),
+      );
       return;
     }
 
@@ -845,11 +804,7 @@ function ActiveItems({
       return;
     }
 
-    void move({
-      itemId,
-      beforeItemId,
-      storeId: targetStoreId,
-    }).catch(notifyError);
+    move({ itemId, beforeItemId, storeId: targetStoreId }, textOf(itemId));
   };
 
   const showUnstoredDropZone =
@@ -995,25 +950,20 @@ function ActiveItems({
             setPendingNewStoreItem(null);
           }
         }}
-        onConfirm={async (storeName, emoji) => {
+        onConfirm={(storeName, emoji) => {
           if (!pendingNewStoreItem) {
             return;
           }
-          try {
-            const storeId = await createStore({
-              groupId,
-              name: storeName,
-              emoji,
-            });
-            await move({
-              itemId: pendingNewStoreItem.id,
-              beforeItemId: null,
-              storeId,
-            });
-            notifySuccess(m.stores.created(storeName));
-          } catch (error) {
-            notifyError(error);
-          }
+          const storeId = makeChange(
+            "stores.create",
+            { groupId, name: storeName, emoji },
+            m.offline.changes.addStore(storeName),
+          ) as Id<"stores">;
+          move(
+            { itemId: pendingNewStoreItem.id, beforeItemId: null, storeId },
+            pendingNewStoreItem.text,
+          );
+          notifySuccess(m.stores.created(storeName));
         }}
       />
     </DndContext>
@@ -1154,7 +1104,7 @@ function DroppableSortableList({
       >
         {items.map((item) => (
           <SortableItemRow
-            key={item._id}
+            key={item.clientId ?? item._id}
             item={item}
             storeName={storeName}
             nextId={nextIds.get(item._id) ?? null}
@@ -1210,7 +1160,7 @@ function SortableItemRow({
   storeName?: string;
   nextId: Id<"items"> | null;
 }) {
-  const live = useIsLive();
+  const canChange = useCanChange();
   const {
     attributes,
     listeners,
@@ -1219,7 +1169,7 @@ function SortableItemRow({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: item._id, disabled: !live });
+  } = useSortable({ id: item._id, disabled: !canChange });
   return (
     <ItemRow
       item={item}
@@ -1228,7 +1178,7 @@ function SortableItemRow({
       dragging={isDragging}
       // The label is the drag zone, and what the keyboard moves.
       dragZone={
-        live
+        canChange
           ? {
               ref: setActivatorNodeRef,
               ...attributes,
@@ -1257,18 +1207,6 @@ function DraggedRow({ item }: { item: ListItem }) {
       <span className="truncate text-[1.0625rem]">{item.text}</span>
     </div>
   );
-}
-
-/** Keeps both lists in server order during optimistic updates. */
-function setItems(
-  store: OptimisticLocalStore,
-  args: ListArgs,
-  all: Array<ListItem>,
-) {
-  store.setQuery(api.items.list, args, {
-    active: all.filter((i) => !i.completed).sort(byListOrder),
-    completed: all.filter((i) => i.completed).sort(byCompletedAt),
-  });
 }
 
 /** How long a checked item stays, crossed off in place, before it moves, in ms. */
@@ -1306,63 +1244,19 @@ function ItemRow({
   /** The row's background, which hides the trash until it slides. */
   surface?: string;
 }) {
-  const args = { groupId: item.groupId };
   const emoji = item.emoji;
   const live = useIsLive();
-  const setCompleted = useMutation(api.items.setCompleted).withOptimisticUpdate(
-    (store, { itemId, completed }) => {
-      const current = store.getQuery(api.items.list, args);
-      if (!current) {
-        return;
-      }
-      const all = [...current.active, ...current.completed];
-      const latestCompletedAt = current.completed.reduce(
-        (max, i) => Math.max(max, i.completedAt ?? 0),
-        0,
-      );
-      const completedAt = completed
-        ? Math.max(Date.now(), latestCompletedAt + 1)
-        : undefined;
-      setItems(
-        store,
-        args,
-        all.map((i) =>
-          i._id === itemId && i.completed !== completed
-            ? { ...i, completed, completedAt }
-            : i,
-        ),
-      );
-    },
-  );
-  const remove = useMutation(api.items.remove).withOptimisticUpdate(
-    (store, { itemId }) => {
-      const current = store.getQuery(api.items.list, args);
-      if (!current) {
-        return;
-      }
-      store.setQuery(api.items.list, args, {
-        active: current.active.filter((i) => i._id !== itemId),
-        completed: current.completed.filter((i) => i._id !== itemId),
-      });
-    },
-  );
-
-  const addItem = useMutation(api.items.add);
-  const moveItem = useMutation(api.items.move);
+  const canChange = useCanChange();
+  const makeChange = useMakeChange(item.groupId);
+  const setCompleted = (itemId: Id<"items">, completed: boolean) =>
+    makeChange(
+      "items.setCompleted",
+      { itemId, completed },
+      completed
+        ? m.offline.changes.checkItem(item.text)
+        : m.offline.changes.uncheckItem(item.text),
+    );
   const setEmoji = useMutation(api.emojiCatalog.setEmoji);
-  const rename = useMutation(api.items.rename).withOptimisticUpdate(
-    (store, { itemId, text }) => {
-      const current = store.getQuery(api.items.list, args);
-      if (!current) {
-        return;
-      }
-      const renamed = (i: ListItem) => (i._id === itemId ? { ...i, text } : i);
-      store.setQuery(api.items.list, args, {
-        active: current.active.map(renamed),
-        completed: current.completed.map(renamed),
-      });
-    },
-  );
   // The name being typed while the row is being renamed.
   const [draft, setDraft] = useState<string | null>(null);
   const editing = draft !== null;
@@ -1402,7 +1296,11 @@ function ItemRow({
     }
     closeEditor(focusLabel);
     if (text !== item.text) {
-      void rename({ itemId: item._id, text }).catch(notifyError);
+      makeChange(
+        "items.rename",
+        { itemId: item._id, text },
+        m.offline.changes.renameItem(text),
+      );
     }
   };
   // Guests can use the list but not change its emojis.
@@ -1411,40 +1309,42 @@ function ItemRow({
   /** Removes the item, and offers to put it back where it was. */
   const removeWithUndo = () => {
     const { text, completed, storeId } = item;
-    void remove({ itemId: item._id })
-      .then(() => {
-        // The toast stays while it slides away: a second tap must not add
-        // the item a second time.
-        let restored = false;
-        const toastId = toast.add({
-          title: m.items.removed(text),
-          timeout: 6000,
-          actionProps: {
-            children: m.items.undo,
-            onClick: () => {
-              if (restored) return;
-              restored = true;
-              toast.close(toastId);
-              // Back before the item that followed it, if that one is still
-              // there; otherwise at the end of its store.
-              void addItem({ groupId: item.groupId, text, storeId })
-                .then(async (itemId) => {
-                  if (completed) {
-                    await setCompleted({ itemId, completed: true });
-                  } else if (nextId !== undefined) {
-                    await moveItem({
-                      itemId,
-                      beforeItemId: nextId,
-                      storeId: storeId ?? null,
-                    }).catch(() => undefined);
-                  }
-                })
-                .catch(notifyError);
-            },
-          },
-        });
-      })
-      .catch(notifyError);
+    makeChange(
+      "items.remove",
+      { itemId: item._id },
+      m.offline.changes.removeItem(text),
+    );
+    // The toast stays while it slides away: a second tap must not add the
+    // item a second time.
+    let restored = false;
+    const toastId = toast.add({
+      title: m.items.removed(text),
+      timeout: 6000,
+      actionProps: {
+        children: m.items.undo,
+        onClick: () => {
+          if (restored) return;
+          restored = true;
+          toast.close(toastId);
+          const itemId = makeChange(
+            "items.add",
+            { groupId: item.groupId, text, storeId },
+            m.offline.changes.addItem(text),
+          ) as Id<"items">;
+          if (completed) {
+            setCompleted(itemId, true);
+          } else if (nextId !== undefined) {
+            // Back before the item that followed it, if that one is still
+            // there; otherwise at the end of its store.
+            makeChange(
+              "items.move",
+              { itemId, beforeItemId: nextId, storeId: storeId ?? null },
+              m.offline.changes.moveItem(text),
+            );
+          }
+        },
+      },
+    });
   };
 
   // A checked item is crossed off where it stands, then moves to the done list.
@@ -1464,18 +1364,14 @@ function ItemRow({
       setCrossing(true);
       crossTimer.current = setTimeout(() => {
         setCrossing(false);
-        void setCompleted({ itemId: item._id, completed: true }).catch(
-          notifyError,
-        );
+        setCompleted(item._id, true);
       }, CROSS_OFF_MS);
       return;
     }
     // Checked again before the pen is lifted: the item stays.
     setCrossing(false);
     if (checked !== item.completed) {
-      void setCompleted({ itemId: item._id, completed: checked }).catch(
-        notifyError,
-      );
+      setCompleted(item._id, checked);
     }
   };
 
@@ -1488,7 +1384,7 @@ function ItemRow({
       surface={surface}
       dragging={dragging}
       draggable={dragZone !== undefined && !editing}
-      disabled={editing}
+      disabled={editing || !canChange}
       removeLabel={m.items.remove(item.text)}
       onRemove={removeWithUndo}
       editLabel={m.items.rename(item.text)}
@@ -1530,7 +1426,7 @@ function ItemRow({
             if (event.currentTarget.contains(event.relatedTarget)) {
               return;
             }
-            if (live && draft.trim()) {
+            if (canChange && draft.trim()) {
               saveName(false);
             } else if (open.current) {
               closeEditor(false);
@@ -1563,7 +1459,7 @@ function ItemRow({
             size="icon"
             className="size-11 shrink-0"
             aria-label={m.common.save}
-            disabled={!live || !draft.trim()}
+            disabled={!canChange || !draft.trim()}
             // Keeps the focus in the field, so the press is not a blur.
             onPointerDown={(event) => event.preventDefault()}
             onMouseDown={(event) => event.preventDefault()}
@@ -1604,7 +1500,7 @@ function ItemRow({
                 moves: a screen reader activating "Move" must not open it. */}
             <span
               ref={name}
-              onClick={live ? openMenu : undefined}
+              onClick={canChange ? openMenu : undefined}
               className="flex min-w-0 flex-1 items-center self-stretch"
             >
               <span
@@ -1648,14 +1544,14 @@ function ItemRow({
           <label
             className={cn(
               "flex size-12 shrink-0 items-center justify-center",
-              live && "cursor-pointer",
+              canChange && "cursor-pointer",
             )}
           >
             <Checkbox
               className="size-6 rounded-full border-2"
               aria-label={item.text}
               checked={item.completed || crossing}
-              disabled={!live}
+              disabled={!canChange}
               onCheckedChange={check}
             />
           </label>

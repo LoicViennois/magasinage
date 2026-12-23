@@ -12,13 +12,11 @@ import { toast } from "#/components/ui/toast";
 import type { Group } from "#/features/groups/members-panel";
 import { colorOfMember } from "#/lib/member-colors";
 import { SwipeRow } from "#/features/items/swipe-row";
-import {
-  useCachedQuery,
-  useIsLive,
-  useSessionPaginatedQuery,
-} from "#/features/offline/queries";
+import { useCachedQuery, useIsLive } from "#/features/offline/queries";
+import { useCanChange, usePendingChanges } from "#/features/offline/use-outbox";
 import { locale, m } from "#/i18n";
 import { notifyError } from "#/lib/notify";
+import { useExpenseEntries, useExpenseOverview } from "./use-expenses";
 import { useRemoveExpenseWithUndo } from "./use-remove-expense";
 import type { ExpenseEntry } from "./expense-form";
 import { SettlementFormModal } from "./expense-modals";
@@ -33,23 +31,23 @@ function memberDisplayName(name: string): string {
  * editable validated reimbursement history.
  */
 export function ReimbursementsPanel({ group }: { group: Group }) {
-  const overview = useCachedQuery(api.expenses.overview, {
-    groupId: group._id,
-  });
+  const overview = useExpenseOverview(group._id);
   const {
-    results: completedSettlements,
+    entries: completedSettlements,
     status: settlementsStatus,
     loadMore,
-  } = useSessionPaginatedQuery(
-    api.expenses.list,
-    { groupId: group._id, kind: "settlement" },
-    { initialNumItems: EXPENSES_PAGE_SIZE },
-  );
+  } = useExpenseEntries(group._id, "settlement");
   const me = useCachedQuery(api.users.me);
   const settle = useMutation(api.expenses.settle);
   const removeExpense = useMutation(api.expenses.remove);
-  const removeWithUndo = useRemoveExpenseWithUndo();
-  const live = useIsLive();
+  const removeWithUndo = useRemoveExpenseWithUndo(
+    group._id,
+    overview?.currency,
+  );
+  const canChange = useCanChange();
+  // A suggestion is only validated once the server has every change that led
+  // to it (OFF-001).
+  const live = useIsLive() && usePendingChanges(group._id).changes.length === 0;
 
   const [settlingKey, setSettlingKey] = useState<string | null>(null);
   const [editingSettlement, setEditingSettlement] =
@@ -104,10 +102,6 @@ export function ReimbursementsPanel({ group }: { group: Group }) {
     } finally {
       setSettlingKey(null);
     }
-  };
-
-  const onRemoveSettlement = async (entry: ExpenseEntry) => {
-    await removeWithUndo(entry);
   };
 
   return (
@@ -255,7 +249,8 @@ export function ReimbursementsPanel({ group }: { group: Group }) {
                   innerClassName="min-h-14 justify-between gap-2 py-2 pr-3 pl-4"
                   surface="bg-card"
                   removeLabel={m.expenses.removeExpense(title)}
-                  onRemove={() => void onRemoveSettlement(entry)}
+                  disabled={!canChange}
+                  onRemove={() => removeWithUndo(entry)}
                 >
                   <button
                     type="button"

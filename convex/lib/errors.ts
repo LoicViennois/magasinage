@@ -9,6 +9,7 @@ export type AppErrorCode =
   | "NOT_FOUND"
   | "INVALID_ARGUMENT"
   | "CONFLICT"
+  | "CHANGED_MEANWHILE"
   | "RATE_LIMITED";
 
 export type AppErrorData = {

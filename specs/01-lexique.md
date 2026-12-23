@@ -133,3 +133,10 @@ Formes : remboursement, remboursements
 
 Un versement d'un 🧑‍🤝‍🧑 _membre_ à un autre pour équilibrer les soldes des
 🧾 _dépenses_ du 👥 _groupe_.
+
+## 📤 Modification en attente
+
+Formes : modification en attente, modifications en attente
+
+Un changement fait par un 🧑‍🤝‍🧑 _membre_ et gardé sur son appareil, que le
+👥 _groupe_ ne voit pas encore. Il est envoyé dès que l'app a du réseau.

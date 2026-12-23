@@ -1,6 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { cn } from "cn";
-import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import {
   ChevronDown,
@@ -52,11 +51,9 @@ import {
 } from "#/components/ui/select";
 import type { Group } from "#/features/groups/members-panel";
 import { EmojiGlyph, EmojiPicker } from "#/features/items/emoji-picker";
-import {
-  useCachedQuery,
-  useIsLive,
-  useSessionQuery,
-} from "#/features/offline/queries";
+import { useCachedQuery, useSessionQuery } from "#/features/offline/queries";
+import { useCanChange, useMakeChange } from "#/features/offline/use-outbox";
+import { useStores } from "#/features/items/use-list";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { locale, m } from "#/i18n";
 import { notifyError } from "#/lib/notify";
@@ -68,6 +65,7 @@ import {
 } from "./expense-date";
 import { SplitBar } from "./expense-modals";
 import { FIELD_SUFFIX_CLASS, PICKER_TRIGGER_CLASS } from "./field-styles";
+import { previewExpense } from "./pending";
 import {
   resolveLastCheckedStoreName,
   setLastCheckedStore,
@@ -209,7 +207,6 @@ export function AddExpenseForm({
   autoFocus = false,
   formId,
   hideSubmitButton = false,
-  onPendingChange,
   onSaved,
 }: {
   group: Group;
@@ -217,17 +214,15 @@ export function AddExpenseForm({
   autoFocus?: boolean;
   formId?: string;
   hideSubmitButton?: boolean;
-  onPendingChange?: (pending: boolean) => void;
   onSaved?: () => void;
 }) {
   const me = useCachedQuery(api.users.me);
   const settings = useCachedQuery(api.expenses.settings, {
     groupId: group._id,
   });
-  const stores = useCachedQuery(api.stores.list, { groupId: group._id });
-  const addExpense = useMutation(api.expenses.add);
-  const updateExpense = useMutation(api.expenses.update);
-  const live = useIsLive();
+  const stores = useStores(group._id);
+  const makeChange = useMakeChange(group._id);
+  const canChange = useCanChange();
 
   const labelId = useId();
   const amountId = useId();
@@ -327,11 +322,6 @@ export function AddExpenseForm({
   const [amountError, setAmountError] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
   const [splitError, setSplitError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-
-  useEffect(() => {
-    onPendingChange?.(pending);
-  }, [pending, onPendingChange]);
 
   const parsedAmount = parseAmountToMinor(amountText);
 
@@ -395,11 +385,18 @@ export function AddExpenseForm({
   const trimmedQuery = label.trim();
   const isFilteringSuggestions =
     labelTouched && !chipSelected && trimmedQuery.length > 0;
-  const suggestions = useSessionQuery(api.expenses.labelSuggestions, {
+  // Without a label typed, also known without network.
+  const usualLabels = useCachedQuery(api.expenses.labelSuggestions, {
     groupId: group._id,
-    query: isFilteringSuggestions ? trimmedQuery : undefined,
     limit: 8,
   });
+  const matchingLabels = useSessionQuery(
+    api.expenses.labelSuggestions,
+    isFilteringSuggestions
+      ? { groupId: group._id, query: trimmedQuery, limit: 8 }
+      : "skip",
+  );
+  const suggestions = isFilteringSuggestions ? matchingLabels : usualLabels;
   const lastSuggestions = useRef<NonNullable<typeof suggestions>>([]);
   if (suggestions !== undefined) {
     lastSuggestions.current = suggestions;
@@ -688,7 +685,7 @@ export function AddExpenseForm({
     }
   };
 
-  const onSubmit = async (event: React.FormEvent) => {
+  const onSubmit = (event: React.FormEvent) => {
     event.preventDefault();
 
     const trimmedLabel = label.trim();
@@ -730,7 +727,6 @@ export function AddExpenseForm({
       return;
     }
 
-    setPending(true);
     try {
       const isAmountMode =
         splitUnit === "amount" &&
@@ -761,33 +757,55 @@ export function AddExpenseForm({
                   : currentPercentages,
             };
 
+      const values = {
+        label: trimmedLabel,
+        emoji: chosenEmoji ?? undefined,
+        amountMinor,
+        paidBy,
+        paidAt,
+        // The shares on screen. Before the group's default is known, the
+        // server applies it.
+        ...(splitCustomized || settings ? splitPayload : {}),
+      };
+      const amount = formatMinorAmount(amountMinor, currency, locale);
+      const preview = (id: string, at: number) => ({
+        before: editingExpense ?? null,
+        after: previewExpense({
+          id,
+          at,
+          members: orderedMembers,
+          stores: stores ?? [],
+          values: {
+            ...values,
+            paidAt: paidAt ?? editingExpense?.paidAt ?? at,
+          },
+          editing: editingExpense,
+        }),
+      });
       if (editingExpense) {
-        await updateExpense({
-          expenseId: editingExpense._id,
-          label: trimmedLabel,
-          emoji: chosenEmoji ?? undefined,
-          amountMinor,
-          paidBy,
-          paidAt,
-          ...splitPayload,
-        });
+        makeChange(
+          "expenses.update",
+          {
+            ...values,
+            splitMode: splitPayload.splitMode,
+            expenseId: editingExpense._id,
+            baseVersion: editingExpense.version ?? null,
+          },
+          m.offline.changes.updateExpense(trimmedLabel, amount),
+          preview,
+        );
       } else {
-        await addExpense({
-          groupId: group._id,
-          label: trimmedLabel,
-          emoji: chosenEmoji ?? undefined,
-          amountMinor,
-          paidBy,
-          paidAt,
-          ...(splitCustomized ? splitPayload : {}),
-        });
+        makeChange(
+          "expenses.add",
+          { ...values, groupId: group._id },
+          m.offline.changes.addExpense(trimmedLabel, amount),
+          preview,
+        );
         setLastCheckedStore(group._id, null);
       }
       onSaved?.();
     } catch (error) {
       notifyError(error);
-    } finally {
-      setPending(false);
     }
   };
 
@@ -797,7 +815,7 @@ export function AddExpenseForm({
   return (
     <form
       id={formId}
-      onSubmit={(event) => void onSubmit(event)}
+      onSubmit={onSubmit}
       noValidate
       className="flex min-w-0 flex-col gap-4"
     >
@@ -818,7 +836,7 @@ export function AddExpenseForm({
             itemText={label.trim() || m.expenses.labelField}
             triggerLabel={m.expenses.emojiLabel(emoji)}
             emoji={emoji}
-            disabled={!live || pending}
+            disabled={!canChange}
             triggerClassName="size-11 border bg-card"
             allowSameEmoji
             onSelect={setChosenEmoji}
@@ -839,7 +857,7 @@ export function AddExpenseForm({
               placeholder={m.expenses.labelPlaceholder}
               maxLength={120}
               autoComplete="off"
-              disabled={!live || pending}
+              disabled={!canChange}
               aria-invalid={labelError !== null || undefined}
               aria-describedby={labelError ? `${labelId}-error` : undefined}
               className="h-11 pr-10"
@@ -847,7 +865,7 @@ export function AddExpenseForm({
             {label.length > 0 && (
               <button
                 type="button"
-                disabled={!live || pending}
+                disabled={!canChange}
                 aria-label={m.expenses.clearLabel}
                 onClick={() => {
                   setLabel("");
@@ -881,7 +899,7 @@ export function AddExpenseForm({
               <button
                 key={suggestion.label}
                 type="button"
-                disabled={!live || pending}
+                disabled={!canChange}
                 aria-pressed={selected}
                 aria-label={
                   selected
@@ -949,7 +967,7 @@ export function AddExpenseForm({
               }}
               placeholder={m.expenses.amountPlaceholder}
               autoComplete="off"
-              disabled={!live || pending}
+              disabled={!canChange}
               aria-invalid={amountError !== null || undefined}
               aria-describedby={amountError ? `${amountId}-error` : undefined}
               className="h-11 pr-14 tabular-nums"
@@ -986,7 +1004,7 @@ export function AddExpenseForm({
                 onValueChange={(value) => {
                   if (value) setPaidBy(value);
                 }}
-                disabled={!live || pending}
+                disabled={!canChange}
               >
                 <SelectTrigger
                   id={paidById}
@@ -1059,7 +1077,7 @@ export function AddExpenseForm({
                 setDateText(event.target.value);
                 setDateError(null);
               }}
-              disabled={!live || pending}
+              disabled={!canChange}
               aria-invalid={dateError !== null || undefined}
               aria-describedby={dateError ? `${dateId}-error` : undefined}
               className="relative appearance-none pr-11 text-left tabular-nums [&::-webkit-date-and-time-value]:text-left [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-datetime-edit]:p-0"
@@ -1115,7 +1133,7 @@ export function AddExpenseForm({
             type="button"
             variant="outline"
             size="sm"
-            disabled={!live || pending}
+            disabled={!canChange}
             onClick={applyEqualSplit}
           >
             <Equal aria-hidden="true" className="size-3.5" />
@@ -1138,7 +1156,7 @@ export function AddExpenseForm({
                 type="button"
                 role="radio"
                 aria-checked={splitUnit === unit}
-                disabled={!live || pending}
+                disabled={!canChange}
                 onClick={() => handleUnitChange(unit)}
                 className={cn(
                   "min-h-9 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
@@ -1180,7 +1198,7 @@ export function AddExpenseForm({
                       splitCheckboxRefs.current[member.userId] = el;
                     }}
                     checked={checked}
-                    disabled={!live || pending}
+                    disabled={!canChange}
                     aria-label={m.expenses.includeMember(member.name)}
                     onCheckedChange={(value) =>
                       handleToggleMember(member.userId, value === true)
@@ -1239,7 +1257,7 @@ export function AddExpenseForm({
                     onChange={(event) =>
                       handleSplitValueChange(member.userId, event.target.value)
                     }
-                    disabled={!live || pending || !checked}
+                    disabled={!canChange || !checked}
                     className={cn(
                       "h-9 text-right tabular-nums",
                       inputSuffix ? "pr-7" : "pr-3",
@@ -1308,7 +1326,7 @@ export function AddExpenseForm({
         <Button
           type="submit"
           size="lg"
-          disabled={!live || pending}
+          disabled={!canChange}
           className="w-full"
         >
           {editingExpense ? (
@@ -1344,9 +1362,8 @@ export function ExpenseFormModal({
   onOpenChange: (open: boolean) => void;
 }) {
   const isPhone = useIsMobile();
-  const live = useIsLive();
+  const canChange = useCanChange();
   const formId = useId();
-  const [pending, setPending] = useState(false);
   const [sessionKey, setSessionKey] = useState(0);
   const wasOpenRef = useRef(false);
   const lastEditingRef = useRef<ExpenseEntry | undefined>(undefined);
@@ -1374,7 +1391,6 @@ export function ExpenseFormModal({
         autoFocus={open}
         formId={formId}
         hideSubmitButton
-        onPendingChange={setPending}
         onSaved={() => onOpenChange(false)}
       />
     ) : null;
@@ -1400,7 +1416,7 @@ export function ExpenseFormModal({
             <Button
               type="submit"
               form={formId}
-              disabled={!live || pending}
+              disabled={!canChange}
               className="rounded-full px-5"
             >
               {m.expenses.saveExpense}
@@ -1435,7 +1451,7 @@ export function ExpenseFormModal({
           <Button
             type="submit"
             form={formId}
-            disabled={!live || pending}
+            disabled={!canChange}
             className="rounded-full px-5"
           >
             {m.expenses.saveExpense}

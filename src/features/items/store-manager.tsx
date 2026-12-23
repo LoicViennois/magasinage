@@ -25,7 +25,9 @@ import { api } from "#convex/_generated/api";
 import type { Id } from "#convex/_generated/dataModel";
 import { normalizeItemName } from "#convex/lib/itemText";
 import { guessStoreEmoji } from "#convex/lib/placeEmoji";
-import { useCachedQuery, useIsLive } from "#/features/offline/queries";
+import { useIsLive } from "#/features/offline/queries";
+import { isLocalId } from "#/features/offline/changes";
+import { useCanChange, useMakeChange } from "#/features/offline/use-outbox";
 import { PhoneAddButton } from "#/components/app/phone-add-button";
 import { RoutePending } from "#/components/app/route-status";
 import { Button } from "#/components/ui/button";
@@ -46,30 +48,23 @@ import {
 } from "#/components/ui/drawer";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
+import { toast } from "#/components/ui/toast";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
 import { notifyError, notifySuccess } from "#/lib/notify";
 import { EmojiPicker } from "./emoji-picker";
+import type { StoreEntry } from "./pending";
 import { SwipeRow } from "./swipe-row";
-
-export type StoreEntry = {
-  _id: Id<"stores">;
-  _creationTime: number;
-  groupId: Id<"groups">;
-  name: string;
-  order: number;
-  createdBy: Id<"users">;
-  emoji: string;
-};
+import { useStores } from "./use-list";
 
 /**
  * Settings sub-page panel for creating, renaming, reordering, and deleting
  * stores on a group's shopping list.
  */
 export function StoresPanel({ groupId }: { groupId: Id<"groups"> }) {
-  const stores = useCachedQuery(api.stores.list, { groupId });
+  const stores = useStores(groupId);
   const isPhone = useIsMobile();
-  const live = useIsLive();
+  const canChange = useCanChange();
 
   if (stores === undefined) {
     return <RoutePending />;
@@ -86,7 +81,7 @@ export function StoresPanel({ groupId }: { groupId: Id<"groups"> }) {
       </p>
       <StoresManagerBody groupId={groupId} stores={stores} />
       {isPhone && (
-        <PhoneAddButton label={m.stores.addTitle} disabled={!live}>
+        <PhoneAddButton label={m.stores.addTitle} disabled={!canChange}>
           <AddStoreForm groupId={groupId} autoFocus />
         </PhoneAddButton>
       )}
@@ -105,56 +100,47 @@ export function AddStoreForm({
   groupId: Id<"groups">;
   autoFocus?: boolean;
 }) {
-  const stores = useCachedQuery(api.stores.list, { groupId }) ?? [];
-  const createStore = useMutation(api.stores.create);
-  const live = useIsLive();
+  const stores = useStores(groupId) ?? [];
+  const makeChange = useMakeChange(groupId);
+  const canChange = useCanChange();
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   // Until the member picks one, the emoji follows the name being typed.
   const [chosenEmoji, setChosenEmoji] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
 
   const emoji = chosenEmoji ?? guessStoreEmoji(name);
   const normalizedInput = normalizeItemName(name);
   const isDuplicate =
-    !pending &&
     normalizedInput.length > 0 &&
     stores.some((s) => normalizeItemName(s.name) === normalizedInput);
 
-  const onCreate = async (event: React.FormEvent) => {
+  const onCreate = (event: React.FormEvent) => {
     event.preventDefault();
     const trimmed = name.trim();
     if (!trimmed || isDuplicate) {
       return;
     }
-    setPending(true);
-    try {
-      await createStore({
-        groupId,
-        name: trimmed,
-        emoji: chosenEmoji ?? undefined,
-      });
-      setName("");
-      setChosenEmoji(null);
-      notifySuccess(m.stores.created(trimmed));
-      inputRef.current?.focus();
-    } catch (error) {
-      notifyError(error);
-    } finally {
-      setPending(false);
-    }
+    makeChange(
+      "stores.create",
+      { groupId, name: trimmed, emoji: chosenEmoji ?? undefined },
+      m.offline.changes.addStore(trimmed),
+    );
+    setName("");
+    setChosenEmoji(null);
+    notifySuccess(m.stores.created(trimmed));
+    inputRef.current?.focus();
   };
 
   return (
     <div className="space-y-1.5">
-      <form onSubmit={(event) => void onCreate(event)} className="flex gap-2">
+      <form onSubmit={onCreate} className="flex gap-2">
         <EmojiPicker
           kind="store"
           itemText={name.trim() || m.stores.addLabel}
           triggerLabel={m.stores.emojiLabel(emoji)}
           emoji={emoji}
-          disabled={!live}
+          disabled={!canChange}
           triggerClassName="size-11 border bg-card"
           allowSameEmoji
           onSelect={setChosenEmoji}
@@ -171,13 +157,13 @@ export function AddStoreForm({
           maxLength={80}
           autoComplete="off"
           autoFocus={autoFocus}
-          disabled={!live}
+          disabled={!canChange}
           aria-invalid={isDuplicate || undefined}
           className="h-11"
         />
         <Button
           type="submit"
-          disabled={!live || pending || !name.trim() || isDuplicate}
+          disabled={!canChange || !name.trim() || isDuplicate}
           onPointerDown={(event) => event.preventDefault()}
           onMouseDown={(event) => event.preventDefault()}
           className="h-11 shrink-0"
@@ -203,37 +189,8 @@ function StoresManagerBody({
   groupId: Id<"groups">;
   stores: Array<StoreEntry>;
 }) {
-  const renameStore = useMutation(api.stores.rename);
-  const reorderStores = useMutation(api.stores.reorder).withOptimisticUpdate(
-    (localStore, { groupId: targetGroupId, storeIds }) => {
-      const current = localStore.getQuery(api.stores.list, {
-        groupId: targetGroupId,
-      });
-      if (!current) {
-        return;
-      }
-      const byId = new Map(current.map((s) => [s._id, s]));
-      const seen = new Set<Id<"stores">>();
-      const reordered: Array<StoreEntry> = [];
-      for (const id of storeIds) {
-        const store = byId.get(id);
-        if (store && !seen.has(id)) {
-          seen.add(id);
-          reordered.push({ ...store, order: reordered.length });
-        }
-      }
-      for (const store of current) {
-        if (!seen.has(store._id)) {
-          reordered.push({ ...store, order: reordered.length });
-        }
-      }
-      localStore.setQuery(
-        api.stores.list,
-        { groupId: targetGroupId },
-        reordered,
-      );
-    },
-  );
+  const makeChange = useMakeChange(groupId);
+  const canChange = useCanChange();
   const removeStore = useMutation(api.stores.remove).withOptimisticUpdate(
     (localStore, { storeId }) => {
       const current = localStore.getQuery(api.stores.list, { groupId });
@@ -280,18 +237,29 @@ function StoresManagerBody({
   const positionOf = (id: UniqueIdentifier | undefined) =>
     id === undefined ? 0 : storeIds.indexOf(id as Id<"stores">) + 1;
 
-  const onRename = async (storeId: Id<"stores">) => {
+  const onRename = (store: StoreEntry) => {
     const trimmed = editingName.trim();
     if (!trimmed) {
       return;
     }
-    try {
-      await renameStore({ storeId, name: trimmed });
-      setEditingId(null);
-      setEditingName("");
-    } catch (error) {
-      notifyError(error);
+    if (trimmed !== store.name) {
+      const name = normalizeItemName(trimmed);
+      if (
+        stores.some(
+          (s) => s._id !== store._id && normalizeItemName(s.name) === name,
+        )
+      ) {
+        toast.add({ title: m.stores.duplicate, type: "error" });
+        return;
+      }
+      makeChange(
+        "stores.rename",
+        { storeId: store._id, name: trimmed },
+        m.offline.changes.renameStore(trimmed),
+      );
     }
+    setEditingId(null);
+    setEditingName("");
   };
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
@@ -304,7 +272,11 @@ function StoresManagerBody({
       return;
     }
     const nextIds = arrayMove(storeIds, oldIndex, newIndex);
-    void reorderStores({ groupId, storeIds: nextIds }).catch(notifyError);
+    makeChange(
+      "stores.reorder",
+      { groupId, storeIds: nextIds },
+      m.offline.changes.reorderStores,
+    );
   };
 
   const onRemove = async (store: StoreEntry) => {
@@ -363,11 +335,15 @@ function StoresManagerBody({
             <ul className="divide-y divide-dashed overflow-hidden rounded-3xl border bg-card">
               {stores.map((store) => (
                 <SortableStoreRow
-                  key={store._id}
+                  key={store.clientId ?? store._id}
                   store={store}
-                  live={live}
+                  // A store not sent yet has nothing on the server to change.
+                  live={live && !isLocalId(store._id)}
+                  canChange={canChange}
                   showHandle={stores.length > 1}
-                  draggable={live && stores.length > 1 && editingId === null}
+                  draggable={
+                    canChange && stores.length > 1 && editingId === null
+                  }
                   editing={editingId === store._id}
                   editingName={editingName}
                   onEditingNameChange={setEditingName}
@@ -376,7 +352,7 @@ function StoresManagerBody({
                     setEditingName(store.name);
                   }}
                   onCancelEdit={() => setEditingId(null)}
-                  onSaveEdit={() => void onRename(store._id)}
+                  onSaveEdit={() => onRename(store)}
                   onRemove={() => void onRemove(store)}
                   onChangeEmoji={(emoji) =>
                     void setStoreEmoji({ storeId: store._id, emoji }).catch(
@@ -396,6 +372,7 @@ function StoresManagerBody({
 function SortableStoreRow({
   store,
   live,
+  canChange,
   showHandle,
   draggable,
   editing,
@@ -408,7 +385,9 @@ function SortableStoreRow({
   onChangeEmoji,
 }: {
   store: StoreEntry;
+  /** The server is within reach, for what cannot wait (OFF-001). */
   live: boolean;
+  canChange: boolean;
   showHandle: boolean;
   draggable: boolean;
   editing: boolean;
@@ -438,7 +417,7 @@ function SortableStoreRow({
       innerClassName="min-h-14 justify-between gap-2 py-2 pr-2 pl-4"
       surface="bg-card"
       dragging={isDragging}
-      disabled={editing}
+      disabled={editing || !live}
       removeLabel={m.stores.remove(store.name)}
       onRemove={onRemove}
     >
@@ -500,7 +479,7 @@ function SortableStoreRow({
             <Button
               variant="ghost"
               size="icon-sm"
-              disabled={!live}
+              disabled={!canChange}
               aria-label={m.stores.rename(store.name)}
               onClick={onStartEdit}
             >
@@ -510,7 +489,7 @@ function SortableStoreRow({
               <button
                 ref={setActivatorNodeRef}
                 type="button"
-                disabled={!live}
+                disabled={!canChange}
                 data-base-ui-swipe-ignore=""
                 data-no-swipe=""
                 aria-label={m.stores.move(store.name)}
@@ -543,19 +522,17 @@ export function CreateStoreForItemDialog({
   existingNames: Array<string>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onConfirm: (storeName: string, emoji: string | undefined) => Promise<void>;
+  onConfirm: (storeName: string, emoji: string | undefined) => void;
 }) {
   const isPhone = useIsMobile();
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [chosenEmoji, setChosenEmoji] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
 
   const emoji = chosenEmoji ?? guessStoreEmoji(name);
   const normalized = normalizeItemName(name);
   const isDuplicate =
-    !pending &&
     normalized.length > 0 &&
     existingNames.some((n) => normalizeItemName(n) === normalized);
 
@@ -567,26 +544,21 @@ export function CreateStoreForItemDialog({
     onOpenChange(next);
   };
 
-  const onSubmit = async (event: React.FormEvent) => {
+  const onSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     const trimmed = name.trim();
     if (!trimmed || isDuplicate) {
       return;
     }
-    setPending(true);
-    try {
-      await onConfirm(trimmed, chosenEmoji ?? undefined);
-      setName("");
-      setChosenEmoji(null);
-      onOpenChange(false);
-    } finally {
-      setPending(false);
-    }
+    onConfirm(trimmed, chosenEmoji ?? undefined);
+    setName("");
+    setChosenEmoji(null);
+    onOpenChange(false);
   };
 
   const form = (
     <div className="space-y-1.5">
-      <form onSubmit={(event) => void onSubmit(event)} className="flex gap-2">
+      <form onSubmit={onSubmit} className="flex gap-2">
         <EmojiPicker
           kind="store"
           itemText={name.trim() || m.stores.addLabel}
@@ -613,7 +585,7 @@ export function CreateStoreForItemDialog({
         />
         <Button
           type="submit"
-          disabled={pending || !name.trim() || isDuplicate}
+          disabled={!name.trim() || isDuplicate}
           className="h-11 shrink-0"
         >
           <Plus aria-hidden="true" />

@@ -10,6 +10,7 @@ convex/                      Backend (Convex functions, schema, auth)
   schema.ts                  App tables: users, groups, memberships, invitations, items
   lib/functions.ts           authedQuery / authedMutation (inject ctx.user)
   lib/access.ts              requireMember / requireOwner: the only authorization checks
+  lib/applyOnce.ts           applyOnce: a change sent twice applies once
   lib/errors.ts              appError(code, message): typed ConvexError codes
   lib/rateLimit.ts           enforceRateLimit(ctx, name, key)
   lib/validation.ts          cleanText: trim and bound user text
@@ -77,7 +78,7 @@ v.id("groups")` and an index starting with `groupId`, named after its
 5. **UI**: add components under `src/features/expenses/` and a route under
    `src/routes/_authed/`. Read data with `useQuery(api.expenses.list, …)`,
    call mutations with `useMutation`, and report failures with
-   `notifyError(error)`.
+   `notifyError(error)`. To work offline, see "Changes made without network".
 6. **Strings**: add keys to `src/i18n/en.ts`; TypeScript then requires them
    in `fr.ts`.
 7. **Accessibility**: label every input, give icon-only buttons an
@@ -87,6 +88,40 @@ v.id("groups")` and an index starting with `groupId`, named after its
 8. **Reach**: each mutation is done on screen by an e2e test
    (`pnpm specs:reach`).
 9. Run `pnpm run typecheck && pnpm test && pnpm specs:check && pnpm test:e2e:parallel`.
+
+## Changes made without network
+
+Reading: `useCachedQuery` keeps the last results on the device. Writing (spec
+`08-hors-ligne.md`): the list, the stores and the expenses change through an
+outbox, online or not, so there is a single path to test.
+
+```
+useMakeChange ─► outbox (localStorage) ─► useSendChanges ─► mutation({ …args, changeId })
+                    │                                          │ applyOnce: once per changeId
+                    ▼                                          ▼
+     applyItemChanges / applyStoreChanges /        the live query, which then
+     applyExpenseChanges, on top of the saved  ◄── shows the same thing
+     or live query results
+```
+
+- `src/features/offline/`: `changes.ts` (what can wait), `outbox.ts` (kept on
+  the device, per person), `sync.ts` (sent one by one, in order),
+  `use-outbox.ts` (the hooks).
+- `convex/lib/applyOnce.ts` records each `changeId` in `appliedChanges`, in the
+  transaction of the change: sending twice is safe.
+- What is created without network is named by its `changeId` (`local-…`) until
+  the server answers; the document keeps it as `clientId`. Use
+  `clientId ?? _id` as a React key.
+- An edited or removed expense carries the `version` it was made from; another
+  one on the server refuses it with `CHANGED_MEANWHILE`.
+- A refused change is shown by `RefusedChanges` until closed.
+
+To make another mutation work offline: wrap its handler in `applyOnce` with
+`...changeIdArg`, add it to `CHANGES`, show its effect in the feature's
+`pending.ts`, and call it with `useMakeChange`. Disable its button with
+`useCanChange()`; anything else stays behind `useIsLive()`. Mutations keep
+accepting the arguments of older versions: a phone can send a change weeks
+later.
 
 ## Conventions
 

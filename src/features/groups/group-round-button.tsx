@@ -4,7 +4,8 @@ import { useMutation } from "convex/react";
 import { cn } from "cn";
 import { Copy, Link2, Plus, X } from "lucide-react";
 import { api } from "#convex/_generated/api";
-import { useCachedQuery, useIsLive } from "#/features/offline/queries";
+import { useCachedQuery } from "#/features/offline/queries";
+import { useCanChange } from "#/features/offline/use-outbox";
 import { AddSheet } from "#/components/app/phone-add-button";
 import { RoundButton } from "#/components/app/round-button";
 import { Button } from "#/components/ui/button";
@@ -41,10 +42,9 @@ export function GroupRoundButton({
 }) {
   const me = useCachedQuery(api.users.me);
   const createInvitation = useMutation(api.invitations.create);
-  const live = useIsLive();
+  const canChange = useCanChange();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [expenseSessionKey, setExpenseSessionKey] = useState(0);
-  const [expensePending, setExpensePending] = useState(false);
   const expenseFormId = useId();
   const [pending, setPending] = useState(false);
   // The group page only renders in the browser, after sign-in.
@@ -144,7 +144,7 @@ export function GroupRoundButton({
             <Button
               type="submit"
               form={expenseFormId}
-              disabled={!live || expensePending}
+              disabled={!canChange}
               className="rounded-full px-5"
             >
               {m.expenses.saveExpense}
@@ -158,8 +158,9 @@ export function GroupRoundButton({
           data-action={action}
           aria-haspopup={opensSheet ? "dialog" : undefined}
           aria-expanded={opensSheet ? sheetOpen : undefined}
-          // Saved data shown without network cannot change (spec UI-007).
-          disabled={action === "loading" || pending || (opensSheet && !live)}
+          disabled={
+            action === "loading" || pending || (opensSheet && !canChange)
+          }
           onClick={() => void onClick()}
           className={cn(
             // Above the navigation bar and the screen's bottom edge.
@@ -193,7 +194,6 @@ export function GroupRoundButton({
             autoFocus={sheetOpen}
             formId={expenseFormId}
             hideSubmitButton
-            onPendingChange={setExpensePending}
             onSaved={() => setSheetOpen(false)}
           />
         )

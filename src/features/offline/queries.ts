@@ -21,10 +21,18 @@ import {
   usePaginatedQuery,
   useQuery,
 } from "convex/react";
-import type { OptionalRestArgsOrSkip } from "convex/react";
+import type {
+  ConvexReactClient,
+  OptionalRestArgsOrSkip,
+  PaginatedQueryArgs,
+  PaginatedQueryItem,
+  PaginatedQueryReference,
+} from "convex/react";
 import { getFunctionName } from "convex/server";
 import type { FunctionReference, FunctionReturnType } from "convex/server";
 import type { Value } from "convex/values";
+import { api } from "#convex/_generated/api";
+import type { Id } from "#convex/_generated/dataModel";
 import { keepReconnecting, watchConnectionLoss } from "./connection";
 import {
   getNetworkConnection,
@@ -155,6 +163,26 @@ export function useSessionQuery<TQuery extends Query>(
   return useQuery(query, ...argsOrSkip(useHasSession(), args));
 }
 
+/** The saved results a page on screen keeps up to date by itself. */
+const keptUpToDate = new Map<string, number>();
+
+/** Saves each new result of a query on the device. */
+function useSaved(key: string | undefined, live: Value | undefined) {
+  useEffect(() => {
+    if (key !== undefined && live !== undefined) {
+      writeQuery(key, live);
+    }
+  }, [key, live]);
+  const isLive = live !== undefined;
+  useEffect(() => {
+    if (key === undefined || !isLive) {
+      return;
+    }
+    keptUpToDate.set(key, (keptUpToDate.get(key) ?? 0) + 1);
+    return () => void keptUpToDate.set(key, (keptUpToDate.get(key) ?? 1) - 1);
+  }, [key, isLive]);
+}
+
 export function useCachedQuery<TQuery extends Query>(
   query: TQuery,
   ...args: OptionalRestArgsOrSkip<TQuery>
@@ -178,11 +206,7 @@ export function useCachedQuery<TQuery extends Query>(
   if (key !== undefined && live !== undefined) {
     latest.current = { key, value: live };
   }
-  useEffect(() => {
-    if (key !== undefined && live !== undefined) {
-      writeQuery(key, live);
-    }
-  }, [key, live]);
+  useSaved(key, live);
   if (live !== undefined) {
     return live;
   }
@@ -195,3 +219,88 @@ export const useSessionPaginatedQuery: typeof usePaginatedQuery = (
   args,
   options,
 ) => usePaginatedQuery(query, useHasSession() ? args : "skip", options);
+
+/** Saved entries of a paginated query: enough to look back without network. */
+const MAX_SAVED_ENTRIES = 200;
+
+/** Like useCachedQuery, for a paginated query: its first entries are saved. */
+export function useCachedPaginatedQuery<TQuery extends PaginatedQueryReference>(
+  query: TQuery,
+  args: PaginatedQueryArgs<TQuery>,
+  options: { initialNumItems: number },
+) {
+  type Items = Array<PaginatedQueryItem<TQuery>>;
+  const live = useSessionPaginatedQuery(query, args, options);
+  const loaded = live.status !== "LoadingFirstPage";
+  const key = queryKey(getFunctionName(query), args as Record<string, Value>);
+  const saved = useMemo(() => readQuery(key) as Items | undefined, [key]);
+  const latest = useRef<{ key: string; results: Items }>(undefined);
+  if (loaded) {
+    latest.current = { key, results: live.results };
+  }
+  const results = live.results;
+  const toSave = useMemo(
+    () => (loaded ? (results.slice(0, MAX_SAVED_ENTRIES) as Value) : undefined),
+    [loaded, results],
+  );
+  useSaved(key, toSave);
+  const shown = latest.current?.key === key ? latest.current.results : saved;
+  return loaded || shown === undefined
+    ? { results: live.results, status: live.status, loadMore: live.loadMore }
+    : {
+        results: shown,
+        status: "Exhausted" as const,
+        loadMore: live.loadMore,
+      };
+}
+
+/**
+ * Reads a group again after sending changes to it, so that what is saved on
+ * the device includes them even when no page shows the group. Only what was
+ * saved before, and what no page on screen saves already.
+ */
+export async function refreshSavedGroup(
+  convex: ConvexReactClient,
+  groupId: Id<"groups">,
+) {
+  const refresh = async (
+    query: Query,
+    args: Record<string, Value>,
+    load: () => Promise<Value>,
+  ) => {
+    const key = queryKey(getFunctionName(query), args);
+    if (keptUpToDate.get(key) || readQuery(key) === undefined) {
+      return;
+    }
+    writeQuery(key, await load());
+  };
+  const entries = async (kind?: "settlement") =>
+    (
+      await convex.query(api.expenses.list, {
+        groupId,
+        ...(kind && { kind }),
+        paginationOpts: { numItems: MAX_SAVED_ENTRIES, cursor: null },
+      })
+    ).page;
+  const { items, stores, expenses } = api;
+  await Promise.all([
+    refresh(items.list, { groupId }, () =>
+      convex.query(items.list, { groupId }),
+    ),
+    refresh(items.memory, { groupId }, () =>
+      convex.query(items.memory, { groupId }),
+    ),
+    refresh(stores.list, { groupId }, () =>
+      convex.query(stores.list, { groupId }),
+    ),
+    refresh(expenses.overview, { groupId }, () =>
+      convex.query(expenses.overview, { groupId }),
+    ),
+    refresh(expenses.list, { groupId }, () => entries()),
+    refresh(expenses.list, { groupId, kind: "settlement" }, () =>
+      entries("settlement"),
+    ),
+  ]).catch(() => {
+    // The next page to show the group saves it again.
+  });
+}

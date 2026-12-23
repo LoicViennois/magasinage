@@ -36,7 +36,9 @@ import {
   SelectValue,
 } from "#/components/ui/select";
 import type { Group } from "#/features/groups/members-panel";
+import { isLocalId } from "#/features/offline/changes";
 import { useIsLive } from "#/features/offline/queries";
+import { useCanChange } from "#/features/offline/use-outbox";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { locale, m } from "#/i18n";
 import { memberColorStyle } from "#/lib/member-colors";
@@ -180,11 +182,10 @@ export function ExpenseDetailModal({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onEdit: (expense: ExpenseEntry) => void;
-  onDelete: (expense: ExpenseEntry) => Promise<void>;
+  onDelete: (expense: ExpenseEntry) => void;
 }) {
   const isPhone = useIsMobile();
-  const live = useIsLive();
-  const [deleting, setDeleting] = useState(false);
+  const canChange = useCanChange();
   const lastExpenseRef = useRef<ExpenseEntry | null>(null);
   if (expense) {
     lastExpenseRef.current = expense;
@@ -213,14 +214,9 @@ export function ExpenseDetailModal({
           amountMinor: s.amountMinor,
         }));
 
-        const handleDelete = async () => {
-          setDeleting(true);
-          try {
-            await onDelete(displayed);
-            onOpenChange(false);
-          } finally {
-            setDeleting(false);
-          }
+        const handleDelete = () => {
+          onDelete(displayed);
+          onOpenChange(false);
         };
 
         return (
@@ -264,7 +260,7 @@ export function ExpenseDetailModal({
               <Button
                 type="button"
                 className="flex-1"
-                disabled={!live || deleting}
+                disabled={!canChange}
                 onClick={() => {
                   onOpenChange(false);
                   onEdit(displayed);
@@ -276,10 +272,10 @@ export function ExpenseDetailModal({
               <Button
                 type="button"
                 variant="outline"
-                disabled={!live || deleting}
+                disabled={!canChange}
                 aria-label={m.expenses.removeExpense(displayed.label)}
                 className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                onClick={() => void handleDelete()}
+                onClick={handleDelete}
               >
                 <Trash2 aria-hidden="true" />
                 {m.common.delete}
@@ -400,8 +396,10 @@ function EditSettlementForm({
   onDone: () => void;
 }) {
   const updateSettlement = useMutation(api.expenses.updateSettlement);
-  const removeWithUndo = useRemoveExpenseWithUndo();
-  const live = useIsLive();
+  const removeWithUndo = useRemoveExpenseWithUndo(group._id, currency);
+  const canChange = useCanChange();
+  // Editing one waits for the network (OFF-001).
+  const live = useIsLive() && !isLocalId(settlement._id);
 
   const fromId = useId();
   const fromLabelId = useId();
@@ -487,13 +485,9 @@ function EditSettlementForm({
     }
   };
 
-  const onDelete = async () => {
-    setPending(true);
-    try {
-      if (await removeWithUndo(settlement)) onDone();
-    } finally {
-      setPending(false);
-    }
+  const onDelete = () => {
+    removeWithUndo(settlement);
+    onDone();
   };
 
   return (
@@ -687,9 +681,9 @@ function EditSettlementForm({
         <Button
           type="button"
           variant="outline"
-          disabled={!live || pending}
+          disabled={!canChange || pending}
           className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-          onClick={() => void onDelete()}
+          onClick={onDelete}
         >
           <Trash2 aria-hidden="true" />
           {m.common.delete}
