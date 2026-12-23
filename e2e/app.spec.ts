@@ -3600,8 +3600,13 @@ test("a member edits an expense or a reimbursement by sliding its row to the rig
   await expect(editSheet.getByLabel("Libellé", { exact: true })).toHaveValue(
     "Courses",
   );
+  // Ready to correct the amount, with the caret after it.
+  const amount = editSheet.getByLabel("Montant");
+  await expect(amount).toBeFocused();
+  await admin.keyboard.press("Backspace");
+  await expect(amount).toHaveValue("40,0");
   await expectNoA11yViolations(admin);
-  await editSheet.getByLabel("Montant").fill("60");
+  await amount.fill("60");
   await editSheet.getByRole("button", { name: "Enregistrer" }).click();
   await expect(editSheet).toBeHidden();
   await expect(gus.getByText("Vous devez 30,00 €")).toBeVisible();
@@ -3619,8 +3624,13 @@ test("a member edits an expense or a reimbursement by sliding its row to the rig
   await expense.getByRole("button", { name: /Voir le détail/ }).tap();
   const detail = admin.getByRole("dialog", { name: "Détail de la dépense" });
   await expect(detail).toBeVisible();
-  await detail.getByRole("button", { name: "Terminé" }).click();
+
+  // Editing from there starts on the amount too.
+  await detail.getByRole("button", { name: "Modifier" }).tap();
   await expect(detail).toBeHidden();
+  await expect(amount).toBeFocused();
+  await editSheet.getByRole("button", { name: "Annuler" }).click();
+  await expect(editSheet).toBeHidden();
 
   // A reimbursement in the same list slides the same way.
   await admin
