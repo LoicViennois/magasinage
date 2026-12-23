@@ -72,6 +72,7 @@ import {
   resolveLastCheckedStoreName,
   setLastCheckedStore,
 } from "./last-checked-store";
+import { selectOnFocus } from "./select-on-focus";
 import {
   amountsToPercentages,
   editSplitAmount,
@@ -385,9 +386,7 @@ export function AddExpenseForm({
   useEffect(() => {
     if (!autoFocus) return;
     if (editingExpense || defaultStoreName) {
-      const input = amountRef.current;
-      input?.focus();
-      input?.setSelectionRange(input.value.length, input.value.length);
+      amountRef.current?.focus();
     } else {
       labelRef.current?.focus();
     }
@@ -934,6 +933,7 @@ export function AddExpenseForm({
               type="text"
               inputMode="decimal"
               value={amountText}
+              onFocus={selectOnFocus}
               onChange={(event) => {
                 setAmountText(event.target.value);
                 const nextMinor = parseAmountToMinor(event.target.value);

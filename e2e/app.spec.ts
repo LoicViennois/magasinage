@@ -3586,6 +3586,10 @@ test("a member edits an expense or a reimbursement by sliding its row to the rig
     const x = box.x + 70;
     await swipe(admin, box.y + box.height / 2, x, x + box.width * share);
   };
+  const selectedText = (field: Locator) =>
+    field.evaluate((input: HTMLInputElement) =>
+      input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0),
+    );
   const expense = rows.filter({ hasText: "Courses" });
   const editSheet = admin.getByRole("dialog", { name: "Modifier la dépense" });
 
@@ -3600,13 +3604,18 @@ test("a member edits an expense or a reimbursement by sliding its row to the rig
   await expect(editSheet.getByLabel("Libellé", { exact: true })).toHaveValue(
     "Courses",
   );
-  // Ready to correct the amount, with the caret after it.
+  // The amount is selected: typing replaces it.
   const amount = editSheet.getByLabel("Montant");
   await expect(amount).toBeFocused();
-  await admin.keyboard.press("Backspace");
-  await expect(amount).toHaveValue("40,0");
+  await expect.poll(() => selectedText(amount)).toBe("40,00");
   await expectNoA11yViolations(admin);
-  await amount.fill("60");
+  await admin.keyboard.type("50");
+  await expect(amount).toHaveValue("50");
+  // Coming back to the field with a tap selects it again.
+  await editSheet.getByLabel("Libellé", { exact: true }).tap();
+  await amount.tap();
+  await expect.poll(() => selectedText(amount)).toBe("50");
+  await admin.keyboard.type("60");
   await editSheet.getByRole("button", { name: "Enregistrer" }).click();
   await expect(editSheet).toBeHidden();
   await expect(gus.getByText("Vous devez 30,00 €")).toBeVisible();
@@ -3643,9 +3652,13 @@ test("a member edits an expense or a reimbursement by sliding its row to the rig
   await admin.goBack();
   await expect(rows).toHaveCount(2);
   await slideRight(rows.filter({ hasNotText: "Courses" }), 0.5);
-  await expect(
-    admin.getByRole("dialog", { name: "Modifier le remboursement" }),
-  ).toBeVisible();
+  const settlementSheet = admin.getByRole("dialog", {
+    name: "Modifier le remboursement",
+  });
+  await expect(settlementSheet).toBeVisible();
+  const settled = settlementSheet.getByLabel("Montant");
+  await settled.tap();
+  await expect.poll(() => selectedText(settled)).toBe("30,00");
 });
 
 test("an expense preview shows its payer in their member color and its date, and the split only in the detail", async ({
