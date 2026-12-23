@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getLastCheckedStore,
   resolveLastCheckedStoreName,
@@ -73,5 +73,48 @@ describe("local-only last checked store @EXP-004", () => {
       resolveLastCheckedStoreName("g1", [{ _id: "s2", name: "Biocoop" }]),
     ).toBeNull();
     expect(getLastCheckedStore("g1")).toBeNull();
+  });
+
+  describe("expiry", () => {
+    const MINUTE = 60_000;
+    const bakery = { storeId: "s1", storeName: "Boulangerie" };
+
+    beforeEach(() => {
+      vi.useFakeTimers({ now: new Date("2026-12-23T10:00:00Z") });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("forgets the store 15 minutes after the last check", () => {
+      setLastCheckedStore("g1", bakery);
+
+      vi.advanceTimersByTime(15 * MINUTE - 1);
+      expect(resolveLastCheckedStoreName("g1")).toBe("Boulangerie");
+
+      vi.advanceTimersByTime(1);
+      expect(resolveLastCheckedStoreName("g1")).toBeNull();
+    });
+
+    it("restarts the 15 minutes on every check", () => {
+      setLastCheckedStore("g1", bakery);
+      vi.advanceTimersByTime(10 * MINUTE);
+      setLastCheckedStore("g1", bakery);
+
+      vi.advanceTimersByTime(10 * MINUTE);
+      expect(resolveLastCheckedStoreName("g1")).toBe("Boulangerie");
+
+      vi.advanceTimersByTime(5 * MINUTE);
+      expect(resolveLastCheckedStoreName("g1")).toBeNull();
+    });
+
+    it("ignores a store saved without the time of its check", () => {
+      window.localStorage.setItem(
+        "magasinage:last-checked-store:g1",
+        JSON.stringify(bakery),
+      );
+      expect(resolveLastCheckedStoreName("g1")).toBeNull();
+    });
   });
 });
