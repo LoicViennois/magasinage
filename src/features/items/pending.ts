@@ -8,7 +8,11 @@
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "#convex/_generated/api";
 import type { Doc, Id } from "#convex/_generated/dataModel";
-import { buildOverrideMap, resolveDisplayEmoji } from "#convex/lib/itemEmoji";
+import {
+  buildOverrideMap,
+  lookupOverrideEmoji,
+  resolveDisplayEmoji,
+} from "#convex/lib/itemEmoji";
 import { orderBetween, rememberedIndex } from "#convex/lib/itemPlacement";
 import { normalizeItemName } from "#convex/lib/itemText";
 import { guessStoreEmoji } from "#convex/lib/placeEmoji";
@@ -101,6 +105,13 @@ export function applyStoreChanges(
         );
         break;
       }
+      case "stores.setEmoji": {
+        const { storeId, emoji } = change.args;
+        result = result.map((s) =>
+          s._id === toId(storeId) ? { ...s, emoji } : s,
+        );
+        break;
+      }
       case "stores.reorder": {
         const wanted = change.args.storeIds.map(toId);
         const chosen = wanted.flatMap(
@@ -111,6 +122,51 @@ export function applyStoreChanges(
         break;
       }
       default:
+    }
+  }
+  return result;
+}
+
+/**
+ * The emojis the group chose, as they will be once the changes are sent. An
+ * emoji belongs to a name: it applies to all its items (EMJ-005).
+ */
+function groupEmojis(memory: ItemMemory | undefined) {
+  let rows = memory?.emojis ?? [];
+  let map = buildOverrideMap(rows);
+  return {
+    of: (text: string) => resolveDisplayEmoji(text, map),
+    /** Returns whether a name takes its emoji from this choice. */
+    choose(label: string, emoji: string) {
+      const row = { normalizedText: normalizeItemName(label), emoji };
+      rows = [
+        ...rows.filter((r) => r.normalizedText !== row.normalizedText),
+        row,
+        // As the server lists them: the first of two close names wins.
+      ].sort((a, b) => (a.normalizedText < b.normalizedText ? -1 : 1));
+      map = buildOverrideMap(rows);
+      const chosen = buildOverrideMap([row]);
+      return (text: string) => lookupOverrideEmoji(text, chosen) !== undefined;
+    },
+  };
+}
+
+/** The suggestions with the emojis just chosen, sent or not. */
+export function applySuggestionChanges<
+  T extends { text: string; emoji: string },
+>(
+  suggestions: ReadonlyArray<T>,
+  changes: ReadonlyArray<Change>,
+  memory: ItemMemory | undefined,
+): Array<T> {
+  const emojis = groupEmojis(memory);
+  let result = [...suggestions];
+  for (const change of changes) {
+    if (change.name === "items.setEmoji") {
+      const concerns = emojis.choose(change.args.label, change.args.emoji);
+      result = result.map((s) =>
+        concerns(s.text) ? { ...s, emoji: emojis.of(s.text) } : s,
+      );
     }
   }
   return result;
@@ -133,7 +189,7 @@ export function applyItemChanges(
     ids,
   );
   const storeIds = new Set<string>(stores.map((s) => s._id));
-  const emojis = buildOverrideMap(memory?.emojis ?? []);
+  const emojis = groupEmojis(memory);
   const places = new Map(
     memory?.places.map((place) => [place.normalizedText, place]),
   );
@@ -188,7 +244,7 @@ export function applyItemChanges(
           completed: false,
           createdBy: change.userId as Id<"users">,
           order,
-          emoji: resolveDisplayEmoji(text, emojis),
+          emoji: emojis.of(text),
           storeId,
           clientId: change.id,
         });
@@ -199,8 +255,15 @@ export function applyItemChanges(
         const itemId = toId(change.args.itemId);
         all = all.map((i) =>
           i._id === itemId && i.text !== text
-            ? { ...i, text, emoji: resolveDisplayEmoji(text, emojis) }
+            ? { ...i, text, emoji: emojis.of(text) }
             : i,
+        );
+        break;
+      }
+      case "items.setEmoji": {
+        const concerns = emojis.choose(change.args.label, change.args.emoji);
+        all = all.map((i) =>
+          concerns(i.text) ? { ...i, emoji: emojis.of(i.text) } : i,
         );
         break;
       }

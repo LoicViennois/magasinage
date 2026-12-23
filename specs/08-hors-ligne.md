@@ -11,18 +11,22 @@ Sans réseau, un 🧑‍🤝‍🧑 _membre_ peut modifier les données déjà c
 l'appareil. Chaque changement s'affiche aussitôt et devient une
 📤 _modification en attente_.
 
-| Données                     | Possible sans réseau                                     | Attend le réseau                                    |
-| --------------------------- | -------------------------------------------------------- | --------------------------------------------------- |
-| 🛒 _éléments_               | ajouter, renommer, déplacer, cocher, décocher, supprimer | changer l'emoji, vider les 🛒 _éléments_ faits      |
-| 🏪 _magasins_               | ajouter, renommer, réordonner, y ranger un 🛒 _élément_  | changer l'emoji, supprimer                          |
-| 🧾 _dépenses_               | ajouter, modifier, supprimer                             | changer la devise et la ⚖️ _répartition_ par défaut |
-| 🤝 _remboursements_         | supprimer                                                | valider, modifier                                   |
-| 👥 _groupe_ et 🧑‍🤝‍🧑 _membres_ |                                                          | tout                                                |
+| Données                     | Possible sans réseau                                                      | Attend le réseau                                    |
+| --------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------- |
+| 🛒 _éléments_               | ajouter, renommer, déplacer, cocher, décocher, supprimer, changer l'emoji | vider les 🛒 _éléments_ faits                       |
+| 🏪 _magasins_               | ajouter, renommer, réordonner, y ranger un 🛒 _élément_, changer l'emoji  | supprimer                                           |
+| 🧾 _dépenses_               | ajouter, modifier, supprimer                                              | changer la devise et la ⚖️ _répartition_ par défaut |
+| 🤝 _remboursements_         | supprimer                                                                 | valider, modifier                                   |
+| 👥 _groupe_ et 🧑‍🤝‍🧑 _membres_ |                                                                           | tout                                                |
 
 - Un 🛒 _élément_, un 🏪 _magasin_ ou une 🧾 _dépense_ ajouté sans réseau se
   modifie comme les autres avant même d'être envoyé.
 - Un 🛒 _élément_ ajouté sans réseau rejoint son 🏪 _magasin_ et sa place retenus
   (MAG-003, ORD-001) et reçoit son emoji (EMJ-001, EMJ-005).
+- L'emoji d'un 🛒 _élément_ se change depuis la 📝 _liste_, par les
+  🧑‍🤝‍🧑 _membres_ qui ont un 👤 _compte_, et vaut aussitôt pour les
+  🛒 _éléments_ de même nom et les propositions (EMJ-005). Le catalogue du
+  👥 _groupe_ (EMJ-006) attend le réseau.
 - Le total des 🧾 _dépenses_, les soldes et les 🤝 _remboursements_ proposés
   tiennent compte des 📤 _modifications en attente_.
 - Une 🧾 _dépense_ ajoutée sans réseau garde la date de sa saisie, pas celle de
@@ -70,13 +74,14 @@ Quand plusieurs 🧑‍🤝‍🧑 _membres_ ont modifié la même chose entre-t
 📤 _modification en attente_ de la 📝 _liste_ s'applique à l'état actuel du
 👥 _groupe_ :
 
-| Entre-temps, un autre 🧑‍🤝‍🧑 _membre_ a…             | 📤 _Modification en attente_                        | Résultat                                                |
-| ------------------------------------------------ | --------------------------------------------------- | ------------------------------------------------------- |
-| renommé le 🛒 _élément_                          | renommer le même 🛒 _élément_                       | le nom reçu en dernier                                  |
-| supprimé le 🛒 _élément_                         | le cocher, le renommer, le déplacer, le supprimer   | il reste supprimé, sans message                         |
-| supprimé ou coché le 🛒 _élément_ voisin         | déplacer un 🛒 _élément_ avant lui                  | le 🛒 _élément_ déplacé va à la fin de son 🏪 _magasin_ |
-| créé un 🏪 _magasin_ du même nom                 | créer ce 🏪 _magasin_ et y ranger des 🛒 _éléments_ | un seul 🏪 _magasin_, avec les 🛒 _éléments_ de chacun  |
-| supprimé un 🏪 _magasin_ ou en a ajouté un autre | réordonner les 🏪 _magasins_                        | l'ordre choisi, le 🏪 _magasin_ ajouté allant à la fin  |
+| Entre-temps, un autre 🧑‍🤝‍🧑 _membre_ a…              | 📤 _Modification en attente_                        | Résultat                                                |
+| ------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------- |
+| renommé le 🛒 _élément_                           | renommer le même 🛒 _élément_                       | le nom reçu en dernier                                  |
+| changé l'emoji du 🛒 _élément_ ou du 🏪 _magasin_ | changer le même emoji                               | l'emoji reçu en dernier                                 |
+| supprimé le 🛒 _élément_                          | le cocher, le renommer, le déplacer, le supprimer   | il reste supprimé, sans message                         |
+| supprimé ou coché le 🛒 _élément_ voisin          | déplacer un 🛒 _élément_ avant lui                  | le 🛒 _élément_ déplacé va à la fin de son 🏪 _magasin_ |
+| créé un 🏪 _magasin_ du même nom                  | créer ce 🏪 _magasin_ et y ranger des 🛒 _éléments_ | un seul 🏪 _magasin_, avec les 🛒 _éléments_ de chacun  |
+| supprimé un 🏪 _magasin_ ou en a ajouté un autre  | réordonner les 🏪 _magasins_                        | l'ordre choisi, le 🏪 _magasin_ ajouté allant à la fin  |
 
 ## OFF-004 — Une 🧾 _dépense_ modifiée entre-temps n'est pas écrasée
 

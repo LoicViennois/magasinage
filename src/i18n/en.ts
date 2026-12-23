@@ -471,8 +471,12 @@ export const en = {
       uncheckItem: (text: string) => `Uncheck “${text}”`,
       moveItem: (text: string) => `Move “${text}”`,
       removeItem: (text: string) => `Remove “${text}”`,
+      setItemEmoji: (text: string, emoji: string) =>
+        `Change the emoji of “${text}” to ${emoji}`,
       addStore: (name: string) => `Add the store “${name}”`,
       renameStore: (name: string) => `Rename a store to “${name}”`,
+      setStoreEmoji: (name: string, emoji: string) =>
+        `Change the emoji of the store “${name}” to ${emoji}`,
       reorderStores: "Reorder the stores",
       addExpense: (label: string, amount: string) =>
         `Add the expense “${label}” of ${amount}`,

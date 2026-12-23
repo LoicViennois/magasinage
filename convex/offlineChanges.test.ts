@@ -159,6 +159,36 @@ describe("a list change that arrives late", () => {
     expect((await list()).active.map((i) => i.text)).toEqual(["Pansements"]);
   });
 
+  test("the last emoji received wins, for an item and for a store @OFF-003", async () => {
+    const { ana, gus, groupId, list } = await newGroup();
+    await ana.as.mutation(api.items.add, { groupId, text: "Pansement" });
+    const storeId = await ana.as.mutation(api.stores.create, {
+      groupId,
+      name: "Pharmacie",
+    });
+    for (const [member, emoji, changeId] of [
+      [gus, "🧻", "g"],
+      [ana, "🧴", "a"],
+      // Sent again, once overtaken: it does not come back.
+      [gus, "🧻", "g"],
+    ] as const) {
+      await member.as.mutation(api.emojiCatalog.setEmoji, {
+        groupId,
+        label: "Pansement",
+        emoji,
+        changeId: `item-${changeId}`,
+      });
+      await member.as.mutation(api.stores.setEmoji, {
+        storeId,
+        emoji,
+        changeId: `store-${changeId}`,
+      });
+    }
+    expect((await list()).active[0].emoji).toBe("🧴");
+    const stores = await ana.as.query(api.stores.list, { groupId });
+    expect(stores[0].emoji).toBe("🧴");
+  });
+
   test("an item placed before one that is gone or done goes last in its store @OFF-003", async () => {
     const { ana, gus, groupId, list } = await newGroup();
     const add = (text: string) =>

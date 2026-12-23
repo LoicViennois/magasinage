@@ -9,7 +9,11 @@ import type {
   ChangeArgs,
   ChangeName,
 } from "#/features/offline/changes";
-import { applyItemChanges, applyStoreChanges } from "./pending";
+import {
+  applyItemChanges,
+  applyStoreChanges,
+  applySuggestionChanges,
+} from "./pending";
 import type { ItemMemory, ListItem, Lists, StoreEntry } from "./pending";
 
 type Saved = { lists: Lists; stores: Array<StoreEntry>; memory: ItemMemory };
@@ -89,7 +93,10 @@ async function newDevice() {
       changes = [];
     }
   };
-  return { groupId, make, send, shown };
+  /** The emoji of a suggestion the server last gave with `emoji`. */
+  const suggested = (text: string, emoji: string) =>
+    applySuggestionChanges([{ text, emoji }], changes, saved.memory)[0].emoji;
+  return { groupId, make, send, shown, suggested };
 }
 
 /** What a member sees: names, emojis and order, by store. */
@@ -181,6 +188,33 @@ describe("the list without network", () => {
     expect(view(shown())).toEqual(before);
   });
 
+  test("an emoji applies to every item of that name, now and later, and to the suggestions @OFF-001 @EMJ-005", async () => {
+    const { groupId, make, send, shown, suggested } = await newDevice();
+    make("items.add", { groupId, text: "Pansements" });
+    make("items.setEmoji", { groupId, label: "Pansements", emoji: "🧻" });
+    make("items.add", { groupId, text: "pansement" });
+    make("items.add", { groupId, text: "Lait" });
+    const before = shown().lists.active.map((i) => i.emoji);
+    expect(before).toEqual(["🧻", "🧻", "🥛"]);
+    expect(suggested("Pansement", "🩹")).toBe("🧻");
+    expect(suggested("Lait", "🥛")).toBe("🥛");
+    await send();
+    expect(shown().lists.active.map((i) => i.emoji)).toEqual(before);
+  });
+
+  test("a store just added changes emoji @OFF-001 @MAG-005", async () => {
+    const { groupId, make, send, shown } = await newDevice();
+    const storeId = make("stores.create", {
+      groupId,
+      name: "Pharmacie",
+    }) as Id<"stores">;
+    make("stores.setEmoji", { storeId, emoji: "🧴" });
+    make("stores.rename", { storeId, name: "Parapharmacie" });
+    expect(shown().stores.map((s) => s.emoji)).toEqual(["🧴"]);
+    await send();
+    expect(shown().stores.map((s) => s.emoji)).toEqual(["🧴"]);
+  });
+
   test("nothing shows twice while the answers are missing @OFF-002", async () => {
     const { groupId, make, send, shown } = await newDevice();
     const storeId = make("stores.create", {
@@ -201,7 +235,17 @@ describe("the list without network", () => {
       const { groupId, make, send, shown } = await newDevice();
       const pick = <T>(from: ReadonlyArray<T>) =>
         from[Math.floor(random() * from.length)] as T | undefined;
-      const names = ["Lait", "Pain", "Riz", "Thé", "Sel", "Œufs", "Miel"];
+      const names = [
+        "Lait",
+        "Pain",
+        "Riz",
+        "Thé",
+        "Sel",
+        "Œufs",
+        "Miel",
+        "Pains",
+        "Riz noir",
+      ];
 
       for (let round = 0; round < 4; round++) {
         // Where the group remembers an item goes is only learned again from
@@ -239,12 +283,23 @@ describe("the list without network", () => {
             learned = true;
             const text = pick(free);
             if (text) make("items.rename", { itemId: item._id, text });
-          } else if (action < 0.86) {
+          } else if (action < 0.82) {
+            make("items.setEmoji", {
+              groupId,
+              label: item.text,
+              emoji: pick(["🧻", "🧴", "🌿"]) ?? "🧻",
+            });
+          } else if (action < 0.87) {
             make("items.remove", { itemId: item._id });
           } else if (action < 0.93 || !store) {
             make("stores.create", {
               groupId,
               name: `Magasin ${seed}${round}${step}`,
+            });
+          } else if (random() < 0.3) {
+            make("stores.setEmoji", {
+              storeId: store._id,
+              emoji: pick(["🧻", "🧴", "🌿"]) ?? "🧻",
             });
           } else if (random() < 0.5) {
             make("stores.reorder", {

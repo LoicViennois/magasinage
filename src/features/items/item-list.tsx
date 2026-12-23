@@ -47,7 +47,11 @@ import {
   useSessionQuery,
 } from "#/features/offline/queries";
 import type { ChangeArgs } from "#/features/offline/changes";
-import { useCanChange, useMakeChange } from "#/features/offline/use-outbox";
+import {
+  useCanChange,
+  useMakeChange,
+  usePendingChanges,
+} from "#/features/offline/use-outbox";
 import type { Id } from "#convex/_generated/dataModel";
 import { normalizeItemName } from "#convex/lib/itemText";
 import { RoutePending } from "#/components/app/route-status";
@@ -67,6 +71,7 @@ import { notifyError, notifySuccess } from "#/lib/notify";
 import { DROP_BLOCK, hiddenBlockFirst } from "./drop-target";
 import { EmojiPicker, GuestEmojiButton } from "./emoji-picker";
 import { CreateStoreForItemDialog } from "./store-manager";
+import { applySuggestionChanges } from "./pending";
 import type { ListItem, StoreEntry } from "./pending";
 import { useItems, useStores } from "./use-list";
 import { SwipeRow } from "./swipe-row";
@@ -288,7 +293,13 @@ export function AddItemForm({
     api.items.suggestions,
     trimmedQuery ? { groupId, limit: 30, query: trimmedQuery } : "skip",
   );
-  const suggestions = trimmedQuery ? matching : usual;
+  const answered = trimmedQuery ? matching : usual;
+  const { changes } = usePendingChanges(groupId);
+  const memory = useCachedQuery(api.items.memory, { groupId });
+  const suggestions = useMemo(
+    () => answered && applySuggestionChanges(answered, changes, memory),
+    [answered, changes, memory],
+  );
   const lastSuggestions = useRef<NonNullable<typeof suggestions>>([]);
   if (suggestions !== undefined) {
     lastSuggestions.current = suggestions;
@@ -1256,7 +1267,6 @@ function ItemRow({
         ? m.offline.changes.checkItem(item.text)
         : m.offline.changes.uncheckItem(item.text),
     );
-  const setEmoji = useMutation(api.emojiCatalog.setEmoji);
   // The name being typed while the row is being renamed.
   const [draft, setDraft] = useState<string | null>(null);
   const editing = draft !== null;
@@ -1403,14 +1413,14 @@ function ItemRow({
         <EmojiPicker
           itemText={item.text}
           emoji={emoji}
-          disabled={!live || me === undefined}
+          disabled={!canChange || me === undefined}
           triggerClassName="-ml-2 mr-1 h-11 px-2"
           onSelect={(next) => {
-            void setEmoji({
-              groupId: item.groupId,
-              label: item.text,
-              emoji: next,
-            }).catch(notifyError);
+            makeChange(
+              "items.setEmoji",
+              { groupId: item.groupId, label: item.text, emoji: next },
+              m.offline.changes.setItemEmoji(item.text, next),
+            );
           }}
         />
       )}

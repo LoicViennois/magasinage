@@ -117,24 +117,26 @@ test("a signed-in person who loses the network with the list open keeps it, even
   const banner = page.getByRole("status").filter({ hasText: "Hors connexion" });
   await expect(milk).toBeEnabled();
 
-  const emoji = page.getByRole("button", {
-    name: /Changer l’emoji de « Lait »/,
+  await addItems(page, "Pain");
+  await page.getByRole("checkbox", { name: "Pain" }).click();
+  const clear = page.getByRole("button", {
+    name: "Effacer les éléments faits",
   });
-  await expect(emoji).toBeEnabled();
+  await expect(clear).toBeEnabled();
 
   await page.context().setOffline(true);
   await expect(banner).toBeVisible();
   await expect(milk).toBeEnabled();
-  await expect(emoji).toBeDisabled();
+  await expect(clear).toBeDisabled();
 
   await page.reload();
   await expect(milk).toBeVisible();
   await expect(banner).toBeVisible();
-  await expect(emoji).toBeDisabled();
+  await expect(clear).toBeDisabled();
 
   await page.context().setOffline(false);
   await expect(banner).toBeHidden({ timeout: 30_000 });
-  await expect(emoji).toBeEnabled();
+  await expect(clear).toBeEnabled();
 });
 
 test("a signed-in person who reopens the app stays signed in while going back and forth @UI-007 @ACC-007", async ({
@@ -249,6 +251,23 @@ async function renameItem(page: Page, from: string, to: string) {
   await expect(field).toBeHidden();
 }
 
+const emojiOf = (page: Page, name: string, emoji: string) =>
+  page.getByRole("button", {
+    name: `Changer l’emoji de « ${name} » (${emoji})`,
+  });
+
+/** Picks an emoji by typing it, whatever the picker proposes. */
+async function chooseEmoji(page: Page, name: string, emoji: string) {
+  await page
+    .getByRole("button", { name: `Changer l’emoji de « ${name} »` })
+    .click();
+  const picker = page.getByRole("dialog", { name: `Emoji pour « ${name} »` });
+  await picker.getByRole("searchbox").fill(emoji);
+  await picker.getByRole("button", { name: emoji }).click();
+  await expect(picker).toBeHidden();
+  await expect(emojiOf(page, name, emoji)).toBeVisible();
+}
+
 async function addExpense(page: Page, label: string, amount: string) {
   await page.getByRole("button", { name: "Ajouter une dépense" }).click();
   const sheet = page.getByRole("dialog", { name: "Ajouter une dépense" });
@@ -296,11 +315,12 @@ test("a trip to a pharmacy without network reaches the group once, even if the a
   await page.getByRole("checkbox", { name: "Sirop" }).click();
   await expect(page.getByText("Fait (1)")).toBeVisible();
   await addItems(page, "Aspirine");
+  await chooseEmoji(page, "Aspirine", "💊");
   await page.getByRole("tab", { name: "Comptes" }).click();
   await addExpense(page, "Pharmacie", "12,50");
   await expect(expenseRow(page, "Pharmacie")).toHaveCount(1);
   await expect(expenseRow(page, "Pharmacie")).toContainText("12,50 €");
-  await expect(banner).toContainText("4 modifications en attente");
+  await expect(banner).toContainText("5 modifications en attente");
   await expectNoA11yViolations(page);
 
   // Closed, then opened again, still without network.
@@ -309,8 +329,9 @@ test("a trip to a pharmacy without network reaches the group once, even if the a
     page.getByRole("checkbox", { name: "Pansements" }),
   ).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Aspirine" })).toBeVisible();
+  await expect(emojiOf(page, "Aspirine", "💊")).toBeVisible();
   await expect(page.getByText("Fait (1)")).toBeVisible();
-  await expect(banner).toContainText("4 modifications en attente");
+  await expect(banner).toContainText("5 modifications en attente");
   await expect(other.getByRole("checkbox", { name: "Aspirine" })).toHaveCount(
     0,
   );
@@ -322,6 +343,7 @@ test("a trip to a pharmacy without network reaches the group once, even if the a
   await expect(
     other.getByRole("checkbox", { name: "Pansements" }),
   ).toBeVisible();
+  await expect(emojiOf(other, "Aspirine", "💊")).toBeVisible();
   await expect(other.getByText("Fait (1)")).toBeVisible();
   await other.getByRole("tab", { name: "Comptes" }).click();
   await expect(expenseRow(other, "Pharmacie")).toHaveCount(1);
@@ -395,6 +417,8 @@ test("stores are added, renamed and reordered without network @OFF-001", async (
   await field.press("Enter");
   await expect(names(page)).toHaveText([/Boulangerie/, /Biocoop/, /Pharmacie/]);
 
+  await chooseEmoji(page, "Pharmacie", "🧴");
+
   // The keyboard moves the new store to the top.
   const handle = page.getByRole("button", { name: /Déplacer « Pharmacie »/ });
   await handle.focus();
@@ -415,6 +439,7 @@ test("stores are added, renamed and reordered without network @OFF-001", async (
   await signInWithServiceWorker(other);
   await open(other, storesUrl);
   await expect(names(other)).toHaveText(inOrder);
+  await expect(emojiOf(other, "Pharmacie", "🧴")).toBeVisible();
   await expect(names(page)).toHaveText(inOrder);
 });
 

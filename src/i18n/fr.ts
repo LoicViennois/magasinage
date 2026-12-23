@@ -485,8 +485,12 @@ export const fr: Messages = {
       uncheckItem: (text: string) => `Décocher « ${text} »`,
       moveItem: (text: string) => `Déplacer « ${text} »`,
       removeItem: (text: string) => `Supprimer « ${text} »`,
+      setItemEmoji: (text: string, emoji: string) =>
+        `Changer l’emoji de « ${text} » en ${emoji}`,
       addStore: (name: string) => `Ajouter le magasin « ${name} »`,
       renameStore: (name: string) => `Renommer un magasin en « ${name} »`,
+      setStoreEmoji: (name: string, emoji: string) =>
+        `Changer l’emoji du magasin « ${name} » en ${emoji}`,
       reorderStores: "Réordonner les magasins",
       addExpense: (label: string, amount: string) =>
         `Ajouter la dépense « ${label} » de ${amount}`,

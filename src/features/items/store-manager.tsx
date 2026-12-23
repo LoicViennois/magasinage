@@ -204,19 +204,6 @@ function StoresManagerBody({
       );
     },
   );
-  const setStoreEmoji = useMutation(api.stores.setEmoji).withOptimisticUpdate(
-    (localStore, { storeId, emoji }) => {
-      const current = localStore.getQuery(api.stores.list, { groupId });
-      if (!current) {
-        return;
-      }
-      localStore.setQuery(
-        api.stores.list,
-        { groupId },
-        current.map((s) => (s._id === storeId ? { ...s, emoji } : s)),
-      );
-    },
-  );
   const isPhone = useIsMobile();
   const live = useIsLive();
 
@@ -355,8 +342,10 @@ function StoresManagerBody({
                   onSaveEdit={() => onRename(store)}
                   onRemove={() => void onRemove(store)}
                   onChangeEmoji={(emoji) =>
-                    void setStoreEmoji({ storeId: store._id, emoji }).catch(
-                      notifyError,
+                    makeChange(
+                      "stores.setEmoji",
+                      { storeId: store._id, emoji },
+                      m.offline.changes.setStoreEmoji(store.name, emoji),
                     )
                   }
                 />
@@ -468,7 +457,7 @@ function SortableStoreRow({
                 kind="store"
                 itemText={store.name}
                 emoji={store.emoji}
-                disabled={!live}
+                disabled={!canChange}
                 triggerClassName="size-10"
                 onSelect={onChangeEmoji}
               />

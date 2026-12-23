@@ -104,14 +104,16 @@ export const create = authedMutation({
 });
 
 export const setEmoji = authedMutation({
-  args: { storeId: v.id("stores"), emoji: v.string() },
+  args: { ...changeIdArg, storeId: v.id("stores"), emoji: v.string() },
   returns: v.null(),
-  handler: async (ctx, args) => {
-    const store = await getStoreForMember(ctx, args.storeId, ctx.user);
-    await enforceRateLimit(ctx, "write", ctx.user._id);
-    await ctx.db.patch("stores", store._id, { emoji: cleanEmoji(args.emoji) });
-    return null;
-  },
+  handler: async (ctx, args) =>
+    await applyOnce(ctx, args.changeId, async () => {
+      const store = await getStoreForMember(ctx, args.storeId, ctx.user);
+      await enforceRateLimit(ctx, "write", ctx.user._id);
+      const emoji = cleanEmoji(args.emoji);
+      await ctx.db.patch("stores", store._id, { emoji });
+      return null;
+    }),
 });
 
 export const rename = authedMutation({
