@@ -173,6 +173,8 @@ export const en = {
     listTab: "List",
     expensesTab: "Expenses",
     settingsTab: "Settings",
+    nameLabel: "Group name",
+    rename: "Rename the group",
     settingsNavLabel: "Settings",
     settingsMembersTitle: "Members",
     settingsExpensesTitle: "Expenses",

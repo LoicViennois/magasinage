@@ -7,9 +7,10 @@ import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
 import { InviteSection, LeaveOrDelete } from "./members-panel";
 import type { Group, InviteLinks } from "./members-panel";
+import { RenameGroup } from "./rename-group";
 
 /**
- * The group's Settings tab: links to the four settings sub-pages (Members,
+ * The group's Settings tab: its name for owners to change, links to the four settings sub-pages (Members,
  * Expenses, Stores, Item catalog), the invite link directly accessible without
  * entering Members, and leave/delete actions.
  */
@@ -54,6 +55,8 @@ export function SettingsPanel({
   return (
     // On a phone, room at the bottom so the round button hides nothing.
     <div className={cn("flex flex-col gap-8", isPhone && "pb-20")}>
+      {group.myRole === "owner" && <RenameGroup group={group} />}
+
       <nav aria-label={m.groups.settingsNavLabel}>
         <ul className="divide-y divide-dashed overflow-hidden rounded-3xl border bg-card">
           {items.map(({ to, title, hint, icon: Icon }) => (
