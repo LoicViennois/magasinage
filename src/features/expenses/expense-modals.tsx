@@ -44,6 +44,7 @@ import { notifyError } from "#/lib/notify";
 import { ExpenseIconBadge } from "./expense-form";
 import type { ExpenseEntry } from "./expense-form";
 import { FIELD_SUFFIX_CLASS, PICKER_TRIGGER_CLASS } from "./field-styles";
+import { selectOnFocus } from "./select-on-focus";
 import { useRemoveExpenseWithUndo } from "./use-remove-expense";
 
 export function SplitBar({
@@ -510,6 +511,7 @@ function EditSettlementForm({
             type="text"
             inputMode="decimal"
             value={amountText}
+            onFocus={selectOnFocus}
             onChange={(event) => {
               setAmountText(event.target.value);
               if (parseAmountToMinor(event.target.value) !== null) {

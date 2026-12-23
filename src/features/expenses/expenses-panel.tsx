@@ -179,6 +179,16 @@ export function ExpensesPanel({ group }: { group: Group }) {
                     key={entry._id}
                     innerClassName="min-h-16 justify-between gap-2 py-2 px-4"
                     surface="bg-card"
+                    editLabel={
+                      isSettlement
+                        ? m.expenses.editSettlement(rowTitle)
+                        : m.expenses.editExpense(rowTitle)
+                    }
+                    onEdit={() =>
+                      isSettlement
+                        ? setEditingSettlement(entry)
+                        : setEditing(entry)
+                    }
                     removeLabel={m.expenses.removeExpense(rowTitle)}
                     onRemove={() => void onRemoveEntry(entry)}
                   >
