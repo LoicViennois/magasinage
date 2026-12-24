@@ -190,6 +190,29 @@ describe("invitations", () => {
     ).rejects.toEqual(errorCode("NOT_FOUND"));
   });
 
+  test("a guest cannot revoke an invite link @INV-004 @ACC-006", async () => {
+    const t = setup();
+    const ana = await createUser(t, "Ana");
+    const gus = await createUser(t, "Gus", "guest");
+    const carol = await createUser(t, "Carol");
+    const groupId = await ana.as.mutation(api.groups.create, { name: "G" });
+    const { token } = await ana.as.mutation(api.invitations.create, {
+      groupId,
+    });
+    await gus.as.mutation(api.invitations.accept, { token });
+    const [invitation] = await ana.as.query(api.invitations.listForGroup, {
+      groupId,
+      now: Date.now(),
+    });
+
+    await expect(
+      gus.as.mutation(api.invitations.revoke, {
+        invitationId: invitation._id,
+      }),
+    ).rejects.toEqual(errorCode("ACCOUNT_REQUIRED"));
+    await carol.as.mutation(api.invitations.accept, { token });
+  });
+
   test("a regular member with an account can create an invite link @INV-005", async () => {
     const t = setup();
     const ana = await createUser(t, "Ana");

@@ -36,8 +36,17 @@ Scénario: Gus rejoint "Famille" sans 👤 compte
 
 ## INV-004 — Révoquer un ✉️ _lien d'invitation_
 
-Un 🧑‍🤝‍🧑 _membre_ du 👥 _groupe_ peut révoquer un ✉️ _lien d'invitation_. Il
-devient alors inutilisable.
+Qui peut créer un ✉️ _lien d'invitation_ (INV-005) peut aussi révoquer celui du
+👥 _groupe_, même créé par quelqu'un d'autre. Il devient alors inutilisable. Un
+🎟️ _invité_ ne le peut pas (`ACCOUNT_REQUIRED`).
+
+```gherkin
+Scénario: Gus, 🎟️ invité, ne gère pas le ✉️ lien d'invitation
+  Étant donné que Gus a rejoint le 👥 groupe "Famille" en 🎟️ invité avec un ✉️ lien d'invitation
+  Quand il ouvre l'onglet « Paramètres »
+  Alors l'app ne lui propose ni de créer ni de supprimer un ✉️ lien d'invitation
+  Et le ✉️ lien d'invitation fonctionne toujours
+```
 
 ## INV-005 — Tout 🧑‍🤝‍🧑 _membre_ non 🎟️ _invité_ peut créer un ✉️ _lien d'invitation_
 
