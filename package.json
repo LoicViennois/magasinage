@@ -31,6 +31,7 @@
     "test:e2e:report": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "specs:check": "node scripts/specs/check.ts",
+    "specs:reach": "node scripts/specs/reach.ts",
     "specs:guard": "node scripts/specs/guard.ts",
     "specs:report": "node scripts/specs/report.ts",
     "icons": "node scripts/generate-icons.mjs",

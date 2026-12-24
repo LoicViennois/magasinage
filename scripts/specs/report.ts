@@ -4,13 +4,15 @@
 // verdicts on modified tests.
 //
 // Reads reports/specs-check.json, reports/vitest.json, reports/playwright.json
-// and, when present, reports/test-guard.json and reports/bugfix-proof.json.
+// and, when present, reports/test-guard.json, reports/bugfix-proof.json and
+// reports/reach.json.
 // Writes reports/comment.md. Env: RUN_URL (link to the workflow run).
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { TAG, testKinds } from "./lib.ts";
 import type { CheckResult } from "./check.ts";
 import type { GuardResult } from "./guard.ts";
 import type { ProofResult } from "./proof.ts";
+import type { ReachResult } from "./reach.ts";
 
 export const MARKER = "<!-- spec-report -->";
 
@@ -100,9 +102,10 @@ export function playwrightRuns(json: { suites?: Array<PlaywrightSuite> }) {
   return runs;
 }
 
-type Status = "ok" | "ko" | "untested" | "notrun" | "obsolete";
+type Status = "ok" | "okNoE2e" | "ko" | "untested" | "notrun" | "obsolete";
 const LABEL: Record<Status, string> = {
   ok: "✅ compliant",
+  okNoE2e: "☑️ compliant, no e2e",
   ko: "❌ failing",
   untested: "⚠️ untested",
   notrun: "⏸️ not run",
@@ -114,9 +117,10 @@ export function buildReport(input: {
   runs: Array<TestRun>;
   guard?: GuardResult;
   proof?: ProofResult;
+  reach?: ReachResult;
   runUrl?: string;
 }): string {
-  const { check, runs, guard, proof } = input;
+  const { check, runs, guard, proof, reach } = input;
   const lines: Array<string> = [MARKER, "## Spec compliance", ""];
 
   const rows = check.requirements.map((requirement) => {
@@ -125,7 +129,11 @@ export function buildReport(input: {
     if (requirement.obsolete) status = "obsolete";
     else if (requirement.tests.length === 0) status = "untested";
     else if (tests.some((t) => t.status === "failed")) status = "ko";
-    else if (tests.some((t) => t.status === "passed")) status = "ok";
+    else if (
+      tests.some((t) => t.status === "passed" && t.runner === "playwright")
+    )
+      status = "ok";
+    else if (tests.some((t) => t.status === "passed")) status = "okNoE2e";
     else status = "notrun";
     return { ...requirement, runs: tests, status };
   });
@@ -134,6 +142,9 @@ export function buildReport(input: {
   lines.push(
     [
       `✅ **${count("ok")}** compliant`,
+      count("okNoE2e") > 0
+        ? `☑️ **${count("okNoE2e")}** compliant, no e2e`
+        : "",
       `❌ **${count("ko")}** failing`,
       `⚠️ **${count("untested")}** untested`,
       count("notrun") > 0 ? `⏸️ **${count("notrun")}** not run` : "",
@@ -207,6 +218,15 @@ export function buildReport(input: {
     lines.push("");
   }
 
+  if (reach && (reach.missing.length > 0 || reach.errors.length > 0)) {
+    lines.push("### 📱 Not reached from the app", "");
+    for (const name of reach.missing) {
+      lines.push(`- ❌ \`${name}\`: no end-to-end test does it on screen`);
+    }
+    for (const error of reach.errors) lines.push(`- ❌ ${error}`);
+    lines.push("");
+  }
+
   if (check.errors.length > 0) {
     lines.push("### 🔗 Traceability", "");
     for (const error of check.errors) lines.push(`- ❌ ${error}`);
@@ -227,6 +247,17 @@ export function buildReport(input: {
     "",
     "</details>",
   );
+  const noE2e = active.filter((row) => row.noE2eReason);
+  if (noE2e.length > 0) {
+    lines.push(
+      "",
+      `<details><summary>☑️ Verified without an end-to-end test (${noE2e.length})</summary>`,
+      "",
+      ...noE2e.map((row) => `- ${row.id} — ${row.title}: ${row.noE2eReason}`),
+      "",
+      "</details>",
+    );
+  }
   if (retired.length > 0) {
     lines.push(
       "",
@@ -264,6 +295,7 @@ if (import.meta.main) {
     ],
     guard: readJson<GuardResult>("reports/test-guard.json"),
     proof: readJson<ProofResult>("reports/bugfix-proof.json"),
+    reach: readJson<ReachResult>("reports/reach.json"),
     runUrl: process.env.RUN_URL,
   });
   writeFileSync("reports/comment.md", markdown);

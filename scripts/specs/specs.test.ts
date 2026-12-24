@@ -16,7 +16,9 @@ import {
 } from "./lib.ts";
 import { playwrightOutcome, titlePattern, vitestOutcome } from "./proof.ts";
 import { buildReport } from "./report.ts";
+import { missingE2e } from "./check.ts";
 import type { CheckResult } from "./check.ts";
+import { calledFunctions, reach, writeFunctions } from "./reach.ts";
 
 const SPEC = `# Dépenses
 
@@ -268,12 +270,12 @@ describe("report", () => {
       ],
     });
     expect(markdown).toContain(
-      "✅ **1** compliant · ❌ **1** failing · ⚠️ **1** untested",
+      "✅ **0** compliant · ☑️ **1** compliant, no e2e · ❌ **1** failing · ⚠️ **1** untested",
     );
     expect(markdown).toContain("### ❌ Failing");
     expect(markdown).toContain("expected 1");
     expect(markdown).toContain(
-      "| EXP-001 | Ajouter | 🧩 unit | ✅ compliant |",
+      "| EXP-001 | Ajouter | 🧩 unit | ☑️ compliant, no e2e |",
     );
   });
 
@@ -313,6 +315,117 @@ describe("report", () => {
     ).toBe("🌐 e2e, 🗄️ int");
     expect(testKinds([{ file: "src/lib/money.test.ts" }])).toBe("🧩 unit");
     expect(testKinds([])).toBe("—");
+  });
+});
+
+describe("end-to-end coverage", () => {
+  const row = (
+    id: string,
+    file: string,
+    extra: Partial<CheckResult["requirements"][number]> = {},
+  ): CheckResult["requirements"][number] => ({
+    id,
+    title: id,
+    file: "x",
+    tests: [{ file, title: "t" }],
+    changed: false,
+    untestedOnPurpose: false,
+    obsolete: false,
+    ...extra,
+  });
+
+  test("reads why a requirement has no end-to-end test", () => {
+    const [ruled, blank] = parseSpecText(
+      "## GRP-001 — A\n\nTexte.\n\nVérifiée sans e2e : règle serveur,\nsans écran.\n\n## GRP-002 — B\n\nVérifiée sans e2e :\n\nTexte.\n",
+      "x",
+    );
+    expect(ruled.noE2eReason).toBe("règle serveur, sans écran.");
+    expect(blank.noE2eReason).toBeUndefined();
+  });
+
+  test("refuses a server test alone, unless the spec says why", () => {
+    const errors = missingE2e([
+      row("GRP-001", "e2e/app.spec.ts"),
+      row("GRP-002", "convex/groups.test.ts"),
+      row("GRP-003", "convex/groups.test.ts", { noE2eReason: "règle" }),
+      row("GRP-004", "e2e/app.spec.ts", { noE2eReason: "règle" }),
+      row("GRP-005", "convex/groups.test.ts", { obsolete: true }),
+    ]);
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toContain("GRP-002 has no end-to-end test");
+    expect(errors[1]).toContain("GRP-004 says");
+  });
+
+  test("lists the public mutations that no passing test calls", () => {
+    const functions = writeFunctions(
+      [
+        "/** Reads. */",
+        "export const list = authedQuery({});",
+        "/** Renames. */",
+        "export const rename = authedMutation({});",
+        "export const leave = authedMutation({});",
+        "/**",
+        " * Repairs.",
+        " *",
+        " * @noscreen the app",
+        " * does it",
+        " */",
+        "export const repair = mutation({});",
+        "export const purge = internalMutation({});",
+        "export const send = action({});",
+      ].join("\n"),
+      "groups",
+    );
+    const spec = (status: string, description: string) => ({
+      tests: [{ status, annotations: [{ type: "convex-call", description }] }],
+    });
+    const called = calledFunctions({
+      suites: [
+        {
+          specs: [spec("unexpected", "groups:leave")],
+          suites: [{ specs: [spec("flaky", "groups:rename")] }],
+        },
+      ],
+    });
+    expect(reach(functions, called)).toEqual({
+      reached: ["groups:rename"],
+      missing: ["groups:leave", "groups:send"],
+      noScreen: [{ name: "groups:repair", reason: "the app does it" }],
+      errors: [],
+    });
+  });
+
+  test("the report tells server-only compliance and unreached functions apart", () => {
+    const run = (runner: "vitest" | "playwright", id: string) => ({
+      runner,
+      file: "a",
+      title: `t @${id}`,
+      ids: [id],
+      status: "passed" as const,
+    });
+    const markdown = buildReport({
+      check: {
+        base: "abc",
+        errors: [],
+        warnings: [],
+        requirements: [
+          row("GRP-001", "e2e/app.spec.ts"),
+          row("GRP-002", "convex/groups.test.ts", { noE2eReason: "règle" }),
+        ],
+      },
+      runs: [run("playwright", "GRP-001"), run("vitest", "GRP-002")],
+      reach: {
+        reached: [],
+        missing: ["groups:rename"],
+        noScreen: [],
+        errors: [],
+      },
+    });
+    expect(markdown).toContain(
+      "✅ **1** compliant · ☑️ **1** compliant, no e2e",
+    );
+    expect(markdown).toContain("- GRP-002 — GRP-002: règle");
+    expect(markdown).toContain("- ❌ `groups:rename`");
   });
 });
 

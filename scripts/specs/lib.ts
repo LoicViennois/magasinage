@@ -15,6 +15,11 @@ export type Requirement = {
   untestedOnPurpose: boolean;
   /** Marked "Statut : obsolète": kept so its id is never reused. */
   obsolete: boolean;
+  /**
+   * Why no end-to-end test covers it, from "Vérifiée sans e2e : …": a server
+   * rule that no screen lets anyone reach, for instance.
+   */
+  noE2eReason?: string;
 };
 
 export type TestBlock = {
@@ -64,6 +69,9 @@ export function parseSpecText(text: string, file: string): Array<Requirement> {
     requirement.untestedOnPurpose = /^Statut\s*:\s*non testé/im.test(
       requirement.body,
     );
+    requirement.noE2eReason = /^Vérifiée sans e2e\s*:[ \t]*(\S.*(?:\n\S.*)*)/im
+      .exec(requirement.body)?.[1]
+      .replace(/\s+/g, " ");
   }
   return requirements;
 }

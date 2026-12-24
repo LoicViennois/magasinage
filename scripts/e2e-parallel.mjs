@@ -369,7 +369,9 @@ async function main() {
       `One or more shards failed: [${exitCodes.join(", ")}]\n`,
     );
     process.exitCode = 1;
+    return;
   }
+  process.exitCode = await runAsync("pnpm", ["run", "specs:reach"]);
 }
 
 try {

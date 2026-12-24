@@ -25,6 +25,9 @@ tout le 👥 _groupe_.
 
 Au-delà de 500 🛒 _éléments_ non cochés, l'ajout est refusé.
 
+Vérifiée sans e2e : règle serveur, il faudrait ajouter plus de
+500 lignes dans le test.
+
 ## ITM-004 — Réordonner la 📝 _liste_
 
 Un 🧑‍🤝‍🧑 _membre_ peut déplacer un 🛒 _élément_ à faire avant ou après un autre.
