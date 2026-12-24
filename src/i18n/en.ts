@@ -558,6 +558,7 @@ export const en = {
     LIST_FULL: "The list is full. Check or delete some items first.",
     DONE_ITEM_MOVED: "This item is done. Uncheck it to move it.",
     STORE_NOT_FOUND: "This store no longer exists.",
+    REMOVED_STORE_NOT_FOUND: "It is too late to undo this deletion.",
     TOO_MANY_STORES:
       "The list has reached its maximum number of stores. Delete one first.",
     STORE_NAME_TAKEN: "A store with this name already exists.",

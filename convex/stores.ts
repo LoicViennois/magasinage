@@ -285,7 +285,7 @@ export const restore = authedMutation({
   handler: async (ctx, args) => {
     const removed = await ctx.db.get("removedStores", args.removedId);
     if (!removed) {
-      throw appError("NOT_FOUND", "Deleted store not found.");
+      throw appError("REMOVED_STORE_NOT_FOUND", "Deleted store not found.");
     }
     await requireMember(ctx, removed.groupId, ctx.user);
     await enforceRateLimit(ctx, "write", ctx.user._id);
@@ -296,11 +296,17 @@ export const restore = authedMutation({
       )
       .take(MAX_STORES_PER_GROUP);
     if (existing.length >= MAX_STORES_PER_GROUP) {
-      throw appError("CONFLICT", "This list has reached the store limit.");
+      throw appError(
+        "TOO_MANY_STORES",
+        "This list has reached the store limit.",
+      );
     }
     const normalizedName = normalizeItemName(removed.name);
     if (existing.some((s) => normalizeItemName(s.name) === normalizedName)) {
-      throw appError("CONFLICT", "A store with this name already exists.");
+      throw appError(
+        "STORE_NAME_TAKEN",
+        "A store with this name already exists.",
+      );
     }
 
     const { _id, _creationTime, itemIds, itemOrderIds, ...fields } = removed;

@@ -571,6 +571,7 @@ export const fr: Messages = {
     LIST_FULL: "La liste est pleine. Cochez ou supprimez d’abord des éléments.",
     DONE_ITEM_MOVED: "Cet élément est fait. Décochez-le pour le déplacer.",
     STORE_NOT_FOUND: "Ce magasin n’existe plus.",
+    REMOVED_STORE_NOT_FOUND: "Il est trop tard pour annuler cette suppression.",
     TOO_MANY_STORES:
       "La liste a atteint son nombre maximum de magasins. Supprimez-en un d’abord.",
     STORE_NAME_TAKEN: "Un magasin porte déjà ce nom.",
