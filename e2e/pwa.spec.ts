@@ -353,6 +353,44 @@ test("a trip to a pharmacy without network reaches the group once, even if the a
   await expect(page.getByRole("checkbox", { name: "Aspirine" })).toHaveCount(1);
 });
 
+test("on the list, the last name received wins and an item removed meanwhile stays removed, without a message @OFF-003", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await signInWithServiceWorker(page);
+  await createGroup(page, "Liste à deux");
+  await addItems(page, "Pansement", "Sirop");
+  const other = await newUserPage(browser);
+  await signInWithServiceWorker(other);
+  await open(other, page.url());
+  const item = (of: Page, name: string) =>
+    of.getByRole("checkbox", { name, exact: true });
+  await expect(item(other, "Sirop")).toBeVisible();
+
+  await page.context().setOffline(true);
+  const banner = page.getByRole("status").filter({ hasText: "Hors connexion" });
+  await expect(banner).toBeVisible();
+  await renameItem(page, "Pansement", "Compresses");
+  await item(page, "Sirop").click();
+  await expect(page.getByText("Fait (1)")).toBeVisible();
+
+  await renameItem(other, "Pansement", "Bandes");
+  await other.getByText("Sirop", { exact: true }).click();
+  await other.getByRole("menuitem", { name: "Supprimer" }).click();
+  await expect(item(other, "Sirop")).toHaveCount(0);
+
+  await page.context().setOffline(false);
+  await expect(item(other, "Compresses")).toBeVisible({ timeout: 30_000 });
+  await expect(banner).toBeHidden({ timeout: 30_000 });
+  await expect(page.getByText(/en attente/)).toHaveCount(0);
+  for (const of of [page, other]) {
+    await expect(of.getByRole("checkbox")).toHaveCount(1);
+    await expect(item(of, "Compresses")).toBeVisible();
+    await expect(of.getByText(/Fait \(/)).toHaveCount(0);
+  }
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("an expense changed meanwhile keeps the group's version, and the member is told until they close the message @OFF-004 @OFF-005 @UI-002", async ({
   browser,
 }) => {
