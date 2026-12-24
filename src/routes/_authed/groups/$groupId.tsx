@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { ListChecks, Receipt, Settings, SlidersHorizontal } from "lucide-react";
@@ -11,6 +11,7 @@ import type { BottomTab } from "#/components/app/bottom-tab-bar";
 import { RoutePending } from "#/components/app/route-status";
 import { Button } from "#/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
+import { ExpenseSettingsForm } from "#/features/expenses/expense-settings";
 import { ExpensesPanel } from "#/features/expenses/expenses-panel";
 import { GroupRoundButton } from "#/features/groups/group-round-button";
 import { useInviteLinks } from "#/features/groups/members-panel";
@@ -32,11 +33,13 @@ export const Route = createFileRoute("/_authed/groups/$groupId")({
   validateSearch: (
     search: Record<string, unknown>,
   ): { tab?: GroupTab; organize?: true } => {
-    if (search.organize === true) {
-      // A mode of the list.
-      return { organize: true };
-    }
     const raw = search.tab;
+    if (search.organize === true) {
+      // The list and the expenses have a mode to organize them.
+      return raw === "expenses"
+        ? { tab: raw, organize: true }
+        : { organize: true };
+    }
     if (typeof raw === "string") {
       if (VALID_TABS.has(raw)) {
         return { tab: raw as GroupTab };
@@ -52,8 +55,8 @@ export const Route = createFileRoute("/_authed/groups/$groupId")({
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
-    /** The previous page is the list this mode was opened from. */
-    fromList?: boolean;
+    /** The previous page is the tab this mode was opened from. */
+    fromTab?: boolean;
   }
 }
 
@@ -80,10 +83,18 @@ function GroupPage() {
   useEffect(() => {
     setTab(searchTab);
   }, [searchTab]);
-  const organizing = tab === "list" && search.organize === true;
+  // What the button on the awning opens in place of the tab's page.
+  const modeTitle =
+    tab === "list"
+      ? m.stores.organize
+      : tab === "expenses"
+        ? m.expenses.settingsTitle
+        : undefined;
+  const organizing = modeTitle !== undefined && search.organize === true;
+  const settingsFormId = useId();
   // The group's name goes on the awning, so the list gets the room.
   useSetAwningTitle(
-    group && (organizing ? m.stores.organize : group.name),
+    group && (organizing ? modeTitle : group.name),
     organizing ? null : undefined,
   );
   // A phone picks the view from a bar at the bottom of the screen;
@@ -96,6 +107,36 @@ function GroupPage() {
     return <RoutePending />;
   }
 
+  // In the history, so the phone's back button closes the mode too.
+  const openMode = () =>
+    navigate({
+      search: (prev) => ({ ...prev, organize: true }),
+      state: { fromTab: true },
+    });
+  const closeMode = () => {
+    if (router.state.location.state.fromTab) {
+      router.history.back();
+    } else {
+      void navigate({
+        search: (prev) => ({ ...prev, organize: undefined }),
+        replace: true,
+      });
+    }
+  };
+  const onModeButton = () => {
+    if (!organizing) {
+      void openMode();
+      return;
+    }
+    // The settings are saved first; nothing to save while they load.
+    const form = document.getElementById(settingsFormId);
+    if (form instanceof HTMLFormElement) {
+      form.requestSubmit();
+    } else {
+      closeMode();
+    }
+  };
+
   const pageOf = (value: GroupTab): ReactNode => {
     if (value === "list") {
       if (organizing) {
@@ -104,6 +145,15 @@ function GroupPage() {
       return <ItemList groupId={group._id} />;
     }
     if (value === "expenses") {
+      if (organizing) {
+        return (
+          <ExpenseSettingsForm
+            group={group}
+            formId={settingsFormId}
+            onDone={closeMode}
+          />
+        );
+      }
       return <ExpensesPanel group={group} />;
     }
     return <SettingsPanel group={group} links={inviteLinks} />;
@@ -125,33 +175,22 @@ function GroupPage() {
     window.scrollTo({ top: 0, behavior: "instant" });
   };
 
-  // In the history, so the phone's back button closes the mode too.
-  const toggleOrganizing = () => {
-    if (!organizing) {
-      void navigate({ search: { organize: true }, state: { fromList: true } });
-    } else if (router.state.location.state.fromList) {
-      router.history.back();
-    } else {
-      void navigate({ search: {}, replace: true });
-    }
-  };
-
   return (
     <Tabs
       value={tab}
       onValueChange={(value) => select(value as GroupTab)}
       className="gap-0"
     >
-      {tab === "list" && (
+      {modeTitle !== undefined && (
         <AwningAction>
           {/* One button for both, so it keeps the focus as the mode changes. */}
           <Button
             variant={organizing ? "default" : "ghost"}
             size={organizing ? "default" : "icon"}
-            aria-label={organizing ? undefined : m.stores.organize}
-            title={organizing ? undefined : m.stores.organize}
+            aria-label={organizing ? undefined : modeTitle}
+            title={organizing ? undefined : modeTitle}
             className={organizing ? "rounded-full px-5" : "text-primary"}
-            onClick={toggleOrganizing}
+            onClick={onModeButton}
           >
             {organizing ? (
               m.common.done
@@ -174,7 +213,7 @@ function GroupPage() {
       )}
       {/* The round button follows the view: it adds an item on the list,
           adds an expense on expenses, and sends an invite link on settings.
-          Organizing the list has its own way to add a store. */}
+          A mode opened from the awning has none. */}
       {isPhone && !organizing && (
         <GroupRoundButton group={group} tab={tab} links={inviteLinks} />
       )}

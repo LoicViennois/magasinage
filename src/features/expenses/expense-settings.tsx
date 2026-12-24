@@ -1,5 +1,4 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import { cn } from "cn";
 import { useMutation } from "convex/react";
 import { Check } from "lucide-react";
@@ -18,6 +17,7 @@ import {
   CardTitle,
 } from "#/components/ui/card";
 import { Input } from "#/components/ui/input";
+import { toast } from "#/components/ui/toast";
 import type { Group } from "#/features/groups/members-panel";
 import { useCachedQuery, useIsLive } from "#/features/offline/queries";
 import { locale, m } from "#/i18n";
@@ -39,12 +39,24 @@ function formatPct(value: number): string {
   return formatPctLocale(value, locale);
 }
 
-export function ExpenseSettingsForm({ group }: { group: Group }) {
+/**
+ * The currency and default split, in place of the expenses. The page's "Done"
+ * button submits the form (`formId`), which saves what was changed, then calls
+ * `onDone`.
+ */
+export function ExpenseSettingsForm({
+  group,
+  formId,
+  onDone,
+}: {
+  group: Group;
+  formId: string;
+  onDone: () => void;
+}) {
   const settings = useCachedQuery(api.expenses.settings, {
     groupId: group._id,
   });
   const updateSettings = useMutation(api.expenses.updateSettings);
-  const navigate = useNavigate();
   const live = useIsLive();
 
   const orderedMembers = useMemo(() => {
@@ -67,6 +79,8 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
   const [pctInputs, setPctInputs] = useState<Record<string, string>>({});
   const [manualIds, setManualIds] = useState<Set<string>>(() => new Set());
   const [initialized, setInitialized] = useState(false);
+  // Nothing is sent, nor needs network, until a setting is changed here.
+  const [changed, setChanged] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const splitErrorId = useId();
@@ -108,6 +122,7 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
   }
 
   const handleValueChange = (userId: Id<"users">, value: string) => {
+    setChanged(true);
     setError(null);
     const next = editSplitPercentage(
       {
@@ -126,6 +141,7 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
 
   const applyPreset = (first: number, second: number) => {
     if (memberIds.length !== 2) return;
+    setChanged(true);
     setSplitMode("percentage");
     setError(null);
     setManualIds(new Set());
@@ -146,6 +162,17 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (pending) {
+      return;
+    }
+    if (!changed) {
+      onDone();
+      return;
+    }
+    if (!live) {
+      toast.add({ title: m.expenses.settingsNeedNetwork, type: "error" });
+      return;
+    }
     if (splitMode === "percentage" && totalBasisPoints !== 10_000) {
       setError(m.expenses.percentageSumError);
       focusInvalidSplitInput();
@@ -160,11 +187,7 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
         splitMode,
         ...(splitMode === "percentage" ? { defaultShares: parsedShares } : {}),
       });
-      await navigate({
-        to: "/groups/$groupId",
-        params: { groupId: group._id },
-        search: { tab: "settings" },
-      });
+      onDone();
     } catch (err) {
       notifyError(err);
     } finally {
@@ -174,6 +197,7 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
 
   return (
     <form
+      id={formId}
       onSubmit={(event) => void onSubmit(event)}
       className="flex flex-col gap-6"
     >
@@ -197,6 +221,7 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
               aria-checked={splitMode === "equal"}
               disabled={!live || pending}
               onClick={() => {
+                setChanged(true);
                 setSplitMode("equal");
                 setError(null);
               }}
@@ -221,6 +246,7 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
               aria-checked={splitMode === "percentage"}
               disabled={!live || pending}
               onClick={() => {
+                setChanged(true);
                 setSplitMode("percentage");
                 setError(null);
               }}
@@ -385,7 +411,10 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
                   role="radio"
                   aria-checked={selected}
                   disabled={!live || pending}
-                  onClick={() => setCurrency(code)}
+                  onClick={() => {
+                    setChanged(true);
+                    setCurrency(code);
+                  }}
                   className={cn(
                     "flex items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-left text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
                     selected
@@ -406,18 +435,6 @@ export function ExpenseSettingsForm({ group }: { group: Group }) {
           </div>
         </CardContent>
       </Card>
-
-      <div className="flex justify-end gap-2">
-        <Button
-          type="submit"
-          size="lg"
-          disabled={!live || pending}
-          className="w-full sm:w-auto"
-        >
-          <Check aria-hidden="true" />
-          {m.common.save}
-        </Button>
-      </div>
     </form>
   );
 }

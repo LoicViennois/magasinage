@@ -179,8 +179,6 @@ export const en = {
     rename: "Rename the group",
     settingsNavLabel: "Settings",
     settingsMembersTitle: "Members",
-    settingsExpensesTitle: "Expenses",
-    settingsExpensesHint: "Currency and default split",
     views: "Group navigation",
     membersCount: (count: number) =>
       count === 1 ? "1 member" : `${count} members`,
@@ -326,9 +324,9 @@ export const en = {
     totalExpenses: "Total expenses",
     expenseCount: (count: number) =>
       count === 1 ? "1 expense" : `${count} expenses`,
-    settingsButton: "Settings",
-    settingsAriaLabel: "Expense settings",
-    settingsTitle: "Settings",
+    settingsTitle: "Expense settings",
+    settingsNeedNetwork:
+      "No network: these settings can be saved once it is back.",
     settingsHint:
       "Choose the group currency and the default split for new expenses.",
     currencyTitle: "Currency",
@@ -359,7 +357,6 @@ export const en = {
       `Total: ${current} / ${target}`,
     percentageSumError: "Percentages must add up to 100%.",
     amountSumError: "Individual amounts must add up to the expense amount.",
-    settingsSaved: "Settings saved.",
     addTitle: "Add an expense",
     editTitle: "Edit expense",
     addButton: "Add an expense",

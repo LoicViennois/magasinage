@@ -181,8 +181,6 @@ export const fr: Messages = {
     rename: "Renommer le groupe",
     settingsNavLabel: "Paramètres",
     settingsMembersTitle: "Membres",
-    settingsExpensesTitle: "Dépenses",
-    settingsExpensesHint: "Devise et répartition par défaut",
     views: "Navigation du groupe",
     membersCount: (count: number) =>
       count === 1 ? "1 membre" : `${count} membres`,
@@ -330,9 +328,9 @@ export const fr: Messages = {
     totalExpenses: "Dépenses totales",
     expenseCount: (count: number) =>
       count === 1 ? "1 dépense" : `${count} dépenses`,
-    settingsButton: "Paramètres",
-    settingsAriaLabel: "Paramètres des comptes",
-    settingsTitle: "Paramètres",
+    settingsTitle: "Réglages des comptes",
+    settingsNeedNetwork:
+      "Pas de réseau : ces réglages pourront être enregistrés à son retour.",
     settingsHint:
       "Choisissez la devise du groupe et la répartition par défaut des nouvelles dépenses.",
     currencyTitle: "Devise",
@@ -366,7 +364,6 @@ export const fr: Messages = {
     percentageSumError: "La somme des pourcentages doit faire 100 %.",
     amountSumError:
       "La somme des montants doit correspondre au montant de la dépense.",
-    settingsSaved: "Paramètres enregistrés.",
     addTitle: "Ajouter une dépense",
     editTitle: "Modifier la dépense",
     addButton: "Ajouter une dépense",

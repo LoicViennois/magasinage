@@ -3632,10 +3632,11 @@ test("expense settings configure currency and default split, and each expense ca
     sam.getByRole("heading", { level: 1, name: "Budget" }),
   ).toBeVisible();
 
-  // Navigate to the expense settings sub-page from Paramètres.
-  await admin.getByRole("link", { name: /Dépenses/ }).click();
+  // The expense settings open from Comptes.
+  await admin.getByRole("tab", { name: "Comptes" }).click();
+  await admin.getByRole("button", { name: "Réglages des comptes" }).click();
   await expect(
-    admin.getByRole("heading", { level: 1, name: "Dépenses" }),
+    admin.getByRole("heading", { level: 1, name: "Réglages des comptes" }),
   ).toBeVisible();
   await expectNoA11yViolations(admin);
 
@@ -3645,14 +3646,16 @@ test("expense settings configure currency and default split, and each expense ca
     .getByRole("radio", { name: /Pourcentages personnalisés/ })
     .click();
   await admin.getByRole("button", { name: "60/40" }).click();
-  await admin.getByRole("button", { name: "Enregistrer" }).click();
+  await admin.getByRole("button", { name: "Terminé" }).click();
 
-  // Back on Paramètres, then switch to Comptes: amounts use CAD and new expenses default to 60/40.
-  await expect(admin.getByRole("tab", { name: "Paramètres" })).toHaveAttribute(
+  // Back on Comptes: amounts use CAD and new expenses default to 60/40.
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Budget" }),
+  ).toBeVisible();
+  await expect(admin.getByRole("tab", { name: "Comptes" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
-  await admin.getByRole("tab", { name: "Comptes" }).click();
   await expect(admin.getByText(/0,00\s*\$/).first()).toBeVisible();
 
   await admin.getByRole("button", { name: "Ajouter une dépense" }).click();
@@ -4148,7 +4151,7 @@ test("an owner renames the group from its settings, and everyone sees the new na
   await expect(title(admin, "Chalet")).toBeVisible();
 });
 
-test("group settings gather members and expenses as sub-pages, with the invite link on both settings and members @GRP-014 @UI-002", async ({
+test("group settings lead to the members, with the invite link on both @GRP-014 @UI-002", async ({
   browser,
 }) => {
   const admin = await newUserPage(browser, {
@@ -4169,18 +4172,14 @@ test("group settings gather members and expenses as sub-pages, with the invite l
     "Paramètres",
   ]);
 
-  // Settings tab lists links to the 2 sub-pages in order, plus the invite link directly.
+  // Settings tab lists links to the members, plus the invite link directly.
   await bar.getByRole("tab", { name: "Paramètres" }).click();
   const settingsNav = admin.getByRole("navigation", { name: "Paramètres" });
   await expect(settingsNav).toBeVisible();
-  await expect(settingsNav.getByRole("link")).toHaveCount(2);
-  const subPageLinks = [
+  await expect(settingsNav.getByRole("link")).toHaveCount(1);
+  await expect(
     settingsNav.getByRole("link", { name: /Membres/ }),
-    settingsNav.getByRole("link", { name: /Dépenses/ }),
-  ];
-  for (const link of subPageLinks) {
-    await expect(link).toBeVisible();
-  }
+  ).toBeVisible();
   await expectNoA11yViolations(admin);
 
   // Create an invite link directly from the Settings tab.
@@ -4202,18 +4201,45 @@ test("group settings gather members and expenses as sub-pages, with the invite l
     "aria-selected",
     "true",
   );
+});
 
-  // Expenses sub-page opens expense settings and returns to Paramètres on back.
-  await settingsNav.getByRole("link", { name: /Dépenses/ }).click();
-  await expect(
-    admin.getByRole("heading", { level: 1, name: "Dépenses" }),
-  ).toBeVisible();
-  await expectNoA11yViolations(admin);
-  await admin.getByRole("link", { name: "Retour" }).click();
-  await expect(bar.getByRole("tab", { name: "Paramètres" })).toHaveAttribute(
+test("the accounts' settings save with Terminé, and the phone's back button leaves them as they were @EXP-002 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Devises");
+  const settings = admin.getByRole("button", { name: "Réglages des comptes" });
+  // The button of the list is another one, at the same place.
+  await expect(settings).toHaveCount(0);
+  await admin.getByRole("tab", { name: "Comptes" }).click();
+  const title = admin.getByRole("heading", {
+    level: 1,
+    name: "Réglages des comptes",
+  });
+  const euro = admin.getByRole("radio", { name: "Euro (€)" });
+  const pound = admin.getByRole("radio", { name: /Livre sterling/ });
+
+  await settings.click();
+  await expect(title).toBeVisible();
+  await expect(admin.locator("[data-slot=round-button]")).toHaveCount(0);
+  await pound.click();
+  await expect(pound).toBeChecked();
+  await admin.goBack();
+  await expect(title).toBeHidden();
+  await expect(admin.getByText(/0,00\s*€/).first()).toBeVisible();
+
+  await settings.click();
+  await expect(euro).toBeChecked();
+  await pound.click();
+  await admin.getByRole("button", { name: "Terminé" }).click();
+  await expect(title).toBeHidden();
+  await expect(admin.getByText(/0,00\s*£/).first()).toBeVisible();
+  await expect(admin.getByRole("tab", { name: "Comptes" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
+  await expectNoA11yViolations(admin);
 });
 
 test("a member organizes the stores and the item catalog from the list @MAG-006 @UI-002", async ({

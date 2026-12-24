@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
-import { ChevronRight, Receipt, Users } from "lucide-react";
+import { ChevronRight, Users } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import { useCachedQuery } from "#/features/offline/queries";
 import { useIsMobile } from "#/hooks/use-mobile";
@@ -10,8 +10,8 @@ import type { Group, InviteLinks } from "./members-panel";
 import { RenameGroup } from "./rename-group";
 
 /**
- * The group's Settings tab: its name for owners to change, links to
- * its sub-pages (Members, Expenses), the invite link directly accessible without
+ * The group's Settings tab: its name for owners to change, the link
+ * to its Members sub-page, the invite link directly accessible without
  * entering Members, and leave/delete actions.
  */
 export function SettingsPanel({
@@ -31,12 +31,6 @@ export function SettingsPanel({
       title: m.groups.settingsMembersTitle,
       hint: m.groups.membersCount(group.members.length),
       icon: Users,
-    },
-    {
-      to: "/groups/$groupId/settings/expenses" as const,
-      title: m.groups.settingsExpensesTitle,
-      hint: m.groups.settingsExpensesHint,
-      icon: Receipt,
     },
   ];
 

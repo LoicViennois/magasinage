@@ -26,8 +26,8 @@ Scénario: L'👑 admin ajoute une 🧾 dépense et Gus la voit en temps réel
 
 ## EXP-002 — Choisir la devise et la ⚖️ _répartition_ par défaut
 
-Une page de paramètres dédiée permet à tout 🧑‍🤝‍🧑 _membre_ du 👥 _groupe_ de
-configurer :
+Depuis l'onglet « `Comptes` », tout 🧑‍🤝‍🧑 _membre_ du 👥 _groupe_ ouvre en une
+action les réglages des comptes, où il choisit :
 
 - la devise du 👥 _groupe_ (`EUR`, `CAD`, `USD`, `CHF` ou `GBP` ; `EUR` par
   défaut) ;
@@ -35,7 +35,10 @@ configurer :
   défaut) ou pourcentages personnalisés totalisant 100 % (par exemple 50/50 ou
   60/40).
 
-Les paramètres enregistrés s'appliquent en temps réel à tout le 👥 _groupe_.
+« Terminé » enregistre les changements et ramène aux comptes. Le retour du
+téléphone y ramène sans rien enregistrer. Changer ces réglages demande du réseau.
+
+Les réglages enregistrés s'appliquent en temps réel à tout le 👥 _groupe_.
 Lorsqu'un nouveau 🧑‍🤝‍🧑 _membre_ rejoint un 👥 _groupe_ ayant une
 ⚖️ _répartition_ personnalisée, il reçoit automatiquement `1/N` en conservant
 les proportions relatives des autres 🧑‍🤝‍🧑 _membres_.
@@ -43,9 +46,9 @@ les proportions relatives des autres 🧑‍🤝‍🧑 _membres_.
 ```gherkin
 Scénario: L'👑 admin choisit le dollar canadien et une ⚖️ répartition 60/40
   Étant donné que l'👑 admin et Gus sont dans le 👥 groupe "Coloc"
-  Quand l'👑 admin ouvre les paramètres des 🧾 dépenses
+  Quand l'👑 admin ouvre les réglages des comptes depuis l'onglet « Comptes »
   Et choisit la devise "CAD" et une ⚖️ répartition 60 % / 40 %
-  Et enregistre les paramètres
+  Et touche « Terminé »
   Alors les montants du 👥 groupe s'affichent en dollar canadien
   Et une nouvelle 🧾 dépense propose la ⚖️ répartition 60 % / 40 % par défaut
 ```
