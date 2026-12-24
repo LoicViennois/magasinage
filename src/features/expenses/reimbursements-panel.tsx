@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { cn } from "cn";
-import { useMutation } from "convex/react";
 import { ArrowRightLeft, Check, CheckCircle2, Pencil } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import type { Id } from "#convex/_generated/dataModel";
@@ -12,10 +11,11 @@ import { toast } from "#/components/ui/toast";
 import type { Group } from "#/features/groups/members-panel";
 import { colorOfMember } from "#/lib/member-colors";
 import { SwipeRow } from "#/features/items/swipe-row";
-import { useCachedQuery, useIsLive } from "#/features/offline/queries";
-import { useCanChange, usePendingChanges } from "#/features/offline/use-outbox";
+import { outbox } from "#/features/offline/outbox";
+import { useCachedQuery } from "#/features/offline/queries";
+import { useCanChange, useMakeChange } from "#/features/offline/use-outbox";
 import { locale, m } from "#/i18n";
-import { notifyError } from "#/lib/notify";
+import { previewSettlement } from "./pending";
 import { useExpenseEntries, useExpenseOverview } from "./use-expenses";
 import { useRemoveExpenseWithUndo } from "./use-remove-expense";
 import type { ExpenseEntry } from "./expense-form";
@@ -38,18 +38,13 @@ export function ReimbursementsPanel({ group }: { group: Group }) {
     loadMore,
   } = useExpenseEntries(group._id, "settlement");
   const me = useCachedQuery(api.users.me);
-  const settle = useMutation(api.expenses.settle);
-  const removeExpense = useMutation(api.expenses.remove);
+  const makeChange = useMakeChange(group._id);
   const removeWithUndo = useRemoveExpenseWithUndo(
     group._id,
     overview?.currency,
   );
   const canChange = useCanChange();
-  // A suggestion is only validated once the server has every change that led
-  // to it (OFF-001).
-  const live = useIsLive() && usePendingChanges(group._id).changes.length === 0;
 
-  const [settlingKey, setSettlingKey] = useState<string | null>(null);
   const [editingSettlement, setEditingSettlement] =
     useState<ExpenseEntry | null>(null);
 
@@ -59,49 +54,59 @@ export function ReimbursementsPanel({ group }: { group: Group }) {
 
   const currency = overview.currency;
 
-  const onValidateSettlement = async (transfer: {
-    fromUserId: Id<"users">;
-    fromName: string;
-    toUserId: Id<"users">;
-    toName: string;
-    amountMinor: number;
-  }) => {
-    const key = `${transfer.fromUserId}->${transfer.toUserId}`;
-    setSettlingKey(key);
-    try {
-      const settlementId = await settle({
-        groupId: group._id,
-        fromUserId: transfer.fromUserId,
-        toUserId: transfer.toUserId,
-        amountMinor: transfer.amountMinor,
+  const onValidateSettlement = (
+    transfer: NonNullable<typeof overview>["settlements"][number],
+  ) => {
+    const { fromUserId, toUserId, amountMinor } = transfer;
+    const from = memberDisplayName(transfer.fromName);
+    const to = memberDisplayName(transfer.toName);
+    const formatted = formatMinorAmount(amountMinor, currency, locale);
+    const title = m.expenses.reimbursementEntryTitle(from, to);
+    const paidAt = Date.now();
+    const preview = (id: string) =>
+      previewSettlement({
+        id,
+        at: paidAt,
+        names: new Map([
+          [fromUserId, transfer.fromName],
+          [toUserId, transfer.toName],
+        ]),
+        fromUserId,
+        toUserId,
+        amountMinor,
       });
-      const from = memberDisplayName(transfer.fromName);
-      const to = memberDisplayName(transfer.toName);
-      const formatted = formatMinorAmount(
-        transfer.amountMinor,
-        currency,
-        locale,
-      );
-      let undone = false;
-      const toastId = toast.add({
-        title: m.expenses.settlementRecorded(from, to, formatted),
-        type: "success",
-        timeout: 6000,
-        actionProps: {
-          children: m.items.undo,
-          onClick: () => {
-            if (undone) return;
-            undone = true;
-            toast.close(toastId);
-            void removeExpense({ expenseId: settlementId }).catch(notifyError);
-          },
+    const changeId = makeChange(
+      "expenses.settle",
+      { groupId: group._id, fromUserId, toUserId, amountMinor, paidAt },
+      m.offline.changes.settle(title, formatted),
+      (id) => ({ before: null, after: preview(id) }),
+    );
+    let undone = false;
+    const toastId = toast.add({
+      title: m.expenses.settlementRecorded(from, to, formatted),
+      type: "success",
+      timeout: 6000,
+      actionProps: {
+        children: m.items.undo,
+        onClick: () => {
+          if (undone) return;
+          undone = true;
+          toast.close(toastId);
+          // Not sent yet, it is simply forgotten.
+          if (!outbox.cancel(changeId)) {
+            makeChange(
+              "expenses.remove",
+              {
+                expenseId: changeId as Id<"expenses">,
+                baseVersion: changeId,
+              },
+              m.offline.changes.removeExpense(title, formatted),
+              () => ({ before: preview(changeId), after: null }),
+            );
+          }
         },
-      });
-    } catch (error) {
-      notifyError(error);
-    } finally {
-      setSettlingKey(null);
-    }
+      },
+    });
   };
 
   return (
@@ -150,13 +155,13 @@ export function ReimbursementsPanel({ group }: { group: Group }) {
                   <Button
                     size="sm"
                     className="shrink-0"
-                    disabled={!live || settlingKey === key}
+                    disabled={!canChange}
                     aria-label={m.expenses.validateSettlementLabel(
                       from,
                       to,
                       amount,
                     )}
-                    onClick={() => void onValidateSettlement(transfer)}
+                    onClick={() => onValidateSettlement(transfer)}
                   >
                     <Check aria-hidden="true" />
                     {m.expenses.validateSettlement}
@@ -245,7 +250,7 @@ export function ReimbursementsPanel({ group }: { group: Group }) {
               );
               return (
                 <SwipeRow
-                  key={entry._id}
+                  key={entry.clientId ?? entry._id}
                   innerClassName="min-h-14 justify-between gap-2 py-2 pr-3 pl-4"
                   surface="bg-card"
                   removeLabel={m.expenses.removeExpense(title)}
@@ -279,7 +284,7 @@ export function ReimbursementsPanel({ group }: { group: Group }) {
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    disabled={!live}
+                    disabled={!canChange}
                     aria-label={m.expenses.editSettlement(title)}
                     onClick={() => setEditingSettlement(entry)}
                   >

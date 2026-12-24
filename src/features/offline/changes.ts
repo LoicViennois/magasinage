@@ -23,6 +23,8 @@ export const CHANGES = {
   "expenses.update": api.expenses.update,
   "expenses.remove": api.expenses.remove,
   "expenses.restore": api.expenses.restore,
+  "expenses.settle": api.expenses.settle,
+  "expenses.updateSettlement": api.expenses.updateSettlement,
 } as const;
 
 export type ChangeName = keyof typeof CHANGES;

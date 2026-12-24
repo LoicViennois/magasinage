@@ -10,8 +10,17 @@ import {
 import type { ExpenseSplitMode } from "#convex/lib/expenseMath";
 import { buildExpenseSplits } from "#convex/lib/expenseSplits";
 import { resolveExpenseEmoji } from "#convex/lib/placeEmoji";
-import type { Change } from "#/features/offline/changes";
+import type { Change, ChangeName } from "#/features/offline/changes";
 import type { ExpenseEntry, ExpenseOverview } from "./expense-form";
+
+const CREATIONS: ReadonlySet<ChangeName> = new Set([
+  "expenses.add",
+  "expenses.settle",
+]);
+const EDITS: ReadonlySet<ChangeName> = new Set([
+  "expenses.update",
+  "expenses.updateSettlement",
+]);
 
 /** Most recent first, as the server lists them. */
 function byDate(a: ExpenseEntry, b: ExpenseEntry) {
@@ -38,11 +47,11 @@ export function applyExpenseChanges(
     const isIt = (entry: ExpenseEntry) =>
       entry._id === known || entry._id === id || entry.clientId === id;
     const current = result.find(isIt);
-    if (name === "expenses.add" && (current || ids[changeId])) {
+    if (CREATIONS.has(name) && (current || ids[changeId])) {
       // Arrived already: only the answer is missing.
       continue;
     }
-    if (name === "expenses.update" && !current) {
+    if (EDITS.has(name) && !current) {
       // Removed by another member, or not loaded yet.
       continue;
     }
@@ -180,6 +189,49 @@ export function previewExpense({
     paidAt: values.paidAt,
     splitMode,
     splits: splits.map((s) => ({ ...s, name: nameOf(s.userId) })),
+    clientId: editing ? editing.clientId : id,
+    version: id,
+  };
+}
+
+/** The reimbursement a member validates or edits, as the server will save it. */
+export function previewSettlement({
+  id,
+  at,
+  names,
+  fromUserId,
+  toUserId,
+  amountMinor,
+  editing,
+}: {
+  id: string;
+  at: number;
+  names: ReadonlyMap<Id<"users">, string>;
+  fromUserId: Id<"users">;
+  toUserId: Id<"users">;
+  amountMinor: number;
+  editing?: ExpenseEntry;
+}): ExpenseEntry {
+  const nameOf = (userId: Id<"users">) => names.get(userId) ?? "";
+  return {
+    _id: editing?._id ?? (id as Id<"expenses">),
+    _creationTime: editing?._creationTime ?? at,
+    kind: "settlement",
+    label: "",
+    emoji: undefined,
+    amountMinor,
+    paidBy: fromUserId,
+    paidByName: nameOf(fromUserId),
+    paidAt: editing?.paidAt ?? at,
+    splitMode: "percentage",
+    splits: [
+      {
+        userId: toUserId,
+        name: nameOf(toUserId),
+        amountMinor,
+        percentage: 100,
+      },
+    ],
     clientId: editing ? editing.clientId : id,
     version: id,
   };

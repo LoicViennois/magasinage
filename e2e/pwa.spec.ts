@@ -3,6 +3,7 @@ import {
   ADMIN,
   addItems,
   addStores,
+  copyInviteLink,
   createGroup,
   expect,
   expectNoA11yViolations,
@@ -381,7 +382,9 @@ test("an expense changed meanwhile keeps the group's version, and the member is 
   await expect(message).toContainText(
     "Modifier la dépense « Courses » (45,00 €)",
   );
-  await expect(message).toContainText("Un autre membre l’a modifiée");
+  await expect(message).toContainText(
+    "Un autre membre a fait une modification",
+  );
   await expect(expenseRow(page, "Courses")).toContainText("42,00 €");
   await expectNoA11yViolations(page);
 
@@ -392,6 +395,77 @@ test("an expense changed meanwhile keeps the group's version, and the member is 
   await page.reload();
   await expect(expenseRow(page, "Courses")).toContainText("42,00 €");
   await expect(message).toBeHidden();
+});
+
+test("a reimbursement is validated and edited without network, but only once if another member validated it too @OFF-001 @OFF-007 @EXP-007 @UI-002", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await signInWithServiceWorker(page);
+  await createGroup(page, "Dettes");
+  await page.getByRole("tab", { name: "Paramètres" }).click();
+  await page
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const gus = await newUserPage(browser);
+  await open(gus, await copyInviteLink(page));
+  await gus.getByLabel("Votre prénom").fill("Gus");
+  await gus.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await expect(page.getByText("2 membres")).toBeVisible();
+  await page.getByRole("tab", { name: "Comptes" }).click();
+  await addExpense(page, "Courses", "40");
+
+  const openBalances = (of: Page) =>
+    of
+      .getByRole("link", { name: /Voir les soldes et les remboursements/ })
+      .click();
+  const validate = (of: Page) =>
+    of.getByRole("button", { name: /^Valider le remboursement/ });
+  const recorded = (of: Page) =>
+    of.getByRole("listitem").filter({ hasText: "Remboursement effectué" });
+  await openBalances(page);
+  await gus.getByRole("tab", { name: "Comptes" }).click();
+  await openBalances(gus);
+  await expect(validate(gus)).toBeVisible();
+  await expect(validate(page)).toBeVisible();
+  const banner = page.getByRole("status").filter({ hasText: "Hors connexion" });
+  const waiting = page.getByText(/en attente/);
+
+  // Without network: validated, then corrected to what was really paid.
+  await page.context().setOffline(true);
+  await expect(banner).toBeVisible();
+  await validate(page).click();
+  await expect(page.getByText("Tout est équilibré !")).toBeVisible();
+  await recorded(page)
+    .getByRole("button", { name: /^Modifier le remboursement/ })
+    .first()
+    .click();
+  const sheet = page.getByRole("dialog", { name: "Modifier le remboursement" });
+  await sheet.getByLabel("Montant").fill("15");
+  await sheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(recorded(page)).toContainText("15,00 €");
+  await expect(validate(page)).toHaveAccessibleName(/\(5,00\s€\)/);
+  await expectNoA11yViolations(page);
+  await page.context().setOffline(false);
+  await expect(recorded(gus)).toContainText("15,00 €", { timeout: 30_000 });
+  await expect(validate(gus)).toHaveAccessibleName(/\(5,00\s€\)/);
+  await expect(banner).toBeHidden({ timeout: 30_000 });
+  await expect(waiting).toHaveCount(0);
+
+  // Both validate the rest: it counts once, and the late one is told.
+  await page.context().setOffline(true);
+  await expect(banner).toBeVisible();
+  await validate(page).click();
+  await expect(recorded(page)).toHaveCount(2);
+  await validate(gus).click();
+  await expect(recorded(gus)).toHaveCount(2);
+  await page.context().setOffline(false);
+  const message = page.getByRole("alert").filter({ hasText: "enregistrée" });
+  await expect(message).toBeVisible({ timeout: 30_000 });
+  await expect(message).toContainText("Ce remboursement a déjà été validé");
+  await expect(recorded(page)).toHaveCount(2);
+  await expect(page.getByText("Tout est équilibré !")).toBeVisible();
 });
 
 test("stores are added, renamed and reordered without network @OFF-001", async ({

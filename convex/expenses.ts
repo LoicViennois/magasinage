@@ -105,6 +105,31 @@ function requireVersion(
   }
 }
 
+/**
+ * Refuses a reimbursement that is no longer due: validated by another member
+ * in the meantime, or of a debt that went down (OFF-007).
+ */
+function requireDebt(
+  balances: ReadonlyArray<Doc<"expenseBalances">>,
+  transfer: {
+    fromUserId: Id<"users">;
+    toUserId: Id<"users">;
+    amountMinor: number;
+  },
+) {
+  const balanceOf = (userId: Id<"users">) =>
+    balances.find((b) => b.userId === userId)?.balanceMinor ?? 0;
+  if (
+    -balanceOf(transfer.fromUserId) < transfer.amountMinor ||
+    balanceOf(transfer.toUserId) < transfer.amountMinor
+  ) {
+    throw appError(
+      "ALREADY_SETTLED",
+      "This reimbursement is no longer due in full.",
+    );
+  }
+}
+
 /** Names a new version of an expense: after the change that made it. */
 function newVersion(changeId?: string) {
   return changeId ?? crypto.randomUUID();
@@ -921,146 +946,164 @@ export const update = authedMutation({
 
 export const settle = authedMutation({
   args: {
+    ...changeIdArg,
     groupId: v.id("groups"),
     fromUserId: v.id("users"),
     toUserId: v.id("users"),
     amountMinor: v.number(),
+    paidAt: v.optional(v.number()),
   },
   returns: v.id("expenses"),
-  handler: async (ctx, args) => {
-    await requireMember(ctx, args.groupId, ctx.user);
-    await enforceRateLimit(ctx, "write", ctx.user._id);
-    validateAmountMinor(args.amountMinor);
+  handler: async (ctx, args) =>
+    await applyOnce(ctx, args.changeId, async () => {
+      await requireMember(ctx, args.groupId, ctx.user);
+      await enforceRateLimit(ctx, "write", ctx.user._id);
+      validateAmountMinor(args.amountMinor);
+      if (args.paidAt !== undefined) {
+        validatePaidAt(args.paidAt);
+      }
 
-    if (args.fromUserId === args.toUserId) {
-      throw appError(
-        "INVALID_ARGUMENT",
-        "Reimbursement must be between two different members.",
-      );
-    }
+      if (args.fromUserId === args.toUserId) {
+        throw appError(
+          "INVALID_ARGUMENT",
+          "Reimbursement must be between two different members.",
+        );
+      }
 
-    const [members, totals] = await Promise.all([
-      loadGroupMembers(ctx, args.groupId),
-      ensureTotalsInitialized(ctx, args.groupId),
-    ]);
-    const balanceDocs = await ctx.db
-      .query("expenseBalances")
-      .withIndex("by_groupId_and_userId", (q) => q.eq("groupId", args.groupId))
-      .take(MAX_BALANCES_PER_GROUP);
+      const [members, totals] = await Promise.all([
+        loadGroupMembers(ctx, args.groupId),
+        ensureTotalsInitialized(ctx, args.groupId),
+      ]);
+      const balanceDocs = await ctx.db
+        .query("expenseBalances")
+        .withIndex("by_groupId_and_userId", (q) =>
+          q.eq("groupId", args.groupId),
+        )
+        .take(MAX_BALANCES_PER_GROUP);
 
-    // Allow settling between current members or former members who have expenses in this group.
-    const knownUsers = new Set<Id<"users">>(members.map((m) => m.user._id));
-    for (const doc of balanceDocs) {
-      knownUsers.add(doc.userId);
-    }
-    if (!knownUsers.has(args.fromUserId) || !knownUsers.has(args.toUserId)) {
-      throw appError(
-        "INVALID_ARGUMENT",
-        "Reimbursement participants must belong to the group.",
-      );
-    }
+      // Allow settling between current members or former members who have expenses in this group.
+      const knownUsers = new Set<Id<"users">>(members.map((m) => m.user._id));
+      for (const doc of balanceDocs) {
+        knownUsers.add(doc.userId);
+      }
+      if (!knownUsers.has(args.fromUserId) || !knownUsers.has(args.toUserId)) {
+        throw appError(
+          "INVALID_ARGUMENT",
+          "Reimbursement participants must belong to the group.",
+        );
+      }
 
-    const splits = [
-      {
-        userId: args.toUserId,
+      if (args.changeId !== undefined) {
+        requireDebt(balanceDocs, args);
+      }
+
+      const splits = [
+        {
+          userId: args.toUserId,
+          amountMinor: args.amountMinor,
+          percentage: 100,
+        },
+      ];
+      const settlementId = await ctx.db.insert("expenses", {
+        groupId: args.groupId,
+        kind: "settlement",
+        label: "",
         amountMinor: args.amountMinor,
-        percentage: 100,
-      },
-    ];
-    const settlementId = await ctx.db.insert("expenses", {
-      groupId: args.groupId,
-      kind: "settlement",
-      label: "",
-      amountMinor: args.amountMinor,
-      paidBy: args.fromUserId,
-      splitMode: "percentage",
-      splits,
-      paidAt: Date.now(),
-      createdBy: ctx.user._id,
-    });
-    await applyExpenseDelta(ctx, totals, null, {
-      kind: "settlement",
-      amountMinor: args.amountMinor,
-      paidBy: args.fromUserId,
-      splits,
-    });
-    return settlementId;
-  },
+        paidBy: args.fromUserId,
+        splitMode: "percentage",
+        splits,
+        paidAt: args.paidAt ?? Date.now(),
+        createdBy: ctx.user._id,
+        clientId: args.changeId,
+        version: newVersion(args.changeId),
+      });
+      await applyExpenseDelta(ctx, totals, null, {
+        kind: "settlement",
+        amountMinor: args.amountMinor,
+        paidBy: args.fromUserId,
+        splits,
+      });
+      return settlementId;
+    }),
 });
 
 export const updateSettlement = authedMutation({
   args: {
+    ...changeIdArg,
+    ...baseVersionArg,
     expenseId: v.id("expenses"),
     fromUserId: v.id("users"),
     toUserId: v.id("users"),
     amountMinor: v.number(),
   },
   returns: v.null(),
-  handler: async (ctx, args) => {
-    const settlement = await ctx.db.get("expenses", args.expenseId);
-    if (!settlement) {
-      throw appError("NOT_FOUND", "Reimbursement not found.");
-    }
-    await requireMember(ctx, settlement.groupId, ctx.user);
-    await enforceRateLimit(ctx, "write", ctx.user._id);
+  handler: async (ctx, args) =>
+    await applyOnce(ctx, args.changeId, async () => {
+      const settlement = await ctx.db.get("expenses", args.expenseId);
+      if (!settlement) {
+        throw appError("NOT_FOUND", "Reimbursement not found.");
+      }
+      await requireMember(ctx, settlement.groupId, ctx.user);
+      await enforceRateLimit(ctx, "write", ctx.user._id);
 
-    if (settlement.kind !== "settlement") {
-      throw appError("CONFLICT", "Only reimbursements can be edited here.");
-    }
-    validateAmountMinor(args.amountMinor);
-    if (args.fromUserId === args.toUserId) {
-      throw appError(
-        "INVALID_ARGUMENT",
-        "Reimbursement must be between two different members.",
-      );
-    }
+      if (settlement.kind !== "settlement") {
+        throw appError("CONFLICT", "Only reimbursements can be edited here.");
+      }
+      requireVersion(settlement, args.baseVersion);
+      validateAmountMinor(args.amountMinor);
+      if (args.fromUserId === args.toUserId) {
+        throw appError(
+          "INVALID_ARGUMENT",
+          "Reimbursement must be between two different members.",
+        );
+      }
 
-    const [members, totals] = await Promise.all([
-      loadGroupMembers(ctx, settlement.groupId),
-      ensureTotalsInitialized(ctx, settlement.groupId),
-    ]);
-    const balanceDocs = await ctx.db
-      .query("expenseBalances")
-      .withIndex("by_groupId_and_userId", (q) =>
-        q.eq("groupId", settlement.groupId),
-      )
-      .take(MAX_BALANCES_PER_GROUP);
-    const knownUsers = new Set<Id<"users">>(members.map((m) => m.user._id));
-    for (const doc of balanceDocs) {
-      knownUsers.add(doc.userId);
-    }
-    knownUsers.add(settlement.paidBy);
-    for (const s of settlement.splits) {
-      knownUsers.add(s.userId);
-    }
-    if (!knownUsers.has(args.fromUserId) || !knownUsers.has(args.toUserId)) {
-      throw appError(
-        "INVALID_ARGUMENT",
-        "Reimbursement participants must belong to the group.",
-      );
-    }
+      const [members, totals] = await Promise.all([
+        loadGroupMembers(ctx, settlement.groupId),
+        ensureTotalsInitialized(ctx, settlement.groupId),
+      ]);
+      const balanceDocs = await ctx.db
+        .query("expenseBalances")
+        .withIndex("by_groupId_and_userId", (q) =>
+          q.eq("groupId", settlement.groupId),
+        )
+        .take(MAX_BALANCES_PER_GROUP);
+      const knownUsers = new Set<Id<"users">>(members.map((m) => m.user._id));
+      for (const doc of balanceDocs) {
+        knownUsers.add(doc.userId);
+      }
+      knownUsers.add(settlement.paidBy);
+      for (const s of settlement.splits) {
+        knownUsers.add(s.userId);
+      }
+      if (!knownUsers.has(args.fromUserId) || !knownUsers.has(args.toUserId)) {
+        throw appError(
+          "INVALID_ARGUMENT",
+          "Reimbursement participants must belong to the group.",
+        );
+      }
 
-    const splits = [
-      {
-        userId: args.toUserId,
+      const splits = [
+        {
+          userId: args.toUserId,
+          amountMinor: args.amountMinor,
+          percentage: 100,
+        },
+      ];
+      await ctx.db.patch("expenses", settlement._id, {
+        paidBy: args.fromUserId,
         amountMinor: args.amountMinor,
-        percentage: 100,
-      },
-    ];
-    await ctx.db.patch("expenses", settlement._id, {
-      paidBy: args.fromUserId,
-      amountMinor: args.amountMinor,
-      splits,
-      version: newVersion(),
-    });
-    await applyExpenseDelta(ctx, totals, settlement, {
-      kind: "settlement",
-      amountMinor: args.amountMinor,
-      paidBy: args.fromUserId,
-      splits,
-    });
-    return null;
-  },
+        splits,
+        version: newVersion(args.changeId),
+      });
+      await applyExpenseDelta(ctx, totals, settlement, {
+        kind: "settlement",
+        amountMinor: args.amountMinor,
+        paidBy: args.fromUserId,
+        splits,
+      });
+      return null;
+    }),
 });
 
 /** How long a removal can be undone (EXP-011), in ms. */

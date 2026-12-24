@@ -500,6 +500,10 @@ export const fr: Messages = {
         `Supprimer « ${label} » (${amount})`,
       restoreExpense: (label: string, amount: string) =>
         `Rétablir « ${label} » (${amount})`,
+      settle: (label: string, amount: string) =>
+        `Valider le remboursement « ${label} » (${amount})`,
+      updateSettlement: (label: string, amount: string) =>
+        `Modifier le remboursement « ${label} » (${amount})`,
     },
   },
   emails: {
@@ -546,7 +550,9 @@ export const fr: Messages = {
     INVALID_ARGUMENT: "Certaines informations sont invalides.",
     CONFLICT: "Cette action n’est pas possible pour le moment.",
     CHANGED_MEANWHILE:
-      "Un autre membre l’a modifiée entre-temps : sa version est gardée.",
+      "Un autre membre a fait une modification entre-temps : sa version est gardée.",
+    ALREADY_SETTLED:
+      "Ce remboursement a déjà été validé, ou la dette a baissé entre-temps.",
     RATE_LIMITED: "Trop de tentatives. Patientez un instant puis réessayez.",
     unknown: "Une erreur est survenue. Réessayez.",
     pageTitle: "Une erreur est survenue",

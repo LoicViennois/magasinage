@@ -394,6 +394,99 @@ describe("an expense changed meanwhile", () => {
   });
 });
 
+describe("a reimbursement validated late", () => {
+  /** Ana paid 40 € for both: Gus owes Ana 20 €. */
+  async function withDebt() {
+    const group = await newGroup();
+    const { ana, gus, groupId } = group;
+    await ana.as.mutation(api.expenses.add, {
+      groupId,
+      label: "Courses",
+      amountMinor: 4000,
+    });
+    const settle = (who: typeof ana, changeId: string) =>
+      who.as.mutation(api.expenses.settle, {
+        groupId,
+        fromUserId: gus.userId,
+        toUserId: ana.userId,
+        amountMinor: 2000,
+        changeId,
+      });
+    const balances = async () =>
+      (await group.overview()).balances.map((b) => b.balanceMinor);
+    return { ...group, settle, balances };
+  }
+  const settled = { data: { code: "ALREADY_SETTLED" } };
+
+  test("is refused when another member validated it already @OFF-007", async () => {
+    const { ana, gus, settle, balances, expenses } = await withDebt();
+    const first = await settle(gus, "g");
+    await expect(settle(ana, "a")).rejects.toMatchObject(settled);
+    // Sent again, the first one is still accepted.
+    expect(await settle(gus, "g")).toBe(first);
+    expect(await balances()).toEqual([0, 0]);
+    expect(await expenses()).toHaveLength(2);
+  });
+
+  test("is refused when the debt went down @OFF-007", async () => {
+    const { ana, gus, groupId, settle, balances } = await withDebt();
+    await gus.as.mutation(api.expenses.add, {
+      groupId,
+      label: "Pain",
+      amountMinor: 1000,
+    });
+    await expect(settle(ana, "a")).rejects.toMatchObject(settled);
+    expect((await balances()).map(Math.abs)).toEqual([1500, 1500]);
+  });
+
+  test("is accepted when the debt went up @OFF-007", async () => {
+    const { ana, groupId, settle, balances } = await withDebt();
+    await ana.as.mutation(api.expenses.add, {
+      groupId,
+      label: "Pain",
+      amountMinor: 1000,
+    });
+    await settle(ana, "a");
+    expect((await balances()).map(Math.abs)).toEqual([500, 500]);
+  });
+
+  test("keeps the date it was validated on @OFF-001", async () => {
+    const { ana, gus, groupId, expenses } = await withDebt();
+    const paidAt = Date.now() - 86_400_000;
+    await ana.as.mutation(api.expenses.settle, {
+      groupId,
+      fromUserId: gus.userId,
+      toUserId: ana.userId,
+      amountMinor: 2000,
+      paidAt,
+      changeId: "a",
+    });
+    const entry = (await expenses()).find((e) => e.kind === "settlement");
+    expect(entry).toMatchObject({ paidAt, clientId: "a", version: "a" });
+  });
+
+  test("is not edited from an older version @OFF-004", async () => {
+    const { ana, gus, settle, expenses } = await withDebt();
+    const expenseId = await settle(ana, "v1");
+    const edit = (who: typeof ana, amountMinor: number, changeId: string) =>
+      who.as.mutation(api.expenses.updateSettlement, {
+        expenseId,
+        fromUserId: gus.userId,
+        toUserId: ana.userId,
+        amountMinor,
+        changeId,
+        baseVersion: "v1",
+      });
+    await edit(gus, 1500, "v2");
+    await edit(gus, 1500, "v2");
+    await expect(edit(ana, 1000, "v3")).rejects.toMatchObject({
+      data: { code: "CHANGED_MEANWHILE" },
+    });
+    const entry = (await expenses()).find((e) => e.kind === "settlement");
+    expect(entry).toMatchObject({ amountMinor: 1500, version: "v2" });
+  });
+});
+
 test("the group's memory gives the place, store and emoji of a next item @OFF-001", async () => {
   const { ana, groupId } = await newGroup();
   const storeId = await ana.as.mutation(api.stores.create, {

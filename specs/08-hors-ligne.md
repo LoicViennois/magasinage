@@ -16,7 +16,7 @@ l'appareil. Chaque changement s'affiche aussitôt et devient une
 | 🛒 _éléments_               | ajouter, renommer, déplacer, cocher, décocher, supprimer, changer l'emoji | vider les 🛒 _éléments_ faits                       |
 | 🏪 _magasins_               | ajouter, renommer, réordonner, y ranger un 🛒 _élément_, changer l'emoji  | supprimer                                           |
 | 🧾 _dépenses_               | ajouter, modifier, supprimer                                              | changer la devise et la ⚖️ _répartition_ par défaut |
-| 🤝 _remboursements_         | supprimer                                                                 | valider, modifier                                   |
+| 🤝 _remboursements_         | valider, modifier, supprimer                                              |                                                     |
 | 👥 _groupe_ et 🧑‍🤝‍🧑 _membres_ |                                                                           | tout                                                |
 
 - Un 🛒 _élément_, un 🏪 _magasin_ ou une 🧾 _dépense_ ajouté sans réseau se
@@ -88,7 +88,7 @@ Quand plusieurs 🧑‍🤝‍🧑 _membres_ ont modifié la même chose entre-t
 Si un autre 🧑‍🤝‍🧑 _membre_ a modifié ou supprimé une 🧾 _dépense_ depuis la
 version que je voyais, ma modification ou ma suppression de cette
 🧾 _dépense_ n'est pas appliquée. La version du 👥 _groupe_ reste, et l'app me
-le signale (OFF-005).
+le signale (OFF-005). La même règle vaut pour un 🤝 _remboursement_ enregistré.
 
 ```gherkin
 Scénario: deux 🧑‍🤝‍🧑 membres corrigent la même 🧾 dépense
@@ -125,3 +125,22 @@ reste, même après la fermeture de l'app, jusqu'à ce que je le ferme.
   personne se reconnecte.
 - Une autre personne qui se connecte sur l'appareil ne les voit pas, et elles ne
   sont pas envoyées en son nom.
+
+## OFF-007 — Un 🤝 _remboursement_ n'est validé qu'une fois
+
+Valider un 🤝 _remboursement_ n'est accepté que si la dette existe encore au
+moment où le serveur reçoit la validation : le payeur doit encore au moins ce
+montant au 👥 _groupe_, et le 👥 _groupe_ doit encore au moins ce montant au
+bénéficiaire. Sinon, les soldes ne changent pas et l'app me le signale
+(OFF-005).
+
+```gherkin
+Scénario: deux 🧑‍🤝‍🧑 membres valident le même 🤝 remboursement
+  Étant donné que Gus me doit 20,00 €
+  Et que je n'ai plus de réseau
+  Quand je valide le 🤝 remboursement de Gus de 20,00 €
+  Et qu'entre-temps Gus valide le même 🤝 remboursement
+  Et que le réseau revient
+  Alors un seul 🤝 remboursement est enregistré et tous les soldes valent 0,00 €
+  Et l'app me signale que ma validation n'a pas été enregistrée
+```

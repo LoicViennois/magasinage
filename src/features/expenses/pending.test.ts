@@ -6,6 +6,7 @@ import {
   applyExpenseChanges,
   applyOverviewChanges,
   previewExpense,
+  previewSettlement,
 } from "./pending";
 
 const ana = "ana" as Id<"users">;
@@ -137,6 +138,43 @@ describe("the expenses without network", () => {
       { "local-a": "e2" },
     );
     expect(entry).toMatchObject({ _id: "e2", amountMinor: 1500 });
+  });
+
+  test("a reimbursement clears the debt at once, and can be edited @OFF-001 @EXP-007", () => {
+    const old = saved("e1", 4000, 100);
+    const settle = (id: string, amountMinor: number, editing?: ExpenseEntry) =>
+      previewSettlement({
+        id,
+        at: 200,
+        names: new Map(members.map((p) => [p.userId, p.name])),
+        fromUserId: gus,
+        toUserId: ana,
+        amountMinor,
+        editing,
+      });
+    const settled = settle("local-a", 2000);
+    const changes = [change("local-a", "expenses.settle", null, settled)];
+    const done = applyOverviewChanges(overview(old), changes);
+    expect(done.balances.map((b) => b.balanceMinor)).toEqual([0, 0]);
+    expect(done.settlements).toEqual([]);
+    expect(done.totalExpensesMinor).toBe(4000);
+    expect(applyExpenseChanges([], changes, {}, "settlement")).toMatchObject([
+      { _id: "local-a", paidByName: "Gus", amountMinor: 2000 },
+    ]);
+    // Arrived, without its answer: shown once.
+    const arrived = { ...settled, _id: "e2" as Id<"expenses"> };
+    expect(applyExpenseChanges([arrived], changes, {})).toEqual([arrived]);
+
+    const edited = settle("local-b", 1500, settled);
+    changes.push(
+      change("local-b", "expenses.updateSettlement", settled, edited),
+    );
+    expect(
+      applyOverviewChanges(overview(old), changes).settlements,
+    ).toMatchObject([{ fromName: "Gus", toName: "Ana", amountMinor: 500 }]);
+    expect(applyExpenseChanges([], changes, {}, "settlement")).toMatchObject([
+      { _id: "local-a", amountMinor: 1500, version: "local-b" },
+    ]);
   });
 
   test("a removed expense comes back when the removal is undone @OFF-001 @EXP-011", () => {

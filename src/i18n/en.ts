@@ -486,6 +486,10 @@ export const en = {
         `Delete “${label}” (${amount})`,
       restoreExpense: (label: string, amount: string) =>
         `Restore “${label}” (${amount})`,
+      settle: (label: string, amount: string) =>
+        `Validate the reimbursement “${label}” (${amount})`,
+      updateSettlement: (label: string, amount: string) =>
+        `Edit the reimbursement “${label}” (${amount})`,
     },
   },
   emails: {
@@ -530,7 +534,9 @@ export const en = {
     INVALID_ARGUMENT: "Some information is invalid.",
     CONFLICT: "This action is not possible right now.",
     CHANGED_MEANWHILE:
-      "Another member changed it in the meantime: their version is kept.",
+      "Another member made a change in the meantime: their version is kept.",
+    ALREADY_SETTLED:
+      "This reimbursement was already validated, or the debt went down in the meantime.",
     RATE_LIMITED: "Too many attempts. Please wait a moment and try again.",
     unknown: "Something went wrong. Please try again.",
     pageTitle: "Something went wrong",

@@ -1,8 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { cn } from "cn";
-import { useMutation } from "convex/react";
 import { Calendar, Check, Pencil, Trash2 } from "lucide-react";
-import { api } from "#convex/_generated/api";
 import type { Id } from "#convex/_generated/dataModel";
 import {
   currencySymbol,
@@ -36,16 +34,14 @@ import {
   SelectValue,
 } from "#/components/ui/select";
 import type { Group } from "#/features/groups/members-panel";
-import { isLocalId } from "#/features/offline/changes";
-import { useIsLive } from "#/features/offline/queries";
-import { useCanChange } from "#/features/offline/use-outbox";
+import { useCanChange, useMakeChange } from "#/features/offline/use-outbox";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { locale, m } from "#/i18n";
 import { memberColorStyle } from "#/lib/member-colors";
-import { notifyError } from "#/lib/notify";
 import { ExpenseIconBadge } from "./expense-form";
 import type { ExpenseEntry } from "./expense-form";
 import { FIELD_SUFFIX_CLASS, PICKER_TRIGGER_CLASS } from "./field-styles";
+import { previewSettlement } from "./pending";
 import { selectOnFocus } from "./select-on-focus";
 import { useRemoveExpenseWithUndo } from "./use-remove-expense";
 
@@ -395,11 +391,9 @@ function EditSettlementForm({
   currency: CurrencyCode;
   onDone: () => void;
 }) {
-  const updateSettlement = useMutation(api.expenses.updateSettlement);
+  const makeChange = useMakeChange(group._id);
   const removeWithUndo = useRemoveExpenseWithUndo(group._id, currency);
   const canChange = useCanChange();
-  // Editing one waits for the network (OFF-001).
-  const live = useIsLive() && !isLocalId(settlement._id);
 
   const fromId = useId();
   const fromLabelId = useId();
@@ -448,7 +442,6 @@ function EditSettlementForm({
   );
   const [amountError, setAmountError] = useState<string | null>(null);
   const [memberError, setMemberError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
 
   useEffect(() => {
     amountRef.current?.focus();
@@ -456,7 +449,7 @@ function EditSettlementForm({
 
   const symbol = currencySymbol(currency, locale);
 
-  const onSubmit = async (event: React.FormEvent) => {
+  const onSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     const amountMinor = parseAmountToMinor(amountText);
     if (amountMinor === null) {
@@ -469,20 +462,37 @@ function EditSettlementForm({
       return;
     }
 
-    setPending(true);
-    try {
-      await updateSettlement({
+    const names = new Map(participants.map((p) => [p.userId, p.name]));
+    makeChange(
+      "expenses.updateSettlement",
+      {
         expenseId: settlement._id,
         fromUserId,
         toUserId,
         amountMinor,
-      });
-      onDone();
-    } catch (error) {
-      notifyError(error);
-    } finally {
-      setPending(false);
-    }
+        baseVersion: settlement.version ?? null,
+      },
+      m.offline.changes.updateSettlement(
+        m.expenses.reimbursementEntryTitle(
+          names.get(fromUserId) ?? "",
+          names.get(toUserId) ?? "",
+        ),
+        formatMinorAmount(amountMinor, currency, locale),
+      ),
+      (id, at) => ({
+        before: settlement,
+        after: previewSettlement({
+          id,
+          at,
+          names,
+          fromUserId,
+          toUserId,
+          amountMinor,
+          editing: settlement,
+        }),
+      }),
+    );
+    onDone();
   };
 
   const onDelete = () => {
@@ -491,11 +501,7 @@ function EditSettlementForm({
   };
 
   return (
-    <form
-      onSubmit={(event) => void onSubmit(event)}
-      noValidate
-      className="flex flex-col gap-4"
-    >
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <div className="space-y-1.5">
         <Label htmlFor={amountId}>{m.expenses.amountField}</Label>
         <div className="relative">
@@ -514,7 +520,7 @@ function EditSettlementForm({
             }}
             placeholder={m.expenses.amountPlaceholder}
             autoComplete="off"
-            disabled={!live || pending}
+            disabled={!canChange}
             aria-invalid={amountError !== null || undefined}
             aria-describedby={amountError ? `${amountId}-error` : undefined}
             className="h-11 pr-14 tabular-nums"
@@ -551,7 +557,7 @@ function EditSettlementForm({
                     setMemberError(null);
                   }
                 }}
-                disabled={!live || pending}
+                disabled={!canChange}
               >
                 <SelectTrigger
                   id={fromId}
@@ -618,7 +624,7 @@ function EditSettlementForm({
                     setMemberError(null);
                   }
                 }}
-                disabled={!live || pending}
+                disabled={!canChange}
               >
                 <SelectTrigger
                   id={toId}
@@ -674,14 +680,14 @@ function EditSettlementForm({
       {memberError && <p className="text-xs text-destructive">{memberError}</p>}
 
       <div className="flex items-center gap-2 pt-1">
-        <Button type="submit" className="flex-1" disabled={!live || pending}>
+        <Button type="submit" className="flex-1" disabled={!canChange}>
           <Check aria-hidden="true" />
           {m.common.save}
         </Button>
         <Button
           type="button"
           variant="outline"
-          disabled={!canChange || pending}
+          disabled={!canChange}
           className="text-destructive hover:bg-destructive/10 hover:text-destructive"
           onClick={onDelete}
         >
