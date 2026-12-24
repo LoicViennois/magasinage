@@ -47,6 +47,7 @@ export function UpdateNameForm({ currentName }: { currentName: string }) {
               <div className="flex gap-2">
                 <Input
                   id="account-name"
+                  name={field.name}
                   value={field.state.value}
                   onChange={(event) => field.handleChange(event.target.value)}
                   onBlur={field.handleBlur}
