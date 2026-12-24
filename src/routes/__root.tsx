@@ -17,6 +17,7 @@ import { appConfig } from "#/config";
 import { primeAuthToken } from "#/lib/auth-token";
 import { ResilientConvexAuthProvider } from "#/features/auth/convex-auth-provider";
 import { getAuth, getClientAuth } from "#/features/auth/session";
+import { ReachabilityProvider } from "#/features/offline/queries";
 import { setSessionHint } from "#/features/offline/storage";
 import { Toaster } from "#/components/ui/toast";
 import { ProduceField } from "#/components/app/produce-field";
@@ -117,7 +118,9 @@ function RootComponent() {
     >
       <ProduceField />
       <Toaster>
-        <Outlet />
+        <ReachabilityProvider>
+          <Outlet />
+        </ReachabilityProvider>
       </Toaster>
       <TanStackDevtools
         config={{

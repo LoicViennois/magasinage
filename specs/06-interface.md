@@ -80,6 +80,8 @@ limites d'OFF-001. C'est aussi le cas quand le réseau se coupe alors que l'app
 est déjà ouverte, et quand on recharge la page sans réseau.
 Au retour du réseau, les données se mettent à jour d'elles-mêmes et le bandeau
 disparaît.
+Seule la réponse du serveur compte : quand il répond, l'app n'est pas hors
+connexion, même si l'appareil annonce qu'il n'a pas de réseau.
 Quand le réseau répond lentement, l'app affiche aussi d'abord ces données,
 sans attendre.
 Ouverte ainsi, l'app garde la personne connectée : elle passe d'une page à

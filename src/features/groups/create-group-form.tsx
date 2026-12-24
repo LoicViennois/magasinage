@@ -6,6 +6,7 @@ import { api } from "#convex/_generated/api";
 import { Button } from "#/components/ui/button";
 import { Field, FieldError, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
+import { useIsLive } from "#/features/offline/queries";
 import { m } from "#/i18n";
 import { notifyError } from "#/lib/notify";
 import { submitForm } from "#/components/form/submit-form";
@@ -17,6 +18,7 @@ import { submitForm } from "#/components/form/submit-form";
 export function CreateGroupForm({ inSheet = false }: { inSheet?: boolean }) {
   const createGroup = useMutation(api.groups.create);
   const navigate = useNavigate();
+  const live = useIsLive();
 
   const form = useForm({
     defaultValues: { name: "" },
@@ -71,7 +73,7 @@ export function CreateGroupForm({ inSheet = false }: { inSheet?: boolean }) {
                 />
                 <form.Subscribe selector={(state) => state.isSubmitting}>
                   {(isSubmitting) => (
-                    <Button type="submit" disabled={isSubmitting}>
+                    <Button type="submit" disabled={!live || isSubmitting}>
                       <Plus aria-hidden="true" />
                       {m.groups.create}
                     </Button>

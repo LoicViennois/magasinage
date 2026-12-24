@@ -12,10 +12,12 @@ import {
   AlertDialogTrigger,
 } from "#/components/ui/alert-dialog";
 import { Button } from "#/components/ui/button";
+import { useIsLive } from "#/features/offline/queries";
 import { m } from "#/i18n";
 
 /**
  * A destructive button that asks for confirmation in an accessible dialog.
+ * What it does needs the server: it waits for the network (OFF-001).
  * `compact`: an icon-only button, named by `label`.
  * `confirmLabel`: the dialog's confirm button, `label` by default.
  * `trigger`: a button of its own, showing `icon` and `text`.
@@ -40,6 +42,7 @@ export function ConfirmButton({
   text?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const live = useIsLive();
 
   // The dialog closes at once, so a refusal's message is not behind it.
   const confirm = () => {
@@ -50,6 +53,7 @@ export function ConfirmButton({
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger
+        disabled={!live}
         render={
           trigger ??
           (compact ? (
@@ -74,7 +78,11 @@ export function ConfirmButton({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{m.common.cancel}</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={confirm}>
+          <AlertDialogAction
+            variant="destructive"
+            disabled={!live}
+            onClick={confirm}
+          >
             {confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

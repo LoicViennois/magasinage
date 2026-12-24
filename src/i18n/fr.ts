@@ -450,7 +450,8 @@ export const fr: Messages = {
       "Vérifiez votre connexion internet. La page se recharge d’elle-même au retour du réseau.",
     banner: (date: string) => `Hors connexion : données du ${date}.`,
     bannerNoDate: "Hors connexion.",
-    willSend: "Vos modifications seront envoyées au retour du réseau.",
+    willSend:
+      "Vos modifications seront envoyées au retour du réseau. Les boutons grisés l’attendent aussi.",
     waiting: (count: number) =>
       count === 1
         ? "1 modification en attente, envoyée au retour du réseau."

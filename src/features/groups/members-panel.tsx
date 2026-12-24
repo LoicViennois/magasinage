@@ -3,7 +3,11 @@ import { useNavigate } from "@tanstack/react-router";
 import { useMutation } from "convex/react";
 import { Crown, Link2, LogOut, Trash2, UserMinus } from "lucide-react";
 import { api } from "#convex/_generated/api";
-import { useCachedQuery, useSessionQuery } from "#/features/offline/queries";
+import {
+  useCachedQuery,
+  useIsLive,
+  useSessionQuery,
+} from "#/features/offline/queries";
 import type { Id } from "#convex/_generated/dataModel";
 import type { FunctionReturnType } from "convex/server";
 import { PersonAvatar } from "#/components/app/person-avatar";
@@ -15,6 +19,7 @@ import { notifyError } from "#/lib/notify";
 import { ConfirmButton } from "./confirm-button";
 import { InviteLinkActions } from "./invite-link-actions";
 import { RenameGroup } from "./rename-group";
+import { useCreateInvitation } from "./use-create-invitation";
 
 export type Group = FunctionReturnType<typeof api.groups.get>;
 export type InviteLinks =
@@ -49,6 +54,7 @@ export function MembersPanel({
   const me = useCachedQuery(api.users.me);
   const removeMember = useMutation(api.groups.removeMember);
   const setRole = useMutation(api.groups.setRole);
+  const live = useIsLive();
   const isOwner = group.myRole === "owner";
   const isGuest = me?.kind === "guest";
   return (
@@ -88,6 +94,7 @@ export function MembersPanel({
                       variant="ghost"
                       size="icon-sm"
                       aria-label={m.groups.makeOwner(member.name)}
+                      disabled={!live}
                       onClick={() =>
                         void setRole({
                           groupId: group._id,
@@ -140,15 +147,7 @@ export const inviteUrl = (token: string) =>
  * way to create one when there is none: one link serves everyone invited.
  */
 function InviteSection({ group, links }: { group: Group; links: InviteLinks }) {
-  const createInvitation = useMutation(api.invitations.create);
-
-  const onCreate = async () => {
-    try {
-      await createInvitation({ groupId: group._id });
-    } catch (error) {
-      notifyError(error);
-    }
-  };
+  const { create, disabled } = useCreateInvitation(group._id);
 
   return (
     <section
@@ -171,7 +170,7 @@ function InviteSection({ group, links }: { group: Group; links: InviteLinks }) {
           ))}
         </ul>
       ) : (
-        <Button variant="outline" onClick={() => void onCreate()}>
+        <Button variant="outline" disabled={disabled} onClick={create}>
           <Link2 aria-hidden="true" />
           {m.groups.invite}
         </Button>

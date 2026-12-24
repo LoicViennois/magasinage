@@ -3,7 +3,7 @@ import { CloudOff, CloudUpload } from "lucide-react";
 import { appConfig } from "#/config";
 import { m } from "#/i18n";
 import { watchConnectionLoss } from "./connection";
-import { useIsLive, useOnline } from "./queries";
+import { useIsLive, useReachable } from "./queries";
 import { lastSyncedAt } from "./storage";
 import { useOutboxStatus } from "./use-outbox";
 
@@ -16,7 +16,7 @@ const SHOW_SENDING_AFTER_MS = 3000;
  */
 export function OfflineBanner() {
   const live = useIsLive();
-  const online = useOnline();
+  const reachable = useReachable();
   const { waiting } = useOutboxStatus();
   const [late, setLate] = useState(false);
 
@@ -25,15 +25,15 @@ export function OfflineBanner() {
       setLate(false);
       return;
     }
-    if (!online) {
+    if (!reachable) {
       setLate(true);
       return;
     }
     // A normal launch confirms the session within a second or two: the
     // banner only shows when it takes longer, counting the time the page is
-    // in view, or right away once the phone stays offline.
+    // in view, or right away once the server is known to be out of reach.
     return watchConnectionLoss(document, () => setLate(true));
-  }, [live, online]);
+  }, [live, reachable]);
 
   const sending = live && waiting > 0;
   const [slow, setSlow] = useState(false);

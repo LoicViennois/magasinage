@@ -9,7 +9,7 @@ import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { Skeleton } from "#/components/ui/skeleton";
-import { useSessionQuery } from "#/features/offline/queries";
+import { useIsLive, useSessionQuery } from "#/features/offline/queries";
 import { m } from "#/i18n";
 import { notifyError, notifySuccess } from "#/lib/notify";
 import { GuestEmojiButton, EmojiPicker } from "./emoji-picker";
@@ -32,6 +32,7 @@ export function GroupCatalogSection({
   const catalog = useSessionQuery(api.emojiCatalog.forGroup, { groupId });
   const setEmoji = useMutation(api.emojiCatalog.setEmoji);
   const forget = useMutation(api.emojiCatalog.forget);
+  const live = useIsLive();
   const searchId = useId();
   const [search, setSearch] = useState("");
   const query = normalizeItemName(useDeferredValue(search));
@@ -106,6 +107,7 @@ export function GroupCatalogSection({
                   <EmojiPicker
                     itemText={entry.label}
                     emoji={entry.emoji}
+                    disabled={!live}
                     onSelect={(emoji) =>
                       void setEmoji({
                         groupId,
@@ -127,6 +129,7 @@ export function GroupCatalogSection({
                       size="icon-sm"
                       aria-label={m.emojiCatalog.remove(entry.label)}
                       title={m.emojiCatalog.remove(entry.label)}
+                      disabled={!live}
                       className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                       onClick={() =>
                         void onForget(entry.normalizedText, entry.label)

@@ -7,10 +7,11 @@
  * How long the connection to the server may drop before the app treats the
  * data as no longer live: it reconnects on its own after a short blip, and
  * a phone coming out of sleep or a launch on a slow link can take a few
- * seconds to get its session confirmed. A phone that says it has no
- * network (airplane mode) does not wait.
+ * seconds to get its session confirmed. Leaves the time to give up an attempt
+ * without an answer and make a new one (socket.ts). A phone that says it has
+ * no network (airplane mode) does not wait.
  */
-export const RECONNECT_GRACE_MS = 6000;
+export const RECONNECT_GRACE_MS = 10_000;
 
 /** How often a connection that is down is asked to reconnect. */
 export const RECONNECT_NUDGE_MS = 2000;

@@ -87,12 +87,14 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
   const [showCompleted, setShowCompleted] = useShowCompleted();
   const isPhone = useIsMobile();
   const live = useIsLive();
+  const [clearing, setClearing] = useState(false);
 
   if (items === undefined) {
     return <RoutePending />;
   }
 
   const onClear = async () => {
+    setClearing(true);
     try {
       let hasMore = true;
       while (hasMore) {
@@ -100,6 +102,8 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
       }
     } catch (error) {
       notifyError(error);
+    } finally {
+      setClearing(false);
     }
   };
 
@@ -157,7 +161,7 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
               aria-label={m.items.clearCompleted}
               title={m.items.clearCompleted}
               className="size-11 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-              disabled={!live}
+              disabled={!live || clearing}
               onClick={() => void onClear()}
             >
               <Trash2 aria-hidden="true" />

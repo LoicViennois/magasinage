@@ -442,7 +442,8 @@ export const en = {
       "Check your internet connection. The page reloads by itself when the network is back.",
     banner: (date: string) => `Offline: data from ${date}.`,
     bannerNoDate: "Offline.",
-    willSend: "Your changes will be sent when the network is back.",
+    willSend:
+      "Your changes will be sent when the network is back. Greyed out buttons wait for it too.",
     waiting: (count: number) =>
       `${count} change${count === 1 ? "" : "s"} waiting, sent when the network is back.`,
     sending: (count: number) =>
