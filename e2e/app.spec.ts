@@ -371,7 +371,7 @@ test("the admin shares a group with a guest, who later creates an account @GRP-0
   await expect(admin.getByText("Lait")).toBeVisible();
   await expectNoA11yViolations(admin);
 
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -426,7 +426,7 @@ test("each member of a group has their own color, and the header avatar wears mi
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/");
   await createGroup(admin, "Couleurs");
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -447,7 +447,6 @@ test("each member of a group has their own color, and the header avatar wears mi
       .getByRole("region", { name: /membres/i })
       .getByRole("listitem")
       .filter({ hasText: text });
-  await admin.getByRole("link", { name: /Membres/ }).click();
   await expect(rowOf(admin, "Lola")).toBeVisible();
   const mine = await background(rowOf(admin, "(vous)"));
   const lola = await background(rowOf(admin, "Lola"));
@@ -458,8 +457,7 @@ test("each member of a group has their own color, and the header avatar wears mi
   expect(
     await background(admin.getByRole("button", { name: "Menu du compte" })),
   ).toBe(mine);
-  await guest.getByRole("tab", { name: "Paramètres" }).click();
-  await guest.getByRole("link", { name: /Membres/ }).click();
+  await guest.getByRole("tab", { name: "Membres" }).click();
   await expect(rowOf(guest, "(vous)")).toBeVisible();
   expect(await background(rowOf(guest, "(vous)"))).toBe(lola);
   expect(await background(rowOf(guest, ADMIN.name))).toBe(mine);
@@ -471,7 +469,7 @@ test("an owner confirms before removing a member, who loses access at once @GRP-
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/");
   await createGroup(admin, "Colocation");
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -482,7 +480,6 @@ test("an owner confirms before removing a member, who loses access at once @GRP-
   await guest.getByLabel("Votre prénom").fill("Rémi");
   await guest.getByRole("button", { name: "Rejoindre en invité" }).click();
 
-  await admin.getByRole("link", { name: /Membres/ }).click();
   const members = admin.getByRole("region", { name: /membres/i });
   const remove = admin.getByRole("button", {
     name: "Retirer Rémi du groupe",
@@ -545,7 +542,7 @@ test("a member with an account joins, invites, becomes an owner, then the first 
   await expect(bob.getByRole("tab", { name: "Liste" })).toHaveCount(0);
 
   // The invite link does.
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -555,7 +552,7 @@ test("a member with an account joins, invites, becomes an owner, then the first 
   await expect(bob.getByRole("heading", { level: 1, name })).toBeVisible();
 
   // A simple member can invite too: Bob replaces the link with his own.
-  await bob.getByRole("tab", { name: "Paramètres" }).click();
+  await bob.getByRole("tab", { name: "Membres" }).click();
   await bob.getByRole("button", { name: "Supprimer le lien" }).click();
   await bob
     .getByRole("alertdialog")
@@ -570,7 +567,6 @@ test("a member with an account joins, invites, becomes an owner, then the first 
     bob.getByRole("button", { name: "Quitter le groupe" }),
   ).toBeVisible();
   await expect(deleteGroup).toHaveCount(0);
-  await bob.getByRole("link", { name: /Membres/ }).click();
   await expect(bob.getByRole("listitem").filter({ hasText: "Bob" })).toHaveText(
     /\(vous\)/,
   );
@@ -591,14 +587,12 @@ test("a member with an account joins, invites, becomes an owner, then the first 
   await expect(admin.getByRole("heading", { level: 1, name })).toBeVisible();
 
   // Once Bob is an owner, the admin can.
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
-  await admin.getByRole("link", { name: /Membres/ }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin.getByRole("button", { name: "Nommer Bob propriétaire" }).click();
   await expect(
     admin.getByRole("listitem").filter({ hasText: "Bob" }),
   ).toContainText("Propriétaire");
   await expectNoA11yViolations(admin);
-  await admin.getByRole("link", { name: "Retour" }).click();
   await leave();
   await expect(
     admin.getByRole("heading", { level: 1, name: "Vos groupes" }),
@@ -606,7 +600,6 @@ test("a member with an account joins, invites, becomes an owner, then the first 
   await expect(admin.getByRole("link", { name })).toHaveCount(0);
 
   // Bob, now the owner, deletes the group.
-  await bob.getByRole("link", { name: "Retour" }).click();
   await deleteGroup.click();
   await expectNoA11yViolations(bob);
   await bob
@@ -678,7 +671,7 @@ test("a guest creates an account from a sign-up link and keeps their groups @ACC
   await expect(
     admin.getByRole("heading", { level: 1, name: "Voisins" }),
   ).toBeVisible();
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -953,7 +946,7 @@ test("a guest gets no sign-in link for an address without an account @ACC-011", 
   await expect(
     admin.getByRole("heading", { level: 1, name: "Voisins" }),
   ).toBeVisible();
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -1061,8 +1054,7 @@ test("a user changes their name on the account page @ACC-010 @UI-002", async ({
   await open(user, "/account");
   await expect(user.getByLabel("Nom", { exact: true })).toHaveValue("Samuel");
   await open(user, groupUrl);
-  await user.getByRole("tab", { name: "Paramètres" }).click();
-  await user.getByRole("link", { name: /Membres/ }).click();
+  await user.getByRole("tab", { name: "Membres" }).click();
   await expect(user.getByText("Samuel")).toBeVisible();
 });
 
@@ -1297,7 +1289,7 @@ test.describe("sharing an invite link", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: groupName }),
     ).toBeVisible();
-    await page.getByRole("tab", { name: "Paramètres" }).click();
+    await page.getByRole("tab", { name: "Membres" }).click();
     await page
       .getByRole("button", { name: "Créer un lien d’invitation" })
       .click();
@@ -1404,7 +1396,7 @@ test("a member clears the done items for the whole group @ITM-002", async ({
   await open(admin, "/");
   await createGroup(admin, "Ménage");
   await addItems(admin, "Lait", "Pain", "Riz");
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -1463,7 +1455,7 @@ test("a guest can neither create nor delete the invite link @INV-004 @INV-005", 
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/");
   await createGroup(admin, "Lien et invité");
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -1474,22 +1466,19 @@ test("a guest can neither create nor delete the invite link @INV-004 @INV-005", 
     await open(guest, link);
     await guest.getByLabel("Votre prénom").fill(name);
     await guest.getByRole("button", { name: "Rejoindre en invité" }).click();
-    await guest.getByRole("tab", { name: "Paramètres" }).click();
+    await guest.getByRole("tab", { name: "Membres" }).click();
     return guest;
   };
   const gus = await join("Gus");
   await expect(
     gus.getByRole("button", { name: "Quitter le groupe" }),
   ).toBeVisible();
-  await gus.getByRole("link", { name: /Membres.*2 membres/ }).click();
   await expect(gus.getByRole("region", { name: /membres/i })).toBeVisible();
   await expect(gus.getByRole("button", { name: /lien/i })).toHaveCount(0);
 
   // The link still works.
   const zoe = await join("Zoé");
-  await expect(
-    zoe.getByRole("link", { name: /Membres.*3 membres/ }),
-  ).toBeVisible();
+  await expect(zoe.getByRole("heading", { name: "3 membres" })).toBeVisible();
 });
 
 test("the current invite link stays visible until it is revoked @INV-007 @INV-004 @UI-002", async ({
@@ -1501,7 +1490,7 @@ test("the current invite link stays visible until it is revoked @INV-007 @INV-00
   await expect(
     admin.getByRole("heading", { level: 1, name: "Liens" }),
   ).toBeVisible();
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   const create = admin.getByRole("button", {
     name: "Créer un lien d’invitation",
   });
@@ -1511,7 +1500,7 @@ test("the current invite link stays visible until it is revoked @INV-007 @INV-00
 
   // Still there after a reload, with its expiry date, and no second link.
   await admin.reload();
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await expect(remove).toBeVisible();
   expect(await copyInviteLink(admin)).toBe(link);
   await expect(admin.getByText(/^Expire le \d+ \S+$/)).toBeVisible();
@@ -1704,7 +1693,7 @@ test.describe("on a phone", () => {
     expect(widths.page).toBeLessThanOrEqual(widths.screen);
 
     // It stays on the members too, there to invite, and on the list again.
-    await admin.getByRole("tab", { name: "Paramètres" }).click();
+    await admin.getByRole("tab", { name: "Membres" }).click();
     await expect(admin.locator("[data-slot=round-button]")).toHaveCount(1);
     await expect(
       admin.getByRole("button", { name: "Nouveau lien d’invitation" }),
@@ -1724,7 +1713,7 @@ test.describe("on a phone", () => {
     // The bar is at the bottom of the screen, not above the list.
     const bar = admin.getByRole("tablist", { name: "Navigation du groupe" });
     const list = bar.getByRole("tab", { name: "Liste" });
-    const members = bar.getByRole("tab", { name: "Paramètres" });
+    const members = bar.getByRole("tab", { name: "Membres" });
     await expect(list).toHaveAttribute("aria-selected", "true");
     const viewport = admin.viewportSize();
     const box = await bar.boundingBox();
@@ -1737,7 +1726,7 @@ test.describe("on a phone", () => {
     await members.tap();
     await expect(members).toHaveAttribute("aria-selected", "true");
     await expect(
-      admin.getByRole("navigation", { name: "Paramètres" }),
+      admin.getByRole("heading", { name: "1 membre" }),
     ).toBeVisible();
     await expect(admin.getByRole("checkbox", { name: "Lait" })).toHaveCount(0);
     await expectNoA11yViolations(admin);
@@ -1832,7 +1821,7 @@ test.describe("on a phone", () => {
       );
 
     // A running invite link makes the members taller still.
-    await admin.getByRole("tab", { name: "Paramètres" }).click();
+    await admin.getByRole("tab", { name: "Membres" }).click();
     await admin
       .getByRole("button", { name: "Créer un lien d’invitation" })
       .click();
@@ -1914,7 +1903,7 @@ test.describe("on a phone", () => {
     // Marks the button, to tell it is the same one after the tab changes.
     await round.evaluate((el) => el.setAttribute("data-test-mark", "kept"));
 
-    await admin.getByRole("tab", { name: "Paramètres" }).click();
+    await admin.getByRole("tab", { name: "Membres" }).click();
     const create = admin.getByRole("button", {
       name: "Nouveau lien d’invitation",
     });
@@ -1970,7 +1959,7 @@ test.describe("on a phone", () => {
     });
     await open(admin, "/");
     await createGroup(admin, "Rond sans partage");
-    await admin.getByRole("tab", { name: "Paramètres" }).click();
+    await admin.getByRole("tab", { name: "Membres" }).click();
     await admin
       .getByRole("button", { name: "Nouveau lien d’invitation" })
       .click();
@@ -1992,7 +1981,7 @@ test.describe("on a phone", () => {
     const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
     await open(admin, "/");
     await createGroup(admin, "Rond invité");
-    await admin.getByRole("tab", { name: "Paramètres" }).click();
+    await admin.getByRole("tab", { name: "Membres" }).click();
     await admin
       .getByRole("button", { name: "Nouveau lien d’invitation" })
       .click();
@@ -2005,9 +1994,9 @@ test.describe("on a phone", () => {
     const add = guest.getByRole("button", { name: "Ajouter un élément" });
     await expect(add).toBeVisible();
 
-    await guest.getByRole("tab", { name: "Paramètres" }).click();
+    await guest.getByRole("tab", { name: "Membres" }).click();
     await expect(
-      guest.getByRole("link", { name: /Membres.*2 membres/ }),
+      guest.getByRole("heading", { name: "2 membres" }),
     ).toBeVisible();
     await expect(guest.locator("[data-slot=round-button]")).toBeHidden();
     await expectNoA11yViolations(guest);
@@ -2049,10 +2038,8 @@ test("a computer keeps the add forms in the page", async ({ browser }) => {
   await expectNoA11yViolations(admin);
 
   // Plain tabs at the top: one page at a time, with inline forms on sub-pages.
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
-  await expect(
-    admin.getByRole("link", { name: /Membres.*1 membre/ }),
-  ).toBeVisible();
+  await admin.getByRole("tab", { name: "Membres" }).click();
+  await expect(admin.getByRole("heading", { name: "1 membre" })).toBeVisible();
   await expect(admin.getByRole("checkbox", { name: "Stylos" })).toBeHidden();
   await expectNoA11yViolations(admin);
 
@@ -2138,7 +2125,7 @@ test("members reorder the list by its handles, and everyone sees the new order @
   await expect(itemsToDo(admin)).toHaveText(["Lait", "Pain", "Oeufs"]);
   await expectNoA11yViolations(admin);
 
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -2204,7 +2191,7 @@ test("done items are ordered with the last checked on top for everyone @ITM-005"
   ).toBeVisible();
   await addItems(admin, "Lait", "Pain", "Œufs");
 
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -2551,7 +2538,7 @@ test("items get automatic emojis, and a member changes one for their group only 
 
   // A guest of the group sees it, and is invited to create an account to
   // change an emoji.
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -2942,7 +2929,7 @@ test("a store gets an emoji from its name or from its creator, and a member chan
       .locator(`[data-emoji="${emoji}"]`);
 
   // The sheet proposes the emoji of the name being typed, until one is chosen.
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -3022,7 +3009,7 @@ test("a refused action says why @UI-016 @UI-002", async ({ browser }) => {
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/");
   await createGroup(admin, "Refus expliqués");
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
 
   // The only owner cannot leave. The message is not behind the dialog.
   await admin.getByRole("button", { name: "Quitter le groupe" }).click();
@@ -3300,7 +3287,7 @@ test("interactive controls show consistent cursors on desktop @UI-012", async ({
     "cursor",
     "pointer",
   );
-  await expect(admin.getByRole("tab", { name: "Paramètres" })).toHaveCSS(
+  await expect(admin.getByRole("tab", { name: "Membres" })).toHaveCSS(
     "cursor",
     "pointer",
   );
@@ -3347,16 +3334,16 @@ test("shared expenses sync in real time with common labels, optimal reimbursemen
     admin.getByRole("heading", { level: 1, name: "Coloc" }),
   ).toBeVisible();
 
-  // Verify tab order: Liste, Comptes, Paramètres.
+  // Verify tab order: Liste, Comptes, Membres.
   const bar = admin.getByRole("tablist", { name: "Navigation du groupe" });
   await expect(bar.getByRole("tab")).toHaveText([
     "Liste",
     "Comptes",
-    "Paramètres",
+    "Membres",
   ]);
 
   // Invite Gus as a guest member.
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -3584,7 +3571,7 @@ test("an expense date defaults to today and can be chosen on add and on edit @EX
 
   await open(admin, "/");
   await createGroup(admin, "Coloc");
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -3655,7 +3642,7 @@ test("expense settings configure currency and default split, and each expense ca
 
   await open(admin, "/");
   await createGroup(admin, "Budget");
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -3726,7 +3713,7 @@ test("amount splits preserve exact typed cents on add and edit @EXP-003", async 
 
   await open(admin, "/");
   await createGroup(admin, "Travaux");
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -3784,7 +3771,7 @@ test("a deleted expense comes back for everyone when the member taps Annuler @EX
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/");
   await createGroup(admin, "Coloc");
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -3838,7 +3825,7 @@ test("a member edits an expense or a reimbursement by sliding its row to the rig
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/");
   await createGroup(admin, "Glisse");
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -4049,7 +4036,7 @@ test("removing or adding a member keeps past expenses and balances unchanged @EX
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/");
   await createGroup(admin, "Vacances");
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -4078,8 +4065,7 @@ test("removing or adding a member keeps past expenses and balances unchanged @EX
   await expect(admin.getByText(/On vous doit 40,00\s*€/)).toBeVisible();
 
   // Remove Gus: the confirmation dialog states that past expenses and balances stay unchanged.
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
-  await admin.getByRole("link", { name: /Membres/ }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin.getByRole("button", { name: "Retirer Gus du groupe" }).click();
   const dialog = admin.getByRole("alertdialog", {
     name: "Retirer Gus du groupe",
@@ -4095,7 +4081,6 @@ test("removing or adding a member keeps past expenses and balances unchanged @EX
   await expect(admin.getByText("2 membres")).toBeVisible();
 
   // Back on Comptes: Courses stays split among the 3 (owed 40 €), and Gus remains in the detail & balances.
-  await admin.getByRole("link", { name: "Retour" }).click();
   await admin.getByRole("tab", { name: "Comptes" }).click();
   await expect(admin.getByText(/On vous doit 40,00\s*€/)).toBeVisible();
   const detailButton = admin.getByRole("button", {
@@ -4127,7 +4112,7 @@ test("an owner renames the group from its settings, and everyone sees the new na
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/");
   await createGroup(admin, "Colloc");
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin.getByRole("tab", { name: "Membres" }).click();
   await admin
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
@@ -4136,8 +4121,8 @@ test("an owner renames the group from its settings, and everyone sees the new na
   await open(guest, inviteLink);
   await guest.getByLabel("Votre prénom").fill("Lola");
   await guest.getByRole("button", { name: "Rejoindre en invité" }).click();
-  await guest.getByRole("tab", { name: "Paramètres" }).click();
-  await expect(guest.getByRole("link", { name: /Membres/ })).toBeVisible();
+  await guest.getByRole("tab", { name: "Membres" }).click();
+  await expect(guest.getByRole("heading", { name: "2 membres" })).toBeVisible();
 
   // Only owners are offered to rename.
   const rename = (page: Page) =>
@@ -4186,7 +4171,7 @@ test("an owner renames the group from its settings, and everyone sees the new na
   await expect(title(admin, "Chalet")).toBeVisible();
 });
 
-test("group settings lead to the members, with the invite link on both @GRP-014 @UI-002", async ({
+test("the members tab gathers the people, the invite link and the group itself @GRP-014 @UI-002", async ({
   browser,
 }) => {
   const admin = await newUserPage(browser, {
@@ -4194,45 +4179,46 @@ test("group settings lead to the members, with the invite link on both @GRP-014 
     permissions: ["clipboard-read", "clipboard-write"],
   });
   await open(admin, "/");
-  await createGroup(admin, "Réglages");
-  await expect(
-    admin.getByRole("heading", { level: 1, name: "Réglages" }),
-  ).toBeVisible();
-
-  // Three top-level tabs: Liste, Comptes, Paramètres.
+  await createGroup(admin, "Famille");
   const bar = admin.getByRole("tablist", { name: "Navigation du groupe" });
   await expect(bar.getByRole("tab")).toHaveText([
     "Liste",
     "Comptes",
-    "Paramètres",
+    "Membres",
   ]);
 
-  // Settings tab lists links to the members, plus the invite link directly.
-  await bar.getByRole("tab", { name: "Paramètres" }).click();
-  const settingsNav = admin.getByRole("navigation", { name: "Paramètres" });
-  await expect(settingsNav).toBeVisible();
-  await expect(settingsNav.getByRole("link")).toHaveCount(1);
-  await expect(
-    settingsNav.getByRole("link", { name: /Membres/ }),
-  ).toBeVisible();
-  await expectNoA11yViolations(admin);
-
-  // Create an invite link directly from the Settings tab.
-  await admin
-    .getByRole("button", { name: "Créer un lien d’invitation" })
-    .click();
-  const inviteLink = await copyInviteLink(admin);
-
-  // Members sub-page shows the member list and the same invite link.
-  await settingsNav.getByRole("link", { name: /Membres/ }).click();
-  await expect(
-    admin.getByRole("heading", { level: 1, name: "Membres" }),
-  ).toBeVisible();
+  // An owner finds everything on the tab, with no page to open.
+  await bar.getByRole("tab", { name: "Membres" }).click();
+  const action = (page: Page, name: string | RegExp) =>
+    page.getByRole("button", { name });
   await expect(admin.getByRole("heading", { name: "1 membre" })).toBeVisible();
-  expect(await copyInviteLink(admin)).toBe(inviteLink);
+  await expect(
+    admin.getByRole("listitem").filter({ hasText: "(vous)" }),
+  ).toContainText("Propriétaire");
+  await expect(action(admin, /Renommer le groupe/)).toBeVisible();
+  await expect(action(admin, "Quitter le groupe")).toBeVisible();
+  await expect(action(admin, "Supprimer le groupe")).toBeVisible();
+  await action(admin, "Créer un lien d’invitation").click();
+  const inviteLink = await copyInviteLink(admin);
   await expectNoA11yViolations(admin);
-  await admin.getByRole("link", { name: "Retour" }).click();
-  await expect(bar.getByRole("tab", { name: "Paramètres" })).toHaveAttribute(
+
+  // A guest sees who is there and can leave, nothing more.
+  const gus = await newUserPage(browser);
+  await open(gus, inviteLink);
+  await gus.getByLabel("Votre prénom").fill("Gus");
+  await gus.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await gus.getByRole("tab", { name: "Membres" }).click();
+  await expect(gus.getByRole("heading", { name: "2 membres" })).toBeVisible();
+  await expect(action(gus, "Quitter le groupe")).toBeVisible();
+  await expect(action(gus, "Créer un lien d’invitation")).toHaveCount(0);
+  await expect(action(gus, "Supprimer le lien")).toHaveCount(0);
+  await expect(action(gus, /Renommer le groupe/)).toHaveCount(0);
+  await expect(action(gus, "Supprimer le groupe")).toHaveCount(0);
+  await expectNoA11yViolations(gus);
+
+  // An address kept from before still opens the tab.
+  await open(admin, `${new URL(admin.url()).pathname}?tab=settings`);
+  await expect(bar.getByRole("tab", { name: "Membres" })).toHaveAttribute(
     "aria-selected",
     "true",
   );

@@ -100,31 +100,30 @@ Le serveur renvoie la 🎨 _couleur de membre_ de chaque 🧑‍🤝‍🧑 _mem
 👥 _groupe_ le montre : liste des 🧑‍🤝‍🧑 _membres_, 🧾 _dépenses_ et
 ⚖️ _répartitions_, et l'avatar du 🧑‍🤝‍🧑 _membre_ connecté dans l'en-tête.
 
-## GRP-014 — Regrouper les paramètres du 👥 _groupe_
+## GRP-014 — Gérer le 👥 _groupe_ depuis l'onglet « `Membres` »
 
 Un 👥 _groupe_ dispose de trois onglets : « `Liste` », « `Comptes` » et
-« Paramètres ». L'onglet « Paramètres » donne accès à la sous-page
-« `Membres` » : les 🧑‍🤝‍🧑 _membres_, leurs rôles et le ✉️ _lien d'invitation_.
+« `Membres` ». L'onglet « `Membres` » réunit tout ce qui concerne les personnes
+et le 👥 _groupe_ lui-même :
+
+- les 🧑‍🤝‍🧑 _membres_ et leurs rôles, avec leur gestion pour les
+  🔑 _propriétaires_ (GRP-003) ;
+- le ✉️ _lien d'invitation_ (INV-007), pour qui peut inviter (INV-005) ;
+- le nom du 👥 _groupe_, pour qui peut le changer (GRP-008) ;
+- quitter le 👥 _groupe_, et le supprimer pour un 🔑 _propriétaire_ (GRP-006).
 
 Les autres réglages se trouvent là où ils servent : les 🏪 _magasins_ et le
 catalogue des 🛒 _éléments_ dans l'onglet « `Liste` » (MAG-006), la devise et la
 ⚖️ _répartition_ par défaut des 🧾 _dépenses_ dans l'onglet « `Comptes` »
 (EXP-002).
 
-L'onglet « Paramètres » affiche aussi directement le ✉️ _lien d'invitation_
-(INV-007) pour qui peut inviter (INV-005), sans devoir ouvrir la sous-page
-« `Membres` », ainsi que les actions pour quitter ou supprimer le 👥 _groupe_.
-La sous-page « `Membres` » affiche également le ✉️ _lien d'invitation_ et dispose d'un retour
-vers l'onglet « Paramètres ».
-
 ```gherkin
-Scénario: L'👑 admin ouvre les paramètres et retrouve le ✉️ lien d'invitation
+Scénario: L'👑 admin gère son 👥 groupe depuis l'onglet « Membres »
   Étant donné que l'👑 admin a ouvert son 👥 groupe "Famille"
-  Quand il ouvre l'onglet « Paramètres »
-  Alors il voit le lien vers « Membres »
-  Et il crée un ✉️ lien d'invitation directement depuis l'onglet « Paramètres »
-  Quand il ouvre la sous-page « Membres »
-  Alors il voit la liste des 🧑‍🤝‍🧑 membres et le même ✉️ lien d'invitation
-  Quand il revient en arrière
-  Alors il retrouve l'onglet « Paramètres »
+  Quand il ouvre l'onglet « Membres »
+  Alors il voit la liste des 🧑‍🤝‍🧑 membres et leurs rôles
+  Et il peut créer un ✉️ lien d'invitation, renommer, quitter ou supprimer le 👥 groupe
+  Quand Gus, 🎟️ invité, rejoint le 👥 groupe et ouvre l'onglet « Membres »
+  Alors il voit la liste des 🧑‍🤝‍🧑 membres et peut quitter le 👥 groupe
+  Et rien ne lui propose d'inviter, de renommer ni de supprimer le 👥 groupe
 ```

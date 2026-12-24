@@ -443,7 +443,7 @@ test("a reimbursement is validated and edited without network, but only once if 
   const page = await newUserPage(browser);
   await signInWithServiceWorker(page);
   await createGroup(page, "Dettes");
-  await page.getByRole("tab", { name: "Paramètres" }).click();
+  await page.getByRole("tab", { name: "Membres" }).click();
   await page
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();

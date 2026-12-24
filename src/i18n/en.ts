@@ -174,11 +174,9 @@ export const en = {
     member: "Member",
     listTab: "List",
     expensesTab: "Expenses",
-    settingsTab: "Settings",
+    membersTab: "Members",
     nameLabel: "Group name",
     rename: "Rename the group",
-    settingsNavLabel: "Settings",
-    settingsMembersTitle: "Members",
     views: "Group navigation",
     membersCount: (count: number) =>
       count === 1 ? "1 member" : `${count} members`,

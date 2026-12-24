@@ -7,7 +7,7 @@ export type AwningBackLink =
   | {
       to: "/groups/$groupId";
       params: { groupId: string };
-      search?: { tab?: "list" | "expenses" | "settings"; organize?: true };
+      search?: { tab?: "list" | "expenses" | "members"; organize?: true };
     };
 
 type AwningTitleState = {
