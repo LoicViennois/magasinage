@@ -488,7 +488,7 @@ async function getItemForMember(
 ) {
   const item = await ctx.db.get("items", itemId);
   if (!item) {
-    throw appError("NOT_FOUND", "Item not found.");
+    throw appError("ITEM_NOT_FOUND", "Item not found.");
   }
   await requireMember(ctx, item.groupId, user);
   return item;
@@ -833,12 +833,12 @@ export const add = authedMutation({
       const text = cleanText(args.text, "Item", { max: 200 });
       const active = await activeItems(ctx, args.groupId);
       if (active.length >= MAX_ACTIVE_ITEMS) {
-        throw appError("CONFLICT", "This list has reached the item limit.");
+        throw appError("LIST_FULL", "This list has reached the item limit.");
       }
       if (args.storeId !== undefined) {
         const store = await ctx.db.get("stores", args.storeId);
         if (!store || store.groupId !== args.groupId) {
-          throw appError("NOT_FOUND", "Store not found.");
+          throw appError("STORE_NOT_FOUND", "Store not found.");
         }
       }
       const { storeId, activeInStore, insertIndex } = await rememberedPlacement(
@@ -1002,7 +1002,7 @@ export const move = authedMutation({
       const item = await getItemForMember(ctx, args.itemId, ctx.user);
       await enforceRateLimit(ctx, "write", ctx.user._id);
       if (item.completed) {
-        throw appError("CONFLICT", "A done item does not move.");
+        throw appError("DONE_ITEM_MOVED", "A done item does not move.");
       }
 
       let beforeItemId = args.beforeItemId;
@@ -1020,10 +1020,10 @@ export const move = authedMutation({
       }
       if (beforeItemId !== null && beforeItemId !== args.itemId) {
         if (!before || before.groupId !== item.groupId) {
-          throw appError("NOT_FOUND", "Item not found.");
+          throw appError("ITEM_NOT_FOUND", "Item not found.");
         }
         if (before.completed) {
-          throw appError("CONFLICT", "A done item does not move.");
+          throw appError("DONE_ITEM_MOVED", "A done item does not move.");
         }
       }
 
@@ -1033,7 +1033,7 @@ export const move = authedMutation({
       } else if (args.storeId !== undefined) {
         const store = await ctx.db.get("stores", args.storeId);
         if (!store || store.groupId !== item.groupId) {
-          throw appError("NOT_FOUND", "Store not found.");
+          throw appError("STORE_NOT_FOUND", "Store not found.");
         }
         targetStoreId = store._id;
       } else {

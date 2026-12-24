@@ -58,7 +58,8 @@ export async function sendChanges({
       outbox.settle(change.id, result);
       attempts = 0;
     } catch (error) {
-      const code: RefusalCode = getAppError(error)?.code ?? "unknown";
+      const refusal = getAppError(error);
+      const code: RefusalCode = refusal?.code ?? "unknown";
       if (code === "UNAUTHENTICATED") {
         return "signedOut";
       }
@@ -74,7 +75,13 @@ export async function sendChanges({
       outbox.refuse(
         change.id,
         isWorthReporting(change.name, code)
-          ? { id: change.id, userId, title: change.title, code }
+          ? {
+              id: change.id,
+              userId,
+              title: change.title,
+              code,
+              reason: refusal?.reason,
+            }
           : null,
       );
     } finally {

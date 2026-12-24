@@ -141,7 +141,7 @@ export const remove = authedMutation({
     requireAdmin(ctx.user);
     const invitation = await ctx.db.get("signupInvitations", args.invitationId);
     if (!invitation || invitation.createdBy !== ctx.user._id) {
-      throw appError("NOT_FOUND", "Invitation not found.");
+      throw appError("SIGNUP_LINK_NOT_FOUND", "Invitation not found.");
     }
     await ctx.db.delete("signupInvitations", invitation._id);
     return null;

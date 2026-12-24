@@ -91,7 +91,10 @@ export const setEmoji = authedMutation({
       }
       const saved = await loadGroupEmojis(ctx, args.groupId);
       if (saved.length >= MAX_GROUP_EMOJIS) {
-        throw appError("CONFLICT", "This group has chosen too many emojis.");
+        throw appError(
+          "TOO_MANY_EMOJIS",
+          "This group has chosen too many emojis.",
+        );
       }
       await ctx.db.insert("groupEmojis", {
         groupId: args.groupId,
@@ -187,7 +190,7 @@ export const forget = authedMutation({
     const normalizedText = normalizeItemName(args.normalizedText);
     const keys = itemKeys(normalizedText);
     if (keys.some((key) => DEFAULT_KEYS.has(key))) {
-      throw appError("CONFLICT", "Default items cannot be forgotten.");
+      throw appError("DEFAULT_ITEM", "Default items cannot be forgotten.");
     }
     for (const key of keys) {
       const stat = await ctx.db

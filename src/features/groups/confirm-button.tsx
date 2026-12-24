@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import {
   AlertDialog,
@@ -38,8 +39,16 @@ export function ConfirmButton({
   trigger?: ReactElement;
   text?: string;
 }) {
+  const [open, setOpen] = useState(false);
+
+  // The dialog closes at once, so a refusal's message is not behind it.
+  const confirm = () => {
+    setOpen(false);
+    onConfirm();
+  };
+
   return (
-    <AlertDialog>
+    <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger
         render={
           trigger ??
@@ -65,7 +74,7 @@ export function ConfirmButton({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{m.common.cancel}</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={onConfirm}>
+          <AlertDialogAction variant="destructive" onClick={confirm}>
             {confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

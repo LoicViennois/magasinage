@@ -1,6 +1,7 @@
 import { TriangleAlert } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import { m } from "#/i18n";
+import { getRefusalMessage } from "#/lib/errors";
 import { useOutboxStatus } from "./use-outbox";
 
 /**
@@ -32,7 +33,7 @@ export function RefusedChanges() {
               {refusal.title}
             </span>
             <span className="block text-muted-foreground">
-              {m.errors[refusal.code]}
+              {getRefusalMessage(refusal)}
             </span>
           </li>
         ))}

@@ -61,6 +61,8 @@ export type Refusal = {
   userId: string;
   title: string;
   code: RefusalCode;
+  /** Missing from a refusal kept by an older version of the app. */
+  reason?: unknown;
 };
 
 const LOCAL_PREFIX = "local-";

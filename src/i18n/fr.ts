@@ -542,6 +542,75 @@ export const fr: Messages = {
       note: "Si vous n’avez pas demandé ce lien, vous pouvez ignorer cet e-mail : personne ne peut se connecter sans lui.",
     },
   },
+  refusals: {
+    SIGNED_OUT: "Votre session a expiré. Reconnectez-vous.",
+    ACCOUNT_REQUIRED: "Créez un compte pour faire cela.",
+    ADMIN_ONLY: "Seul l’administrateur peut faire cela.",
+    OWNER_ONLY: "Seul un propriétaire du groupe peut faire cela.",
+    RATE_LIMITED: "Trop de tentatives. Patientez un instant puis réessayez.",
+    CHANGE_ID_INVALID: "Cette modification est illisible. Refaites-la.",
+    CHANGED_MEANWHILE:
+      "Un autre membre a fait une modification entre-temps : sa version est gardée.",
+    ALREADY_SETTLED:
+      "Ce remboursement a déjà été validé, ou la dette a baissé entre-temps.",
+    ACCOUNT_NOT_FOUND: "Ce compte n’existe plus.",
+    OWN_ACCOUNT: "Vous ne pouvez pas supprimer votre propre compte.",
+    SIGNUP_LINK_NOT_FOUND: "Ce lien d’inscription n’existe plus.",
+    GROUP_NOT_FOUND: "Ce groupe n’existe plus, ou vous n’en faites pas partie.",
+    TOO_MANY_GROUPS:
+      "Vous avez atteint le nombre maximum de groupes. Quittez-en un d’abord.",
+    GROUP_FULL: "Ce groupe est complet.",
+    LAST_OWNER:
+      "Partir n’est pas possible : vous êtes le seul propriétaire. Nommez un autre propriétaire ou supprimez le groupe.",
+    MEMBER_NOT_FOUND: "Cette personne ne fait plus partie du groupe.",
+    OWN_MEMBERSHIP: "Pour vous retirer du groupe, quittez-le.",
+    OWN_ROLE:
+      "Vous ne pouvez pas changer votre propre rôle. Demandez à un autre propriétaire.",
+    GUEST_AS_OWNER: "Un invité doit créer un compte pour devenir propriétaire.",
+    INVITE_LINK_NOT_FOUND: "Ce lien d’invitation n’existe plus.",
+    INVITE_LINK_INVALID:
+      "Ce lien d’invitation est invalide ou a expiré. Demandez-en un nouveau.",
+    ITEM_NOT_FOUND: "Cet élément n’est plus dans la liste.",
+    LIST_FULL: "La liste est pleine. Cochez ou supprimez d’abord des éléments.",
+    DONE_ITEM_MOVED: "Cet élément est fait. Décochez-le pour le déplacer.",
+    STORE_NOT_FOUND: "Ce magasin n’existe plus.",
+    TOO_MANY_STORES:
+      "La liste a atteint son nombre maximum de magasins. Supprimez-en un d’abord.",
+    STORE_NAME_TAKEN: "Un magasin porte déjà ce nom.",
+    NOT_AN_EMOJI: "Ce n’est pas un emoji. Choisissez-en un autre.",
+    TOO_MANY_EMOJIS: "Le groupe a atteint son nombre maximum d’emojis choisis.",
+    DEFAULT_ITEM: "Cet article fait partie du catalogue de base et y reste.",
+    EXPENSE_NOT_FOUND: "Cette dépense n’existe plus.",
+    REMOVED_EXPENSE_NOT_FOUND:
+      "Il est trop tard pour annuler cette suppression.",
+    NOT_AN_EXPENSE: "C’est un remboursement, pas une dépense.",
+    AMOUNT_INVALID:
+      "Le montant doit être supérieur à zéro, sans être trop élevé.",
+    DATE_INVALID: "La date doit être entre l’an 2000 et aujourd’hui.",
+    PAYER_NOT_MEMBER:
+      "La personne qui a payé ne fait plus partie du groupe. Choisissez-en une autre.",
+    NO_MEMBERS: "Le groupe n’a aucun membre pour partager cette dépense.",
+    NO_PARTICIPANT:
+      "Choisissez au moins une personne pour partager cette dépense.",
+    PARTICIPANT_NOT_MEMBER:
+      "Une personne de la répartition ne fait plus partie du groupe.",
+    DUPLICATE_PARTICIPANT:
+      "La même personne figure deux fois dans la répartition.",
+    SHARES_MISSING: "Indiquez la part de chaque membre.",
+    SHARE_AMOUNT_INVALID: "Une part ne peut pas être négative.",
+    SHARE_AMOUNTS_SUM:
+      "La somme des parts doit être égale au montant de la dépense.",
+    SHARE_PERCENTAGE_INVALID: "Une part doit être entre 0 et 100 %.",
+    SHARE_PERCENTAGES_SUM: "La somme des parts doit être égale à 100 %.",
+    REIMBURSEMENT_NOT_FOUND: "Ce remboursement n’existe plus.",
+    NOT_A_REIMBURSEMENT: "C’est une dépense, pas un remboursement.",
+    REIMBURSEMENT_TO_SELF:
+      "Un remboursement se fait entre deux personnes différentes.",
+    REIMBURSEMENT_NOT_MEMBER:
+      "L’une de ces deux personnes ne fait plus partie du groupe.",
+    TEXT_REQUIRED: "Ce texte ne peut pas être vide.",
+    TEXT_TOO_LONG: "Ce texte est trop long. Raccourcissez-le.",
+  },
   errors: {
     UNAUTHENTICATED: "Votre session a expiré. Reconnectez-vous.",
     FORBIDDEN: "Vous n’avez pas le droit de faire cela.",
