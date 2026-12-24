@@ -3840,6 +3840,71 @@ test("removing or adding a member keeps past expenses and balances unchanged @EX
   await expect(detail).not.toContainText("Chloé");
 });
 
+test("an owner renames the group from its settings, and everyone sees the new name @GRP-008 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Colloc");
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await copyInviteLink(admin);
+  const guest = await newUserPage(browser);
+  await open(guest, inviteLink);
+  await guest.getByLabel("Votre prénom").fill("Lola");
+  await guest.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await guest.getByRole("tab", { name: "Paramètres" }).click();
+  await expect(guest.getByRole("link", { name: /Membres/ })).toBeVisible();
+
+  // Only owners are offered to rename.
+  const rename = (page: Page) =>
+    page.getByRole("button", { name: /Renommer le groupe/ });
+  await expect(rename(admin)).toBeVisible();
+  await expect(rename(guest)).toHaveCount(0);
+
+  // The whole name is selected, so typing replaces it.
+  const title = (page: Page, name: string) =>
+    page.getByRole("heading", { level: 1, name, exact: true });
+  const field = admin.getByRole("textbox", { name: "Nom du groupe" });
+  await rename(admin).tap();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("Colloc");
+  await expectNoA11yViolations(admin);
+  await admin.keyboard.type("Coloc");
+  await admin.keyboard.press("Enter");
+  await expect(title(admin, "Coloc")).toBeVisible();
+  await expect(title(guest, "Coloc")).toBeVisible();
+  await expect(rename(admin)).toBeFocused();
+
+  // Tapping elsewhere saves.
+  await rename(admin).tap();
+  await field.fill("Chalet");
+  await title(admin, "Coloc").tap();
+  await expect(field).toBeHidden();
+  await expect(title(guest, "Chalet")).toBeVisible();
+
+  // Escape, the cross and an empty name keep the current one.
+  await rename(admin).tap();
+  await field.fill("Autre");
+  await field.press("Escape");
+  await expect(field).toBeHidden();
+  await rename(admin).tap();
+  await field.fill("Autre");
+  await admin.getByRole("button", { name: "Annuler", exact: true }).tap();
+  await expect(field).toBeHidden();
+  await rename(admin).tap();
+  await field.fill(" ");
+  await expect(
+    admin.getByRole("button", { name: "Enregistrer", exact: true }),
+  ).toBeDisabled();
+  await title(admin, "Chalet").tap();
+  await expect(field).toBeHidden();
+  await admin.reload();
+  await expect(title(admin, "Chalet")).toBeVisible();
+});
+
 test("group settings gather members, expenses, stores, and item catalog as sub-pages, with the invite link on both settings and members @GRP-014 @UI-002", async ({
   browser,
 }) => {

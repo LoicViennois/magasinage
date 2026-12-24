@@ -1,5 +1,5 @@
 /**
- * `onFocus` of an amount field: selects the whole value, so typing replaces
+ * `onFocus` of a field usually retyped (an amount, a name): selects the whole value, so typing replaces
  * it. Again on the next frame, since the tap that gave the focus then places
  * the caret.
  */

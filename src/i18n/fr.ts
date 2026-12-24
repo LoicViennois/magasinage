@@ -177,6 +177,8 @@ export const fr: Messages = {
     listTab: "Liste",
     expensesTab: "Comptes",
     settingsTab: "Paramètres",
+    nameLabel: "Nom du groupe",
+    rename: "Renommer le groupe",
     settingsNavLabel: "Paramètres",
     settingsMembersTitle: "Membres",
     settingsExpensesTitle: "Dépenses",
