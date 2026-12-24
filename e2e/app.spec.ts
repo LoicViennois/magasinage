@@ -3005,9 +3005,10 @@ test("a refused action says why @UI-016 @UI-002", async ({ browser }) => {
   ).toBeVisible();
 
   // A store cannot take the name of another.
-  await admin.getByRole("link", { name: /Magasins/ }).click();
+  await admin.getByRole("tab", { name: "Liste" }).click();
+  await organizeList(admin);
   await addStores(admin, "Marché", "Boulangerie");
-  await admin.getByRole("button", { name: "Renommer « Marché »" }).click();
+  await storeAction(admin, "Marché", "Renommer");
   const field = admin.getByLabel("Nouveau nom du magasin");
   await field.fill("Boulangerie");
   await field.press("Enter");
