@@ -15,6 +15,7 @@ import {
   open,
   test,
   createList,
+  listAction,
   openLists,
   switchToList,
 } from "./helpers";
@@ -601,6 +602,49 @@ test("every list opens and can be changed without network @LST-003 @OFF-001 @UI-
   await expect(items(other)).toHaveText([/Ampoule/]);
   await switchToList(other, "Chez Papy");
   await expect(items(other)).toHaveText([/Piles/, /Ampoule/]);
+});
+
+test("losing the network while naming or deleting a list holds the action until it is back @OFF-001 @LST-004 @LST-005 @UI-002", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await signInWithServiceWorker(page);
+  await createGroup(page, "Liste coupée");
+  await createList(page, "Papy");
+  await addItems(page, "Piles");
+  const banner = page.getByRole("status").filter({ hasText: "Hors connexion" });
+
+  const sheet = await listAction(page, "Papy", "Renommer");
+  await sheet.getByLabel("Nom de la liste").fill("Chez Papy");
+  const save = sheet.getByRole("button", { name: "Enregistrer" });
+  await expect(save).toBeEnabled();
+  await page.context().setOffline(true);
+  await expect(save).toBeDisabled();
+  await page.context().setOffline(false);
+  await expect(save).toBeEnabled({ timeout: 30_000 });
+  await save.click();
+  await expect(sheet.getByRole("button", { name: /^Chez Papy/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+
+  await listAction(page, "Chez Papy", "Supprimer");
+  const dialog = page.getByRole("alertdialog");
+  const keep = dialog.getByRole("button", { name: /^Les garder/ });
+  await expect(keep).toBeEnabled();
+  await page.context().setOffline(true);
+  await expect(keep).toBeDisabled();
+  await expect(
+    dialog.getByRole("button", { name: "Tout supprimer" }),
+  ).toBeDisabled();
+  await expectNoA11yViolations(page);
+  await page.context().setOffline(false);
+  await expect(keep).toBeEnabled({ timeout: 30_000 });
+  await keep.click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Liste coupée" }),
+  ).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Piles" })).toBeVisible();
+  await expect(banner).toBeHidden();
 });
 
 test("signing out with waiting changes asks first, and erases them only with network @OFF-006 @UI-002", async ({

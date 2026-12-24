@@ -372,6 +372,7 @@ function NameForm({
   onCancel: () => void;
 }) {
   const inputId = useId();
+  const live = useIsLive();
   const [name, setName] = useState(initial);
   const [pending, setPending] = useState(false);
 
@@ -419,7 +420,7 @@ function NameForm({
       />
       <Button
         type="submit"
-        disabled={!name.trim() || pending}
+        disabled={!live || !name.trim() || pending}
         className="h-11 shrink-0"
       >
         {submitLabel}
@@ -475,6 +476,7 @@ function RemoveListChoices({
   onClose: () => void;
 }) {
   const removeList = useMutation(api.lists.remove);
+  const live = useIsLive();
   const left =
     useItems({ groupId: list.groupId, listId: list._id })?.active.length ?? 0;
   // The number of items goes down to none as they leave with the list: the
@@ -508,6 +510,7 @@ function RemoveListChoices({
           <>
             <Button
               size="lg"
+              disabled={!live}
               className="h-auto min-h-12 py-2 whitespace-normal"
               onClick={() => remove(true)}
             >
@@ -516,15 +519,26 @@ function RemoveListChoices({
             <Button
               size="lg"
               variant="destructive"
+              disabled={!live}
               onClick={() => remove(false)}
             >
               {m.lists.removeAll}
             </Button>
           </>
         ) : (
-          <Button size="lg" variant="destructive" onClick={() => remove(false)}>
+          <Button
+            size="lg"
+            variant="destructive"
+            disabled={!live}
+            onClick={() => remove(false)}
+          >
             {m.lists.remove}
           </Button>
+        )}
+        {!live && (
+          <p className="text-center text-sm text-pretty text-muted-foreground">
+            {m.lists.needsNetwork}
+          </p>
         )}
         <AlertDialogCancel size="lg">{m.common.cancel}</AlertDialogCancel>
       </div>
