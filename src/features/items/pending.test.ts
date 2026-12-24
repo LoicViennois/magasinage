@@ -13,6 +13,7 @@ import {
   applyItemChanges,
   applyStoreChanges,
   applySuggestionChanges,
+  isAboutList,
 } from "./pending";
 import type { ItemMemory, ListItem, Lists, StoreEntry } from "./pending";
 
@@ -319,4 +320,24 @@ describe("the list without network", () => {
       }
     },
   );
+});
+
+test("what is added to a list shows on that one only @LST-002 @OFF-001", () => {
+  const trip = "trip" as Id<"lists">;
+  const change = (name: ChangeName, args: Record<string, unknown>) =>
+    ({ name, args }) as unknown as Change;
+  const toMain = change("items.add", { text: "Pommes" });
+  const toTrip = change("items.add", { text: "Pommes", listId: trip });
+  expect([toMain, toTrip].map((c) => isAboutList(c, undefined))).toEqual([
+    true,
+    false,
+  ]);
+  expect([toMain, toTrip].map((c) => isAboutList(c, trip))).toEqual([
+    false,
+    true,
+  ]);
+  // An item is on a single list, which finds it by its id.
+  const check = change("items.setCompleted", { itemId: "a", completed: true });
+  expect(isAboutList(check, undefined)).toBe(true);
+  expect(isAboutList(check, trip)).toBe(true);
 });

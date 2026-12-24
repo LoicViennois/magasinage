@@ -15,6 +15,7 @@ l'appareil. Chaque changement s'affiche aussitôt et devient une
 | --------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------- |
 | 🛒 _éléments_               | ajouter, renommer, déplacer, cocher, décocher, supprimer, changer l'emoji | vider les 🛒 _éléments_ faits                       |
 | 🏪 _magasins_               | ajouter, renommer, réordonner, y ranger un 🛒 _élément_, changer l'emoji  | supprimer                                           |
+| 📍 _listes secondaires_     | ouvrir, modifier leurs 🛒 _éléments_ et leurs 🏪 _magasins_               | créer, renommer, supprimer                          |
 | 🧾 _dépenses_               | ajouter, modifier, supprimer                                              | changer la devise et la ⚖️ _répartition_ par défaut |
 | 🤝 _remboursements_         | valider, modifier, supprimer                                              |                                                     |
 | 👥 _groupe_ et 🧑‍🤝‍🧑 _membres_ |                                                                           | tout                                                |
@@ -88,6 +89,7 @@ Quand plusieurs 🧑‍🤝‍🧑 _membres_ ont modifié la même chose entre-t
 | supprimé ou coché le 🛒 _élément_ voisin          | déplacer un 🛒 _élément_ avant lui                  | le 🛒 _élément_ déplacé va à la fin de son 🏪 _magasin_ |
 | créé un 🏪 _magasin_ du même nom                  | créer ce 🏪 _magasin_ et y ranger des 🛒 _éléments_ | un seul 🏪 _magasin_, avec les 🛒 _éléments_ de chacun  |
 | supprimé un 🏪 _magasin_ ou en a ajouté un autre  | réordonner les 🏪 _magasins_                        | l'ordre choisi, le 🏪 _magasin_ ajouté allant à la fin  |
+| supprimé la 📍 _liste secondaire_                 | y ajouter un 🛒 _élément_ ou un 🏪 _magasin_        | il n'est pas ajouté, et l'app le signale (OFF-005)      |
 
 ## OFF-004 — Une 🧾 _dépense_ modifiée entre-temps n'est pas écrasée
 

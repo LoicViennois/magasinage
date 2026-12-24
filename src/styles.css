@@ -34,6 +34,7 @@
   /* Citron: initials and status stickers. */
   --citron: #ffd23f;
   --citron-foreground: #15211c;
+  --citron-wash: 34%;
   /* The produce backdrop (components/app/produce-field.tsx). */
   --produce-ink: #15211c;
   --produce-green: #047857;
@@ -114,6 +115,7 @@
   --destructive-foreground: #ff8a6b;
   --input: #6e8279;
   --popover: #1b2622;
+  --citron-wash: 16%;
   --produce-ink: #e8eeeb;
   --produce-green: #3dd68c;
   --produce-citron: #ffd23f;
@@ -263,10 +265,20 @@
 
 /* The top bar: the page seen through frosted glass, over a hairline. */
 @utility app-bar {
-  background-color: color-mix(in srgb, var(--bg) 85%, transparent);
-  border-bottom: 1px solid var(--line);
+  background-color: color-mix(
+    in srgb,
+    var(--awning-bg, var(--bg)) 85%,
+    transparent
+  );
+  border-bottom: 1px solid var(--awning-line, var(--line));
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
+}
+
+/* A secondary list is open: the awning is not the main list's. */
+@utility app-bar-secondary {
+  --awning-bg: color-mix(in srgb, var(--citron) var(--citron-wash), var(--bg));
+  --awning-line: color-mix(in srgb, var(--citron) 55%, var(--line));
 }
 
 /* ---------- Produce backdrop (components/app/produce-field.tsx) ---------- */

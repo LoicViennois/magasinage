@@ -47,7 +47,10 @@ export const refusals = {
   INVITE_LINK_NOT_FOUND: "NOT_FOUND",
   INVITE_LINK_INVALID: "NOT_FOUND",
 
-  // Items, stores and emojis
+  // Lists, items, stores and emojis
+  LIST_NOT_FOUND: "NOT_FOUND",
+  TOO_MANY_LISTS: "CONFLICT",
+  LIST_NAME_TAKEN: "CONFLICT",
   ITEM_NOT_FOUND: "NOT_FOUND",
   LIST_FULL: "CONFLICT",
   DONE_ITEM_MOVED: "CONFLICT",

@@ -75,7 +75,23 @@ ses parts d'une ⚖️ _répartition_. Il en existe 10, partagées par tous les
 Formes : liste, listes
 
 L'ensemble des 🛒 _éléments_ qu'un 👥 _groupe_ doit acheter, partagé en
-temps réel entre ses 🧑‍🤝‍🧑 _membres_.
+temps réel entre ses 🧑‍🤝‍🧑 _membres_. Un 👥 _groupe_ a une
+🏠 _liste principale_ et, s'il le souhaite, des 📍 _listes secondaires_ ; ce qui
+est dit d'une 📝 _liste_ vaut pour chacune.
+
+## 🏠 Liste principale
+
+Formes : liste principale, listes principales
+
+La 📝 _liste_ créée avec le 👥 _groupe_. Elle existe toujours.
+
+## 📍 Liste secondaire
+
+Formes : liste secondaire, listes secondaires
+
+Une 📝 _liste_ ajoutée à un 👥 _groupe_ pour des courses à part, par exemple
+pendant un séjour. Elle a ses propres 🛒 _éléments_ et 🏪 _magasins_, et se
+supprime quand elle ne sert plus.
 
 ## 🛒 Élément
 
@@ -88,7 +104,7 @@ une fois coché, « fait ».
 
 Formes : magasin, magasins
 
-Un lieu d'achat rattaché à un 👥 _groupe_, qui regroupe les 🛒 _éléments_ à
+Un lieu d'achat rattaché à une 📝 _liste_ du 👥 _groupe_, qui regroupe les 🛒 _éléments_ à
 acheter ensemble dans une section de la 📝 _liste_.
 
 ## ✉️ Lien d'invitation

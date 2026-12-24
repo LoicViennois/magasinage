@@ -1,7 +1,8 @@
 import { cn } from "#/lib/utils";
+import { useId } from "react";
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronDown, MapPin } from "lucide-react";
 import { buttonVariants } from "#/components/ui/button";
 import { appConfig } from "#/config";
 import { m } from "#/i18n";
@@ -9,6 +10,7 @@ import {
   AwningActionSlot,
   useAwningBackLink,
   useAwningTitle,
+  useAwningTitleExtras,
 } from "./awning-title";
 
 /**
@@ -20,8 +22,14 @@ import {
 export function AwningHeader({ children }: { children?: ReactNode }) {
   const title = useAwningTitle();
   const isMode = useAwningBackLink() === null;
+  const { over } = useAwningTitleExtras();
   return (
-    <header className="app-bar sticky top-0 z-20">
+    <header
+      className={cn(
+        "app-bar sticky top-0 z-20",
+        over !== undefined && "app-bar-secondary",
+      )}
+    >
       <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-4">
         {title === null ? <Wordmark /> : <PageTitle title={title} />}
         {children && (
@@ -37,6 +45,8 @@ export function AwningHeader({ children }: { children?: ReactNode }) {
 
 function PageTitle({ title }: { title: string }) {
   const backLink = useAwningBackLink();
+  const { over, menu } = useAwningTitleExtras();
+  const hintId = useId();
   const backClassName = buttonVariants({
     variant: "ghost",
     size: "icon",
@@ -59,12 +69,45 @@ function PageTitle({ title }: { title: string }) {
           <ArrowLeft aria-hidden="true" className="size-6" />
         </Link>
       )}
-      {/* The even padding gives the accents and descenders room inside
-          the truncating box. */}
-      <h1 className="-my-[0.3em] min-w-0 truncate py-[0.3em] lettering text-lg leading-none sm:text-xl">
-        {title}
-      </h1>
+      <div className="min-w-0">
+        {over !== undefined && (
+          <p className="flex items-center gap-1 text-xs leading-tight text-muted-foreground">
+            <MapPin aria-hidden="true" className="size-3 shrink-0" />
+            <span className="truncate">{over}</span>
+          </p>
+        )}
+        <h1 className="flex min-w-0 lettering text-lg leading-none sm:text-xl">
+          {menu ? (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={menu.open}
+              aria-describedby={hintId}
+              onClick={menu.onOpen}
+              // Taller than the text, for the finger, without moving it.
+              className="-my-2.5 flex min-w-0 cursor-pointer items-center gap-1 rounded-lg py-2.5 pr-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <TitleText>{title}</TitleText>
+              <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
+            </button>
+          ) : (
+            <TitleText>{title}</TitleText>
+          )}
+        </h1>
+        {menu && (
+          <span id={hintId} hidden>
+            {menu.hint}
+          </span>
+        )}
+      </div>
     </div>
+  );
+}
+
+/** The even padding gives the accents and descenders room inside the box. */
+function TitleText({ children }: { children: string }) {
+  return (
+    <span className="-my-[0.3em] min-w-0 truncate py-[0.3em]">{children}</span>
   );
 }
 

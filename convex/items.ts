@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { requireMember } from "./lib/access";
+import { listIdArg, requireList, requireMember } from "./lib/access";
 import { applyOnce, changeIdArg } from "./lib/applyOnce";
 import { appError } from "./lib/errors";
 import { authedMutation, authedQuery } from "./lib/functions";
@@ -23,7 +23,7 @@ import {
 import { cleanText } from "./lib/validation";
 
 // Bounds per group, so every read stays small.
-const MAX_ACTIVE_ITEMS = 500;
+export const MAX_ACTIVE_ITEMS = 500;
 const MAX_COMPLETED_SHOWN = 100;
 const MAX_REMEMBERED_ORDERS = 1000;
 const MAX_ITEM_STATS = 1000;
@@ -36,6 +36,7 @@ const itemValidator = v.object({
   _id: v.id("items"),
   _creationTime: v.number(),
   groupId: v.id("groups"),
+  listId: v.optional(v.id("lists")),
   text: v.string(),
   completed: v.boolean(),
   createdBy: v.id("users"),
@@ -57,24 +58,33 @@ const suggestionValidator = v.object({
   ),
 });
 
-/** The group's items to do, in list order. */
-async function activeItems(ctx: QueryCtx, groupId: Id<"groups">) {
+/** A list of a group; without `listId`, its main one. */
+type ListRef = { groupId: Id<"groups">; listId?: Id<"lists"> };
+
+/** The items to do of a list, in its order. */
+export async function activeItems(ctx: QueryCtx, list: ListRef) {
   return await ctx.db
     .query("items")
-    .withIndex("by_groupId_and_completed_and_order", (q) =>
-      q.eq("groupId", groupId).eq("completed", false),
+    .withIndex("by_groupId_and_listId_and_completed_and_order", (q) =>
+      q
+        .eq("groupId", list.groupId)
+        .eq("listId", list.listId)
+        .eq("completed", false),
     )
     .take(MAX_ACTIVE_ITEMS);
 }
 
 /** The place after every item, done ones included, so an item added goes last. */
-async function nextOrder(ctx: QueryCtx, groupId: Id<"groups">) {
+export async function nextOrder(ctx: QueryCtx, list: ListRef) {
   let max = -1;
   for (const completed of [false, true]) {
     const last = await ctx.db
       .query("items")
-      .withIndex("by_groupId_and_completed_and_order", (q) =>
-        q.eq("groupId", groupId).eq("completed", completed),
+      .withIndex("by_groupId_and_listId_and_completed_and_order", (q) =>
+        q
+          .eq("groupId", list.groupId)
+          .eq("listId", list.listId)
+          .eq("completed", completed),
       )
       .order("desc")
       .first();
@@ -193,12 +203,12 @@ async function recordItemHistory(
  */
 async function orderAtIndex(
   ctx: MutationCtx,
-  groupId: Id<"groups">,
+  list: ListRef,
   active: Array<Doc<"items">>,
   insertIndex: number,
 ) {
   if (insertIndex >= active.length) {
-    return await nextOrder(ctx, groupId);
+    return await nextOrder(ctx, list);
   }
   const previous = active[insertIndex - 1] as Doc<"items"> | undefined;
   const next = active[insertIndex] as Doc<"items"> | undefined;
@@ -216,28 +226,35 @@ async function orderAtIndex(
   return insertIndex;
 }
 
+function isSameList(a: ListRef, b: ListRef) {
+  return a.groupId === b.groupId && a.listId === b.listId;
+}
+
 /**
  * Finds the remembered store and insertion index for a newly added item
  * among `active`. If `explicitStoreId` is provided, it takes precedence.
  */
 async function rememberedPlacement(
   ctx: QueryCtx,
-  groupId: Id<"groups">,
+  list: ListRef,
   normalizedText: string,
   active: Array<Doc<"items">>,
   explicitStoreId?: Id<"stores">,
 ) {
   const own = await ctx.db
     .query("itemOrders")
-    .withIndex("by_groupId_and_normalizedText", (q) =>
-      q.eq("groupId", groupId).eq("normalizedText", normalizedText),
+    .withIndex("by_groupId_and_listId_and_normalizedText", (q) =>
+      q
+        .eq("groupId", list.groupId)
+        .eq("listId", list.listId)
+        .eq("normalizedText", normalizedText),
     )
     .unique();
 
   let storeId: Id<"stores"> | undefined = explicitStoreId;
   if (storeId === undefined && own?.storeId !== undefined) {
     const store = await ctx.db.get("stores", own.storeId);
-    if (store && store.groupId === groupId) {
+    if (store && isSameList(store, list)) {
       storeId = store._id;
     }
   }
@@ -253,7 +270,9 @@ async function rememberedPlacement(
 
   const saved = await ctx.db
     .query("itemOrders")
-    .withIndex("by_groupId_and_rank", (q) => q.eq("groupId", groupId))
+    .withIndex("by_groupId_and_listId_and_rank", (q) =>
+      q.eq("groupId", list.groupId).eq("listId", list.listId),
+    )
     .take(MAX_REMEMBERED_ORDERS);
   const rankByName = new Map(
     saved.map((row) => [row.normalizedText, row.rank]),
@@ -277,13 +296,13 @@ type OrderEntry = {
 };
 
 /**
- * Updates the group's remembered item buying order and store after a manual
+ * Updates the list's remembered item buying order and store after a manual
  * move. Places `moved` between its new immediate neighbors in `ordered`
  * (within `targetStoreId`) so future additions restore both store and order.
  */
 async function recordManualOrder(
   ctx: MutationCtx,
-  groupId: Id<"groups">,
+  list: ListRef,
   ordered: Array<Doc<"items">>,
   movedIndex: number,
   targetStoreId: Id<"stores"> | undefined,
@@ -308,7 +327,9 @@ async function recordManualOrder(
 
   const saved = await ctx.db
     .query("itemOrders")
-    .withIndex("by_groupId_and_rank", (q) => q.eq("groupId", groupId))
+    .withIndex("by_groupId_and_listId_and_rank", (q) =>
+      q.eq("groupId", list.groupId).eq("listId", list.listId),
+    )
     .take(MAX_REMEMBERED_ORDERS);
 
   // Moving an item into an empty store (no neighbors) still remembers its store.
@@ -326,7 +347,8 @@ async function recordManualOrder(
     ) {
       const maxRank = saved.reduce((max, row) => Math.max(max, row.rank), -1);
       await ctx.db.insert("itemOrders", {
-        groupId,
+        groupId: list.groupId,
+        listId: list.listId,
         normalizedText: movedKey,
         rank: Math.floor(maxRank) + 1,
         storeId: targetStoreId,
@@ -397,7 +419,7 @@ async function recordManualOrder(
     insertAt(findIdx(nextKey), movedEntry);
   }
 
-  // Enforce the per-group cap on new entries.
+  // Enforce the per-list cap on new entries.
   const existingCount = saved.length;
   const newEntriesCount = entries.filter((e) => !e._id).length;
   if (existingCount + newEntriesCount > MAX_REMEMBERED_ORDERS) {
@@ -446,7 +468,8 @@ async function recordManualOrder(
         });
       } else {
         await ctx.db.insert("itemOrders", {
-          groupId,
+          groupId: list.groupId,
+          listId: list.listId,
           normalizedText: movedEntry.normalizedText,
           rank: mid,
           storeId: targetStoreId,
@@ -468,7 +491,8 @@ async function recordManualOrder(
       }
     } else {
       await ctx.db.insert("itemOrders", {
-        groupId,
+        groupId: list.groupId,
+        listId: list.listId,
         normalizedText: entry.normalizedText,
         rank,
         storeId: entry.storeId,
@@ -495,7 +519,7 @@ async function getItemForMember(
 }
 
 export const list = authedQuery({
-  args: { groupId: v.id("groups") },
+  args: { groupId: v.id("groups"), ...listIdArg },
   returns: v.object({
     active: v.array(itemValidator),
     completed: v.array(itemValidator),
@@ -503,11 +527,14 @@ export const list = authedQuery({
   handler: async (ctx, args) => {
     await requireMember(ctx, args.groupId, ctx.user);
     const [active, completed, overrides] = await Promise.all([
-      activeItems(ctx, args.groupId),
+      activeItems(ctx, args),
       ctx.db
         .query("items")
-        .withIndex("by_groupId_and_completed_and_completedAt", (q) =>
-          q.eq("groupId", args.groupId).eq("completed", true),
+        .withIndex("by_groupId_and_listId_and_completed_and_completedAt", (q) =>
+          q
+            .eq("groupId", args.groupId)
+            .eq("listId", args.listId)
+            .eq("completed", true),
         )
         .order("desc")
         .take(MAX_COMPLETED_SHOWN),
@@ -525,12 +552,12 @@ export const list = authedQuery({
 });
 
 /**
- * What the group remembers of its items: their place and store (ORD-001,
+ * What the group remembers of a list's items: their place and store (ORD-001,
  * MAG-003) and the emojis it chose (EMJ-005). The app keeps it on the device
  * to place an item right away, even without network (OFF-001).
  */
 export const memory = authedQuery({
-  args: { groupId: v.id("groups") },
+  args: { groupId: v.id("groups"), ...listIdArg },
   returns: v.object({
     places: v.array(
       v.object({
@@ -548,7 +575,9 @@ export const memory = authedQuery({
     const [places, emojis] = await Promise.all([
       ctx.db
         .query("itemOrders")
-        .withIndex("by_groupId_and_rank", (q) => q.eq("groupId", args.groupId))
+        .withIndex("by_groupId_and_listId_and_rank", (q) =>
+          q.eq("groupId", args.groupId).eq("listId", args.listId),
+        )
         .take(MAX_REMEMBERED_ORDERS),
       loadGroupEmojis(ctx, args.groupId),
     ]);
@@ -605,6 +634,7 @@ function queryMatchRank(label: string, normalizedQuery: string): number | null {
 export const suggestions = authedQuery({
   args: {
     groupId: v.id("groups"),
+    ...listIdArg,
     limit: v.optional(v.number()),
     query: v.optional(v.string()),
   },
@@ -618,7 +648,7 @@ export const suggestions = authedQuery({
     const normalizedQuery = args.query ? normalizeItemName(args.query) : "";
 
     const [active, topStats, overrides] = await Promise.all([
-      activeItems(ctx, args.groupId),
+      activeItems(ctx, args),
       ctx.db
         .query("itemStats")
         .withIndex("by_groupId_and_count", (q) => q.eq("groupId", args.groupId))
@@ -822,38 +852,40 @@ export const add = authedMutation({
   args: {
     ...changeIdArg,
     groupId: v.id("groups"),
+    ...listIdArg,
     text: v.string(),
     storeId: v.optional(v.id("stores")),
   },
   returns: v.id("items"),
   handler: async (ctx, args) =>
     await applyOnce(ctx, args.changeId, async () => {
-      await requireMember(ctx, args.groupId, ctx.user);
+      await requireList(ctx, args.groupId, args.listId, ctx.user);
       await enforceRateLimit(ctx, "write", ctx.user._id);
       const text = cleanText(args.text, "Item", { max: 200 });
-      const active = await activeItems(ctx, args.groupId);
+      const active = await activeItems(ctx, args);
       if (active.length >= MAX_ACTIVE_ITEMS) {
         throw appError("LIST_FULL", "This list has reached the item limit.");
       }
       if (args.storeId !== undefined) {
         const store = await ctx.db.get("stores", args.storeId);
-        if (!store || store.groupId !== args.groupId) {
+        if (!store || !isSameList(store, args)) {
           throw appError("STORE_NOT_FOUND", "Store not found.");
         }
       }
       const { storeId, activeInStore, insertIndex } = await rememberedPlacement(
         ctx,
-        args.groupId,
+        args,
         normalizeItemName(text),
         active,
         args.storeId,
       );
       const [order, emoji] = await Promise.all([
-        orderAtIndex(ctx, args.groupId, activeInStore, insertIndex),
+        orderAtIndex(ctx, args, activeInStore, insertIndex),
         resolveItemEmojiForAdd(ctx, args.groupId, text),
       ]);
       const itemId = await ctx.db.insert("items", {
         groupId: args.groupId,
+        listId: args.listId,
         text,
         completed: false,
         createdBy: ctx.user._id,
@@ -903,8 +935,11 @@ async function correctItemHistory(
       [oldKey, newKey].map((key) =>
         ctx.db
           .query("itemOrders")
-          .withIndex("by_groupId_and_normalizedText", (q) =>
-            q.eq("groupId", groupId).eq("normalizedText", key),
+          .withIndex("by_groupId_and_listId_and_normalizedText", (q) =>
+            q
+              .eq("groupId", groupId)
+              .eq("listId", item.listId)
+              .eq("normalizedText", key),
           )
           .unique(),
       ),
@@ -916,7 +951,7 @@ async function correctItemHistory(
     }
   }
 
-  const others = (await activeItems(ctx, groupId)).filter(
+  const others = (await activeItems(ctx, item)).filter(
     (i) => i._id !== item._id,
   );
   await recordItemHistory(ctx, groupId, text, others);
@@ -964,8 +999,13 @@ export const setCompleted = authedMutation({
       if (args.completed) {
         const latest = await ctx.db
           .query("items")
-          .withIndex("by_groupId_and_completed_and_completedAt", (q) =>
-            q.eq("groupId", item.groupId).eq("completed", true),
+          .withIndex(
+            "by_groupId_and_listId_and_completed_and_completedAt",
+            (q) =>
+              q
+                .eq("groupId", item.groupId)
+                .eq("listId", item.listId)
+                .eq("completed", true),
           )
           .order("desc")
           .first();
@@ -1011,7 +1051,7 @@ export const move = authedMutation({
         before = await ctx.db.get("items", beforeItemId);
         if (
           args.changeId !== undefined &&
-          (!before || before.groupId !== item.groupId || before.completed)
+          (!before || !isSameList(before, item) || before.completed)
         ) {
           // The neighbor left the list before this move arrived (OFF-003).
           beforeItemId = null;
@@ -1019,7 +1059,7 @@ export const move = authedMutation({
         }
       }
       if (beforeItemId !== null && beforeItemId !== args.itemId) {
-        if (!before || before.groupId !== item.groupId) {
+        if (!before || !isSameList(before, item)) {
           throw appError("ITEM_NOT_FOUND", "Item not found.");
         }
         if (before.completed) {
@@ -1032,7 +1072,7 @@ export const move = authedMutation({
         targetStoreId = undefined;
       } else if (args.storeId !== undefined) {
         const store = await ctx.db.get("stores", args.storeId);
-        if (!store || store.groupId !== item.groupId) {
+        if (!store || !isSameList(store, item)) {
           throw appError("STORE_NOT_FOUND", "Store not found.");
         }
         targetStoreId = store._id;
@@ -1044,7 +1084,7 @@ export const move = authedMutation({
         return null;
       }
 
-      const others = (await activeItems(ctx, item.groupId)).filter(
+      const others = (await activeItems(ctx, item)).filter(
         (i) => i._id !== item._id && i.storeId === targetStoreId,
       );
       const foundIndex =
@@ -1079,7 +1119,7 @@ export const move = authedMutation({
         }
       }
 
-      await recordManualOrder(ctx, item.groupId, ordered, index, targetStoreId);
+      await recordManualOrder(ctx, item, ordered, index, targetStoreId);
       return null;
     }),
 });
@@ -1103,14 +1143,17 @@ export const remove = authedMutation({
  * remain, so the client can call it again.
  */
 export const clearCompleted = authedMutation({
-  args: { groupId: v.id("groups") },
+  args: { groupId: v.id("groups"), ...listIdArg },
   returns: v.object({ hasMore: v.boolean() }),
   handler: async (ctx, args) => {
-    await requireMember(ctx, args.groupId, ctx.user);
+    await requireList(ctx, args.groupId, args.listId, ctx.user);
     const batch = await ctx.db
       .query("items")
-      .withIndex("by_groupId_and_completed_and_order", (q) =>
-        q.eq("groupId", args.groupId).eq("completed", true),
+      .withIndex("by_groupId_and_listId_and_completed_and_order", (q) =>
+        q
+          .eq("groupId", args.groupId)
+          .eq("listId", args.listId)
+          .eq("completed", true),
       )
       .take(MAX_COMPLETED_SHOWN + 1);
     const toDelete = batch.slice(0, MAX_COMPLETED_SHOWN);

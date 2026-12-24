@@ -45,7 +45,9 @@ async function insertDemoExpenses(
   // after (the bakery), or the one of their label.
   const stores = await ctx.db
     .query("stores")
-    .withIndex("by_groupId_and_order", (q) => q.eq("groupId", groupId))
+    .withIndex("by_groupId_and_listId_and_order", (q) =>
+      q.eq("groupId", groupId),
+    )
     .take(50);
   const now = Date.now();
   const entries = DEMO_EXPENSES.map((expense) => {

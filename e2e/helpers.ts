@@ -307,6 +307,50 @@ export async function organizeList(page: Page) {
   ).toBeVisible();
 }
 
+/** Opens the group's lists, from the title of the one on screen. */
+export async function openLists(page: Page) {
+  await page
+    .getByRole("heading", { level: 1 })
+    .getByRole("button", { description: "Changer de liste" })
+    .click();
+  const sheet = page.getByRole("dialog", { name: "Listes" });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/** Opens one of the group's lists, by name. */
+export async function switchToList(page: Page, name: string) {
+  const sheet = await openLists(page);
+  await sheet.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+  await expect(sheet).toBeHidden();
+}
+
+/** Adds a secondary list, which opens at once. */
+export async function createList(page: Page, name: string) {
+  const sheet = await openLists(page);
+  await sheet
+    .getByRole("button", { name: "Nouvelle liste secondaire" })
+    .click();
+  await sheet.getByLabel("Nom de la liste").fill(name);
+  await sheet.getByRole("button", { name: "Créer" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+}
+
+/** Picks an action in the menu of a secondary list. */
+export async function listAction(
+  page: Page,
+  list: string,
+  action: "Renommer" | "Supprimer",
+) {
+  const sheet = await openLists(page);
+  await sheet
+    .getByRole("button", { name: `Actions pour la liste « ${list} »` })
+    .click();
+  await page.getByRole("menuitem", { name: action }).click();
+  return sheet;
+}
+
 /** Closes the "Organiser" mode: the list is back. */
 export async function doneOrganizing(page: Page) {
   await page.getByRole("button", { name: "Terminé" }).click();

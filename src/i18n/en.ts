@@ -278,6 +278,29 @@ export const en = {
       health: "Health and family",
     },
   },
+  lists: {
+    title: "Lists",
+    switch: "Switch lists",
+    main: "Main list",
+    secondary: "Secondary lists",
+    toDo: (count: number) => (count === 0 ? "nothing to do" : `${count} to do`),
+    add: "New secondary list",
+    nameLabel: "List name",
+    create: "Create",
+    actions: (name: string) => `Actions for the list “${name}”`,
+    removeTitle: (name: string) => `Delete “${name}”?`,
+    removeLeft: (count: number) =>
+      count === 1
+        ? "There is 1 item left to do. The stores of this list will be deleted, the expenses stay in the accounts."
+        : `There are ${count} items left to do. The stores of this list will be deleted, the expenses stay in the accounts.`,
+    removeEmpty:
+      "Its stores will be deleted too. The expenses stay in the accounts.",
+    keepItems: "Keep them on the main list",
+    removeAll: "Delete everything",
+    remove: "Delete the list",
+    removed: (name: string) => `List “${name}” deleted`,
+    needsNetwork: "Creating, renaming or deleting a list needs the network.",
+  },
   stores: {
     emojiLabel: (emoji: string) => `Store emoji (${emoji})`,
     manageTitle: "Stores",
@@ -557,6 +580,9 @@ export const en = {
     REMOVED_STORE_NOT_FOUND: "It is too late to undo this deletion.",
     TOO_MANY_STORES:
       "The list has reached its maximum number of stores. Delete one first.",
+    LIST_NOT_FOUND: "This list no longer exists.",
+    TOO_MANY_LISTS: "The group has reached its maximum of 10 secondary lists.",
+    LIST_NAME_TAKEN: "A list with this name already exists.",
     STORE_NAME_TAKEN: "A store with this name already exists.",
     NOT_AN_EMOJI: "This is not an emoji. Choose another one.",
     TOO_MANY_EMOJIS:

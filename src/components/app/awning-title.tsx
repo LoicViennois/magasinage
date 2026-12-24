@@ -10,8 +10,22 @@ export type AwningBackLink =
       search?: { tab?: "list" | "expenses" | "members"; organize?: true };
     };
 
+/** What a page adds to its title. */
+export type AwningTitleExtras = {
+  /** Above the title, smaller: marks a secondary list, on a tinted awning. */
+  over?: string;
+  /** Makes the title a button, which opens a menu. */
+  menu?: {
+    /** What the button does, for screen readers. */
+    hint: string;
+    open: boolean;
+    onOpen: () => void;
+  };
+};
+
 type AwningTitleState = {
   title: string | null;
+  extras?: AwningTitleExtras;
   /** `null` in a mode of the page, which its own action closes. */
   backLink: AwningBackLink | null;
 };
@@ -46,6 +60,11 @@ export function useAwningTitle() {
   return use(AwningTitleContext)?.title ?? null;
 }
 
+/** What the page added to its title. */
+export function useAwningTitleExtras(): AwningTitleExtras {
+  return use(AwningTitleContext)?.extras ?? {};
+}
+
 /** Where the awning's back arrow leads (home by default), if it has one. */
 export function useAwningBackLink(): AwningBackLink | null {
   const context = use(AwningTitleContext);
@@ -69,10 +88,12 @@ export function AwningAction({ children }: { children: ReactNode }) {
  * while the calling page is open. `undefined` (still loading) keeps the app name.
  * A `null` back link is for a mode of the page: no way back and none of the
  * app's controls, only the page's `AwningAction` to close it.
+ * `extras.menu.onOpen` must be stable.
  */
 export function useSetAwningTitle(
   title: string | undefined,
   backLink?: AwningBackLink | null,
+  extras: AwningTitleExtras = {},
 ) {
   const setAwning = use(AwningTitleContext)?.setAwning;
   const isMode = backLink === null;
@@ -90,6 +111,9 @@ export function useSetAwningTitle(
       ? backLink.search?.organize
       : undefined;
 
+  const { over, menu } = extras;
+  const { hint, open = false, onOpen } = menu ?? {};
+
   useEffect(() => {
     if (!setAwning || title === undefined) return;
     const resolvedBack: AwningBackLink =
@@ -100,7 +124,26 @@ export function useSetAwningTitle(
             search: { tab: backTab, organize: backOrganize },
           }
         : DEFAULT_BACK;
-    setAwning({ title, backLink: isMode ? null : resolvedBack });
+    setAwning({
+      title,
+      backLink: isMode ? null : resolvedBack,
+      extras: {
+        over,
+        menu: hint && onOpen ? { hint, open, onOpen } : undefined,
+      },
+    });
     return () => setAwning({ title: null, backLink: DEFAULT_BACK });
-  }, [setAwning, title, isMode, backTo, backGroupId, backTab, backOrganize]);
+  }, [
+    setAwning,
+    title,
+    isMode,
+    backTo,
+    backGroupId,
+    backTab,
+    backOrganize,
+    over,
+    hint,
+    open,
+    onOpen,
+  ]);
 }

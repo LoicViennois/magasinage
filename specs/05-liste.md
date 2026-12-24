@@ -1,6 +1,7 @@
 # Liste de magasinage
 
-Chaque 👥 _groupe_ a une 📝 _liste_ partagée. Les 🛒 _éléments_ cochés passent
+Chaque 👥 _groupe_ a une 📝 _liste_ partagée, et peut en ajouter d'autres
+(voir [09-listes-secondaires.md](09-listes-secondaires.md)). Les 🛒 _éléments_ cochés passent
 dans « Fait ».
 
 ## ITM-001 — La 📝 _liste_ est partagée en temps réel

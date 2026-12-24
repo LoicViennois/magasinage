@@ -73,16 +73,17 @@ import { EmojiPicker, GuestEmojiButton } from "./emoji-picker";
 import { CreateStoreForItemDialog } from "./store-manager";
 import { applySuggestionChanges } from "./pending";
 import type { ListItem, StoreEntry } from "./pending";
-import { useItems, useStores } from "./use-list";
+import { listArgs, useItems, useStores } from "./use-list";
+import type { ListRef } from "./use-list";
 import { SwipeRow } from "./swipe-row";
 
 /**
- * The group's shared checklist. Every member sees changes in real time, and
+ * One of the group's shared checklists. Every member sees changes in real time, and
  * makes theirs with or without network.
  */
-export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
-  const items = useItems(groupId);
-  const stores = useStores(groupId) ?? [];
+export function ItemList({ list }: { list: ListRef }) {
+  const items = useItems(list);
+  const stores = useStores(list) ?? [];
   const clearCompleted = useMutation(api.items.clearCompleted);
   const [showCompleted, setShowCompleted] = useShowCompleted();
   const isPhone = useIsMobile();
@@ -98,7 +99,7 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
     try {
       let hasMore = true;
       while (hasMore) {
-        ({ hasMore } = await clearCompleted({ groupId }));
+        ({ hasMore } = await clearCompleted(listArgs(list)));
       }
     } catch (error) {
       notifyError(error);
@@ -113,7 +114,7 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
       className={isPhone ? "flex flex-col gap-4 pb-20" : "flex flex-col gap-6"}
     >
       {/* A phone adds from the group page's round button. */}
-      {!isPhone && <AddItemForm groupId={groupId} />}
+      {!isPhone && <AddItemForm list={list} />}
 
       {items.active.length === 0 ? (
         // One item tall, so checking the last item moves nothing below.
@@ -122,7 +123,7 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
           {m.items.empty}
         </p>
       ) : (
-        <ActiveItems groupId={groupId} items={items.active} stores={stores} />
+        <ActiveItems list={list} items={items.active} stores={stores} />
       )}
 
       {items.completed.length > 0 && (
@@ -278,31 +279,36 @@ function useCollapsedStores() {
  * sheet, the field stays right on top of the phone keyboard.
  */
 export function AddItemForm({
-  groupId,
+  list,
   autoFocus = false,
   suggestionsAbove = false,
 }: {
-  groupId: Id<"groups">;
+  list: ListRef;
   autoFocus?: boolean;
   suggestionsAbove?: boolean;
 }) {
-  const makeChange = useMakeChange(groupId);
+  const makeChange = useMakeChange(list.groupId);
   const canChange = useCanChange();
-  const items = useItems(groupId);
+  const items = useItems(list);
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
 
   const trimmedQuery = text.trim();
   const query = normalizeItemName(text);
   // Without a name typed, also known without network.
-  const usual = useCachedQuery(api.items.suggestions, { groupId, limit: 30 });
+  const usual = useCachedQuery(api.items.suggestions, {
+    ...listArgs(list),
+    limit: 30,
+  });
   const matching = useSessionQuery(
     api.items.suggestions,
-    trimmedQuery ? { groupId, limit: 30, query: trimmedQuery } : "skip",
+    trimmedQuery
+      ? { ...listArgs(list), limit: 30, query: trimmedQuery }
+      : "skip",
   );
   const answered = trimmedQuery ? matching : usual;
-  const { changes } = usePendingChanges(groupId);
-  const memory = useCachedQuery(api.items.memory, { groupId });
+  const { changes } = usePendingChanges(list.groupId);
+  const memory = useCachedQuery(api.items.memory, listArgs(list));
   const suggestions = useMemo(
     () => answered && applySuggestionChanges(answered, changes, memory),
     [answered, changes, memory],
@@ -319,7 +325,7 @@ export function AddItemForm({
     }
     makeChange(
       "items.add",
-      { groupId, text: name },
+      { ...listArgs(list), text: name },
       m.offline.changes.addItem(name),
     );
     if (clearInput) {
@@ -576,11 +582,11 @@ function findContainer(
  * dynamically at the bottom as drop targets while dragging an item.
  */
 function ActiveItems({
-  groupId,
+  list,
   items,
   stores,
 }: {
-  groupId: Id<"groups">;
+  list: ListRef;
   items: Array<ListItem>;
   stores: Array<StoreEntry>;
 }) {
@@ -594,7 +600,7 @@ function ActiveItems({
     id: Id<"items">;
     text: string;
   } | null>(null);
-  const makeChange = useMakeChange(groupId);
+  const makeChange = useMakeChange(list.groupId);
   const move = (args: ChangeArgs<"items.move">, text: string) =>
     makeChange("items.move", args, m.offline.changes.moveItem(text));
   const sensors = useSensors(
@@ -974,7 +980,7 @@ function ActiveItems({
           }
           const storeId = makeChange(
             "stores.create",
-            { groupId, name: storeName, emoji },
+            { ...listArgs(list), name: storeName, emoji },
             m.offline.changes.addStore(storeName),
           ) as Id<"stores">;
           move(
@@ -1345,7 +1351,7 @@ function ItemRow({
           toast.close(toastId);
           const itemId = makeChange(
             "items.add",
-            { groupId: item.groupId, text, storeId },
+            { ...listArgs(item), text, storeId },
             m.offline.changes.addItem(text),
           ) as Id<"items">;
           if (completed) {

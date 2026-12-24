@@ -14,6 +14,10 @@ import {
   newUserPage,
   open,
   test,
+  createList,
+  listAction,
+  openLists,
+  switchToList,
 } from "./helpers";
 
 // Runs against a production build (the "pwa" project of
@@ -556,6 +560,91 @@ test("stores are added, renamed and reordered without network @OFF-001", async (
   await expect(names(other)).toHaveText(inOrder);
   await expect(emojiOf(other, "Pharmacie", "🧴")).toBeVisible();
   await expect(names(page)).toHaveText(inOrder);
+});
+
+test("every list opens and can be changed without network @LST-003 @OFF-001 @UI-002", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await signInWithServiceWorker(page);
+  await createGroup(page, "Listes sans réseau");
+  await addItems(page, "Ampoule");
+  await createList(page, "Chez Papy");
+  await addItems(page, "Piles");
+  await switchToList(page, "Liste principale");
+  await expect(page.getByRole("checkbox", { name: "Ampoule" })).toBeVisible();
+  const listUrl = page.url();
+
+  await page.context().setOffline(true);
+  await page.goto(listUrl);
+  const banner = page.getByRole("status").filter({ hasText: "Hors connexion" });
+  await expect(banner).toBeVisible();
+  const sheet = await openLists(page);
+  await expect(
+    sheet.getByRole("button", { name: "Nouvelle liste secondaire" }),
+  ).toBeDisabled();
+  await expect(sheet.getByText(/demande du réseau/)).toBeVisible();
+  await expectNoA11yViolations(page);
+  await sheet.getByRole("button", { name: /^Chez Papy/ }).click();
+  const items = (of: Page) => of.getByRole("listitem");
+  await expect(items(page)).toHaveText([/Piles/]);
+  await addItems(page, "Ampoule");
+  await expect(items(page)).toHaveText([/Piles/, /Ampoule/]);
+  await switchToList(page, "Liste principale");
+  await expect(items(page)).toHaveText([/Ampoule/]);
+
+  await page.context().setOffline(false);
+  await expect(banner).toBeHidden({ timeout: 30_000 });
+  await expect(page.getByText(/en attente/)).toHaveCount(0);
+  const other = await newUserPage(browser);
+  await signInWithServiceWorker(other);
+  await open(other, listUrl);
+  await expect(items(other)).toHaveText([/Ampoule/]);
+  await switchToList(other, "Chez Papy");
+  await expect(items(other)).toHaveText([/Piles/, /Ampoule/]);
+});
+
+test("losing the network while naming or deleting a list holds the action until it is back @OFF-001 @LST-004 @LST-005 @UI-002", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await signInWithServiceWorker(page);
+  await createGroup(page, "Liste coupée");
+  await createList(page, "Papy");
+  await addItems(page, "Piles");
+  const banner = page.getByRole("status").filter({ hasText: "Hors connexion" });
+
+  const sheet = await listAction(page, "Papy", "Renommer");
+  await sheet.getByLabel("Nom de la liste").fill("Chez Papy");
+  const save = sheet.getByRole("button", { name: "Enregistrer" });
+  await expect(save).toBeEnabled();
+  await page.context().setOffline(true);
+  await expect(save).toBeDisabled();
+  await page.context().setOffline(false);
+  await expect(save).toBeEnabled({ timeout: 30_000 });
+  await save.click();
+  await expect(sheet.getByRole("button", { name: /^Chez Papy/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+
+  await listAction(page, "Chez Papy", "Supprimer");
+  const dialog = page.getByRole("alertdialog");
+  const keep = dialog.getByRole("button", { name: /^Les garder/ });
+  await expect(keep).toBeEnabled();
+  await page.context().setOffline(true);
+  await expect(keep).toBeDisabled();
+  await expect(
+    dialog.getByRole("button", { name: "Tout supprimer" }),
+  ).toBeDisabled();
+  await expectNoA11yViolations(page);
+  await page.context().setOffline(false);
+  await expect(keep).toBeEnabled({ timeout: 30_000 });
+  await keep.click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Liste coupée" }),
+  ).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Piles" })).toBeVisible();
+  await expect(banner).toBeHidden();
 });
 
 test("signing out with waiting changes asks first, and erases them only with network @OFF-006 @UI-002", async ({

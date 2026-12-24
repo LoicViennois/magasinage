@@ -77,9 +77,18 @@ export default defineSchema({
       "expiresAt",
     ]),
 
-  // Stores per group (e.g. Carrefour, Boulangerie, Pharmacie).
+  // Secondary lists of a group (LST-001), next to its main list, which has no
+  // document: what belongs to it has no `listId`.
+  lists: defineTable({
+    groupId: v.id("groups"),
+    name: v.string(),
+  }).index("by_groupId", ["groupId"]),
+
+  // Stores per list (e.g. Carrefour, Boulangerie, Pharmacie).
   stores: defineTable({
     groupId: v.id("groups"),
+    // The secondary list it belongs to; none for the main list.
+    listId: v.optional(v.id("lists")),
     name: v.string(),
     order: v.number(),
     createdBy: v.id("users"),
@@ -88,11 +97,13 @@ export default defineSchema({
     emoji: v.optional(v.string()),
     // The id the device that added it gave it, before it was sent (OFF-002).
     clientId: v.optional(v.string()),
-  }).index("by_groupId_and_order", ["groupId", "order"]),
+  }).index("by_groupId_and_listId_and_order", ["groupId", "listId", "order"]),
 
   // Demo feature: a shared checklist per group (shopping list, chores…).
   items: defineTable({
     groupId: v.id("groups"),
+    // The secondary list it belongs to; none for the main list.
+    listId: v.optional(v.id("lists")),
     text: v.string(),
     completed: v.boolean(),
     createdBy: v.id("users"),
@@ -110,27 +121,35 @@ export default defineSchema({
     // The id the device that added it gave it, before it was sent (OFF-002).
     clientId: v.optional(v.string()),
   })
-    .index("by_groupId_and_completed_and_order", [
+    .index("by_groupId_and_listId_and_completed_and_order", [
       "groupId",
+      "listId",
       "completed",
       "order",
     ])
-    .index("by_groupId_and_completed_and_completedAt", [
+    .index("by_groupId_and_listId_and_completed_and_completedAt", [
       "groupId",
+      "listId",
       "completed",
       "completedAt",
     ]),
 
-  // Remembered buying order and store per group, updated when members manually
+  // Remembered buying order and store per list, updated when members manually
   // move items so re-added items return to their store and order.
   itemOrders: defineTable({
     groupId: v.id("groups"),
+    // The secondary list it belongs to; none for the main list.
+    listId: v.optional(v.id("lists")),
     normalizedText: v.string(),
     rank: v.number(),
     storeId: v.optional(v.id("stores")),
   })
-    .index("by_groupId_and_normalizedText", ["groupId", "normalizedText"])
-    .index("by_groupId_and_rank", ["groupId", "rank"]),
+    .index("by_groupId_and_listId_and_normalizedText", [
+      "groupId",
+      "listId",
+      "normalizedText",
+    ])
+    .index("by_groupId_and_listId_and_rank", ["groupId", "listId", "rank"]),
 
   // The emoji a group chose for an item name, from the list or its catalog.
   // Other groups keep the automatic emoji.
@@ -216,6 +235,8 @@ export default defineSchema({
   // (MAG-001), then purged. The ids are what the store held.
   removedStores: defineTable({
     groupId: v.id("groups"),
+    // The secondary list it belongs to; none for the main list.
+    listId: v.optional(v.id("lists")),
     name: v.string(),
     order: v.number(),
     createdBy: v.id("users"),

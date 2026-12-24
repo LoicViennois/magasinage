@@ -6,6 +6,8 @@ import { appError } from "./errors";
 
 export const MAX_GROUPS_PER_USER = 100;
 export const MAX_MEMBERS_PER_GROUP = 100;
+/** Secondary lists; the main one is not counted. */
+export const MAX_LISTS_PER_GROUP = 10;
 
 export const roleValidator = v.union(v.literal("owner"), v.literal("member"));
 export type Role = Infer<typeof roleValidator>;
@@ -37,6 +39,30 @@ export async function requireMember(
     throw appError("GROUP_NOT_FOUND", "Group not found.");
   }
   return membership;
+}
+
+/** The secondary list a function is about; left out for the main list. */
+export const listIdArg = { listId: v.optional(v.id("lists")) };
+
+/**
+ * For changes: throws unless the user belongs to the group and the list is
+ * one of its own. Queries only need `requireMember`, for a list of another
+ * group, or just deleted, holds nothing for this one.
+ */
+export async function requireList(
+  ctx: QueryCtx,
+  groupId: Id<"groups">,
+  listId: Id<"lists"> | undefined,
+  user: Doc<"users">,
+) {
+  await requireMember(ctx, groupId, user);
+  if (listId === undefined) {
+    return;
+  }
+  const list = await ctx.db.get("lists", listId);
+  if (!list || list.groupId !== groupId) {
+    throw appError("LIST_NOT_FOUND", "List not found.");
+  }
 }
 
 /**
