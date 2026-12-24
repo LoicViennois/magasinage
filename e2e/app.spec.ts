@@ -12,14 +12,18 @@ import {
   storeAction,
   copyInviteLink,
   createGroup,
+  createList,
   emailsTo,
   createSignupLink,
   expectNoA11yViolations,
   fillSignUp,
   linkFromEmail,
+  listAction,
   newUserPage,
   open,
+  openLists,
   swipe,
+  switchToList,
   uniqueEmail,
 } from "./helpers";
 
@@ -2421,7 +2425,8 @@ test("a member renames an item from its menu, a swipe or the keyboard, and every
   await admin.getByRole("menuitem", { name: "Renommer" }).tap();
   await expect(field).toBeFocused();
   await field.fill("Lait soja");
-  await admin.getByRole("heading", { name: "Coquilles" }).tap();
+  // Below the items, on the bare page: the title opens the group's lists.
+  await admin.locator("body").tap({ position: { x: 200, y: 500 } });
   await expect(field).toBeHidden();
   await expect(itemsToDo(viewer)).toHaveText([/Lait soja/, /Pain/]);
 
@@ -4421,4 +4426,200 @@ test("an item dragged half over two stores goes to the upper one, the one it hid
       .getByRole("region", { name: "Papeterie" })
       .getByRole("checkbox", { name: "Dessert" }),
   ).toBeVisible();
+});
+
+test("a member adds a secondary list, renames it, and the others see it at once @LST-001 @LST-004 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Famille");
+  await addItems(admin, "Pommes");
+  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await copyInviteLink(admin);
+  const gus = await newUserPage(browser);
+  await open(gus, inviteLink);
+  await gus.getByLabel("Votre prénom").fill("Gus");
+  await gus.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await expect(gus.getByRole("checkbox", { name: "Pommes" })).toBeVisible();
+  const gusLists = await openLists(gus);
+
+  await admin.getByRole("tab", { name: "Liste" }).click();
+  await createList(admin, "Papy");
+  await expect(admin.getByRole("banner")).toContainText("Famille");
+  await expect(admin.getByRole("checkbox")).toHaveCount(0);
+  await expectNoA11yViolations(admin);
+
+  // The main list can be neither renamed nor deleted.
+  const adminLists = await openLists(admin);
+  await expect(
+    adminLists.getByRole("button", { name: /^Liste principale/ }),
+  ).toContainText("1 à faire");
+  await expect(
+    adminLists.getByRole("button", { name: /^Actions pour/ }),
+  ).toHaveCount(1);
+  await expectNoA11yViolations(admin);
+
+  // A name taken is refused, and the field stays open to change it.
+  await adminLists
+    .getByRole("button", { name: "Nouvelle liste secondaire" })
+    .click();
+  const nameField = adminLists.getByLabel("Nom de la liste");
+  await nameField.fill("papy");
+  await nameField.press("Enter");
+  await expect(
+    admin.getByText("Une liste porte déjà ce nom.").first(),
+  ).toBeVisible();
+  await expect(nameField).toBeVisible();
+  await nameField.press("Escape");
+  await expect(nameField).toBeHidden();
+  await expect(adminLists).toBeVisible();
+  await admin.keyboard.press("Escape");
+  await expect(adminLists).toBeHidden();
+
+  await expect(gusLists.getByRole("button", { name: /^Papy/ })).toBeVisible();
+  await listAction(admin, "Papy", "Renommer");
+  await nameField.fill("Chez Papy");
+  await nameField.press("Enter");
+  await expect(
+    adminLists.getByRole("button", { name: /^Chez Papy/ }),
+  ).toBeVisible();
+  await expect(
+    gusLists.getByRole("button", { name: /^Chez Papy/ }),
+  ).toBeVisible();
+  // Gus still has the main list open: each member opens their own.
+  await gus.keyboard.press("Escape");
+  await expect(gus.getByRole("checkbox", { name: "Pommes" })).toBeVisible();
+});
+
+test("the same item waits in two lists, each with its own stores @LST-002 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Deux villes");
+  await addItems(admin, "Pommes");
+  await organizeList(admin);
+  await addStores(admin, "Primeur");
+  await doneOrganizing(admin);
+  await dragToStoreDropZone(
+    admin,
+    admin.getByRole("button", { name: "Déplacer « Pommes »" }),
+    "Primeur",
+  );
+  const primeur = admin.getByRole("region", { name: "Primeur" });
+  await expect(primeur).toBeVisible();
+
+  await createList(admin, "Chez Papy");
+  // Still to do on the main list, the item is suggested on this one.
+  await admin.getByRole("button", { name: "Ajouter un élément" }).click();
+  const sheet = admin.getByRole("dialog", { name: "Ajouter un élément" });
+  await sheet.getByRole("button", { name: /Pommes/ }).click();
+  await sheet.getByRole("button", { name: "Terminé" }).click();
+  const apples = admin.getByRole("checkbox", { name: "Pommes" });
+  await expect(apples).toBeVisible();
+  await expect(primeur).toBeHidden();
+
+  // The stores of a list are its own.
+  await organizeList(admin);
+  await expect(admin.getByRole("banner")).toContainText("Chez Papy");
+  const stores = admin.getByRole("region", { name: "Magasins" });
+  await expect(stores.getByRole("listitem")).toHaveCount(0);
+  await addStores(admin, "Spar");
+  await expect(stores.getByRole("listitem")).toHaveText([/Spar/]);
+  await expectNoA11yViolations(admin);
+  await doneOrganizing(admin);
+
+  await apples.click();
+  await expect(apples).toBeHidden();
+  await switchToList(admin, "Liste principale");
+  await expect(
+    primeur.getByRole("checkbox", { name: "Pommes" }),
+  ).not.toBeChecked();
+  await organizeList(admin);
+  await expect(stores.getByRole("listitem")).toHaveText([/Primeur/]);
+});
+
+test("a member goes from one list to the other, and finds the last one open again @LST-003", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Aller-retour");
+  await createList(admin, "Chez Papy");
+  await addItems(admin, "Piles");
+
+  await switchToList(admin, "Liste principale");
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Aller-retour" }),
+  ).toBeVisible();
+  await addItems(admin, "Ampoule");
+  const bulb = admin.getByRole("checkbox", { name: "Ampoule" });
+  const batteries = admin.getByRole("checkbox", { name: "Piles" });
+  await expect(bulb).toBeVisible();
+  await expect(batteries).toBeHidden();
+
+  const sheet = await openLists(admin);
+  await expect(sheet.getByRole("button", { name: /^Chez Papy/ })).toContainText(
+    "1 à faire",
+  );
+  await sheet.getByRole("button", { name: /^Chez Papy/ }).click();
+  await expect(batteries).toBeVisible();
+  await expect(bulb).toBeHidden();
+
+  await admin.reload();
+  await expect(batteries).toBeVisible();
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Chez Papy" }),
+  ).toBeVisible();
+  // The other tabs are the whole group's.
+  await admin.getByRole("tab", { name: "Comptes" }).click();
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Aller-retour" }),
+  ).toBeVisible();
+});
+
+test("a deleted secondary list leaves its items to the main one, or takes them away @LST-005 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Retour");
+  await addItems(admin, "Pommes");
+  await createList(admin, "Chez Papy");
+  await addItems(admin, "Pommes", "Piles");
+  // The same person, on another device, has this list open.
+  const phone = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(phone, admin.url());
+  await switchToList(phone, "Chez Papy");
+  await expect(phone.getByRole("checkbox", { name: "Piles" })).toBeVisible();
+
+  await listAction(admin, "Chez Papy", "Supprimer");
+  const dialog = admin.getByRole("alertdialog", {
+    name: "Supprimer « Chez Papy » ?",
+  });
+  await expect(dialog).toContainText("Il reste 2 éléments à faire.");
+  await expectNoA11yViolations(admin);
+  await dialog
+    .getByRole("button", { name: "Les garder dans la liste principale" })
+    .click();
+  for (const page of [admin, phone]) {
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Retour" }),
+    ).toBeVisible();
+    await expect(itemsToDo(page)).toHaveText([/Pommes/, /Piles/]);
+  }
+  const sheet = await openLists(phone);
+  await expect(sheet.getByRole("button", { name: /^Chez Papy/ })).toHaveCount(
+    0,
+  );
+
+  await createList(admin, "Ski");
+  await addItems(admin, "Forfait");
+  await listAction(admin, "Ski", "Supprimer");
+  await admin.getByRole("button", { name: "Tout supprimer" }).click();
+  await expect(itemsToDo(admin)).toHaveText([/Pommes/, /Piles/]);
 });

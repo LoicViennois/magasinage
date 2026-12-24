@@ -66,6 +66,22 @@ function byCompletedAt(a: ListItem, b: ListItem) {
   return b._creationTime - a._creationTime;
 }
 
+/**
+ * Whether a change can show on a list: what is added to, or reordered on,
+ * another one does not. The others name an item or a store, which is on a
+ * single list.
+ */
+export function isAboutList(change: Change, listId: Id<"lists"> | undefined) {
+  switch (change.name) {
+    case "items.add":
+    case "stores.create":
+    case "stores.reorder":
+      return change.args.listId === listId;
+    default:
+      return true;
+  }
+}
+
 export function applyStoreChanges(
   stores: Array<StoreEntry>,
   changes: ReadonlyArray<Change>,
@@ -86,6 +102,7 @@ export function applyStoreChanges(
             _id: change.id as Id<"stores">,
             _creationTime: change.at,
             groupId: change.args.groupId,
+            listId: change.args.listId,
             name,
             emoji: change.args.emoji ?? guessStoreEmoji(name),
             order:
@@ -240,6 +257,7 @@ export function applyItemChanges(
           _id: change.id as Id<"items">,
           _creationTime: change.at,
           groupId: change.args.groupId,
+          listId: change.args.listId,
           text,
           completed: false,
           createdBy: change.userId as Id<"users">,

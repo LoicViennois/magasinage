@@ -11,6 +11,7 @@ import { Button } from "#/components/ui/button";
 import { DrawerClose, DrawerHeader, DrawerTitle } from "#/components/ui/drawer";
 import { AddExpenseForm } from "#/features/expenses/expense-form";
 import { AddItemForm } from "#/features/items/item-list";
+import type { ListRef } from "#/features/items/use-list";
 import { m } from "#/i18n";
 import { ShareIcon, copyLink, shareLink } from "./invite-link-actions";
 import { inviteUrl } from "./members-panel";
@@ -32,10 +33,13 @@ type Action =
  */
 export function GroupRoundButton({
   group,
+  list,
   tab,
   links,
 }: {
   group: Group;
+  /** The open list, where items are added. */
+  list: ListRef;
   tab: "list" | "expenses" | "members";
   links: InviteLinks;
 }) {
@@ -191,7 +195,7 @@ export function GroupRoundButton({
           />
         )
       ) : (
-        <AddItemForm groupId={group._id} autoFocus suggestionsAbove />
+        <AddItemForm list={list} autoFocus suggestionsAbove />
       )}
     </AddSheet>
   );

@@ -29,10 +29,10 @@ import { authedMutation, authedQuery } from "./lib/functions";
 import { normalizeItemName } from "./lib/itemText";
 import { resolveExpenseEmoji } from "./lib/placeEmoji";
 import { enforceRateLimit } from "./lib/rateLimit";
+import { loadGroupStores } from "./stores";
 import { cleanEmoji, cleanText } from "./lib/validation";
 
 const MAX_LABEL_STATS = 500;
-const MAX_STORES_SCAN = 50;
 const MAX_BALANCES_PER_GROUP = 500;
 const LEGACY_BACKFILL_LIMIT = 1000;
 const DEFAULT_SUGGESTIONS_LIMIT = 12;
@@ -154,14 +154,6 @@ const labelSuggestionValidator = v.object({
     v.literal("common"),
   ),
 });
-
-/** The group's stores (bounded), to take an expense's emoji from its label. */
-async function loadGroupStores(ctx: QueryCtx, groupId: Id<"groups">) {
-  return await ctx.db
-    .query("stores")
-    .withIndex("by_groupId_and_order", (q) => q.eq("groupId", groupId))
-    .take(MAX_STORES_SCAN);
-}
 
 async function loadGroupMembers(ctx: QueryCtx, groupId: Id<"groups">) {
   const memberships = await ctx.db
@@ -688,10 +680,7 @@ export const labelSuggestions = authedQuery({
         .withIndex("by_groupId_and_count", (q) => q.eq("groupId", args.groupId))
         .order("desc")
         .take(normalizedQuery ? MAX_LABEL_STATS : 50),
-      ctx.db
-        .query("stores")
-        .withIndex("by_groupId_and_order", (q) => q.eq("groupId", args.groupId))
-        .take(MAX_STORES_SCAN),
+      loadGroupStores(ctx, args.groupId),
     ]);
 
     type Candidate = {

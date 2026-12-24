@@ -318,16 +318,23 @@ export async function refreshSavedGroup(
         paginationOpts: { numItems: MAX_SAVED_ENTRIES, cursor: null },
       })
     ).page;
-  const { items, stores, expenses } = api;
+  const { items, lists, stores, expenses } = api;
+  // The main list, and the secondary ones known on the device.
+  const saved = readQuery(
+    queryKey(getFunctionName(lists.list), { groupId }),
+  ) as FunctionReturnType<typeof lists.list> | undefined;
+  const refs = [
+    { groupId },
+    ...(saved ?? []).map((list) => ({ groupId, listId: list._id })),
+  ];
   await Promise.all([
-    refresh(items.list, { groupId }, () =>
-      convex.query(items.list, { groupId }),
-    ),
-    refresh(items.memory, { groupId }, () =>
-      convex.query(items.memory, { groupId }),
-    ),
-    refresh(stores.list, { groupId }, () =>
-      convex.query(stores.list, { groupId }),
+    ...refs.flatMap((list) => [
+      refresh(items.list, list, () => convex.query(items.list, list)),
+      refresh(items.memory, list, () => convex.query(items.memory, list)),
+      refresh(stores.list, list, () => convex.query(stores.list, list)),
+    ]),
+    refresh(stores.listAll, { groupId }, () =>
+      convex.query(stores.listAll, { groupId }),
     ),
     refresh(expenses.overview, { groupId }, () =>
       convex.query(expenses.overview, { groupId }),

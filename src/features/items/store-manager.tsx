@@ -68,14 +68,15 @@ import { notifyError, notifySuccess } from "#/lib/notify";
 import { EmojiPicker } from "./emoji-picker";
 import type { StoreEntry } from "./pending";
 import { SwipeRow } from "./swipe-row";
-import { useItems, useStores } from "./use-list";
+import { listArgs, useItems, useStores } from "./use-list";
+import type { ListRef } from "./use-list";
 
 /**
  * The list's "organize" mode, in place of its items: every store, even empty,
  * to create, rename, reorder and delete, then the way to the item catalog.
  */
-export function OrganizeList({ groupId }: { groupId: Id<"groups"> }) {
-  const stores = useStores(groupId);
+export function OrganizeList({ list }: { list: ListRef }) {
+  const stores = useStores(list);
   if (stores === undefined) {
     return <RoutePending />;
   }
@@ -85,12 +86,12 @@ export function OrganizeList({ groupId }: { groupId: Id<"groups"> }) {
         aria-label={m.stores.manageTitle}
         className="flex flex-col gap-4"
       >
-        <StoresManagerBody groupId={groupId} stores={stores} />
-        <NewStore groupId={groupId} />
+        <StoresManagerBody list={list} stores={stores} />
+        <NewStore list={list} />
       </section>
       <Link
         to="/groups/$groupId/catalog"
-        params={{ groupId }}
+        params={{ groupId: list.groupId }}
         className="group flex min-h-16 items-center gap-3 rounded-3xl border bg-card px-4 py-3 transition-colors outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <span className="min-w-0 flex-1">
@@ -111,7 +112,7 @@ export function OrganizeList({ groupId }: { groupId: Id<"groups"> }) {
 }
 
 /** The "New store" row under the stores, which turns into the form. */
-function NewStore({ groupId }: { groupId: Id<"groups"> }) {
+function NewStore({ list }: { list: ListRef }) {
   const canChange = useCanChange();
   const [open, setOpen] = useState(false);
   // Closed with the keyboard: the focus goes back to the row.
@@ -119,7 +120,7 @@ function NewStore({ groupId }: { groupId: Id<"groups"> }) {
   if (open) {
     return (
       <AddStoreForm
-        groupId={groupId}
+        list={list}
         autoFocus
         onClose={() => {
           setClosed(true);
@@ -147,17 +148,17 @@ function NewStore({ groupId }: { groupId: Id<"groups"> }) {
  * keeps the focus (and the phone keyboard) for the next.
  */
 export function AddStoreForm({
-  groupId,
+  list,
   autoFocus = false,
   onClose,
 }: {
-  groupId: Id<"groups">;
+  list: ListRef;
   autoFocus?: boolean;
   /** Called when Escape is pressed in the field. */
   onClose?: () => void;
 }) {
-  const stores = useStores(groupId) ?? [];
-  const makeChange = useMakeChange(groupId);
+  const stores = useStores(list) ?? [];
+  const makeChange = useMakeChange(list.groupId);
   const canChange = useCanChange();
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -179,7 +180,7 @@ export function AddStoreForm({
     }
     makeChange(
       "stores.create",
-      { groupId, name: trimmed, emoji: chosenEmoji ?? undefined },
+      { ...listArgs(list), name: trimmed, emoji: chosenEmoji ?? undefined },
       m.offline.changes.addStore(trimmed),
     );
     setName("");
@@ -244,29 +245,29 @@ export function AddStoreForm({
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
 function StoresManagerBody({
-  groupId,
+  list,
   stores,
 }: {
-  groupId: Id<"groups">;
+  list: ListRef;
   stores: Array<StoreEntry>;
 }) {
-  const makeChange = useMakeChange(groupId);
+  const makeChange = useMakeChange(list.groupId);
   const canChange = useCanChange();
   const removeStore = useMutation(api.stores.remove).withOptimisticUpdate(
     (localStore, { storeId }) => {
-      const current = localStore.getQuery(api.stores.list, { groupId });
+      const current = localStore.getQuery(api.stores.list, listArgs(list));
       if (!current) {
         return;
       }
       localStore.setQuery(
         api.stores.list,
-        { groupId },
+        listArgs(list),
         current.filter((s) => s._id !== storeId),
       );
     },
   );
   const restoreStore = useMutation(api.stores.restore);
-  const itemsToDo = useItems(groupId)?.active;
+  const itemsToDo = useItems(list)?.active;
   const live = useIsLive();
 
   const [editingId, setEditingId] = useState<Id<"stores"> | null>(null);
@@ -325,7 +326,7 @@ function StoresManagerBody({
     const nextIds = arrayMove(storeIds, oldIndex, newIndex);
     makeChange(
       "stores.reorder",
-      { groupId, storeIds: nextIds },
+      { ...listArgs(list), storeIds: nextIds },
       m.offline.changes.reorderStores,
     );
   };

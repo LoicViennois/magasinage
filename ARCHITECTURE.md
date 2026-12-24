@@ -15,7 +15,8 @@ convex/                      Backend (Convex functions, schema, auth)
   lib/rateLimit.ts           enforceRateLimit(ctx, name, key)
   lib/validation.ts          cleanText: trim and bound user text
   groups.ts invitations.ts   Sharing model (groups, roles, invite links)
-  items.ts                   Demo feature: shared checklist per group
+  items.ts stores.ts         Shared checklists, sorted by store
+  lists.ts                   Secondary lists; no `listId` on an item or store = main list
   users.ts                   users.me, setup status, sign-up gate, guest merge
   signupInvitations.ts       Admin-only single-use sign-up links
   seed.ts                    Demo data for preview deployments

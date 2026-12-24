@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { ListChecks, Receipt, SlidersHorizontal, Users } from "lucide-react";
@@ -17,6 +17,10 @@ import { GroupRoundButton } from "#/features/groups/group-round-button";
 import { MembersPanel, useInviteLinks } from "#/features/groups/members-panel";
 import { ItemList } from "#/features/items/item-list";
 import { OrganizeList } from "#/features/items/store-manager";
+import { useGroupStores, useItems } from "#/features/items/use-list";
+import type { ListRef } from "#/features/items/use-list";
+import { ListsSheet } from "#/features/lists/lists-sheet";
+import { useOpenListId } from "#/features/lists/open-list";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
 
@@ -92,10 +96,26 @@ function GroupPage() {
         : undefined;
   const organizing = modeTitle !== undefined && search.organize === true;
   const settingsFormId = useId();
-  // The group's name goes on the awning, so the list gets the room.
+  const lists = useCachedQuery(api.lists.list, { groupId }) ?? [];
+  const [openListId, openList] = useOpenListId(groupId);
+  // A list just deleted, by anyone, gives way to the main one.
+  const secondary = lists.find((list) => list._id === openListId);
+  const list: ListRef = { groupId, listId: secondary?._id };
+  const [listsOpen, setListsOpen] = useState(false);
+  const showLists = useCallback(() => setListsOpen(true), []);
+  // The group's name goes on the awning, so the list gets the room. On the
+  // list tab, it opens the group's lists; a secondary one shows its own name.
+  const listName = tab === "list" ? secondary?.name : undefined;
   useSetAwningTitle(
-    group && (organizing ? modeTitle : group.name),
+    group && (organizing ? modeTitle : (listName ?? group.name)),
     organizing ? null : undefined,
+    {
+      over: listName && (organizing ? listName : group?.name),
+      menu:
+        tab === "list" && !organizing
+          ? { hint: m.lists.switch, open: listsOpen, onOpen: showLists }
+          : undefined,
+    },
   );
   // A phone picks the view from a bar at the bottom of the screen;
   // a computer keeps tabs at the top.
@@ -140,9 +160,9 @@ function GroupPage() {
   const pageOf = (value: GroupTab): ReactNode => {
     if (value === "list") {
       if (organizing) {
-        return <OrganizeList groupId={group._id} />;
+        return <OrganizeList key={list.listId} list={list} />;
       }
-      return <ItemList groupId={group._id} />;
+      return <ItemList key={list.listId} list={list} />;
     }
     if (value === "expenses") {
       if (organizing) {
@@ -200,6 +220,18 @@ function GroupPage() {
           </Button>
         </AwningAction>
       )}
+      <ListsSheet
+        groupId={groupId}
+        lists={lists}
+        openId={secondary?._id}
+        onOpenList={openList}
+        open={listsOpen}
+        onOpenChange={setListsOpen}
+      />
+      <KeepGroupStores groupId={groupId} />
+      {[undefined, ...lists.map((l) => l._id)].map((listId) => (
+        <KeepList key={listId ?? "main"} list={{ groupId, listId }} />
+      ))}
       {isPhone ? (
         <BottomTabBar label={m.groups.views} tabs={tabs} />
       ) : (
@@ -215,7 +247,12 @@ function GroupPage() {
           adds an expense on expenses, and sends an invite link on members.
           A mode opened from the awning has none. */}
       {isPhone && !organizing && (
-        <GroupRoundButton group={group} tab={tab} links={inviteLinks} />
+        <GroupRoundButton
+          group={group}
+          list={list}
+          tab={tab}
+          links={inviteLinks}
+        />
       )}
       {tabs.map(({ value }) => (
         <TabsContent
@@ -236,4 +273,19 @@ function GroupPage() {
       )}
     </Tabs>
   );
+}
+
+/**
+ * Keeps a list up to date on the device while its group is open, so that it
+ * opens at once, even without network (LST-003).
+ */
+function KeepList({ list }: { list: ListRef }) {
+  useItems(list);
+  return null;
+}
+
+/** The same, for the stores an expense can be named after. */
+function KeepGroupStores({ groupId }: { groupId: Id<"groups"> }) {
+  useGroupStores(groupId);
+  return null;
 }

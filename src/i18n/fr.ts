@@ -282,6 +282,30 @@ export const fr: Messages = {
       health: "Santé et famille",
     },
   },
+  lists: {
+    title: "Listes",
+    switch: "Changer de liste",
+    main: "Liste principale",
+    secondary: "Listes secondaires",
+    toDo: (count: number) =>
+      count === 0 ? "rien à faire" : `${count} à faire`,
+    add: "Nouvelle liste secondaire",
+    nameLabel: "Nom de la liste",
+    create: "Créer",
+    actions: (name: string) => `Actions pour la liste « ${name} »`,
+    removeTitle: (name: string) => `Supprimer « ${name} » ?`,
+    removeLeft: (count: number) =>
+      count === 1
+        ? "Il reste 1 élément à faire. Les magasins de cette liste seront supprimés, les dépenses restent dans les comptes."
+        : `Il reste ${count} éléments à faire. Les magasins de cette liste seront supprimés, les dépenses restent dans les comptes.`,
+    removeEmpty:
+      "Ses magasins seront supprimés aussi. Les dépenses restent dans les comptes.",
+    keepItems: "Les garder dans la liste principale",
+    removeAll: "Tout supprimer",
+    remove: "Supprimer la liste",
+    removed: (name: string) => `Liste « ${name} » supprimée`,
+    needsNetwork: "Créer, renommer ou supprimer une liste demande du réseau.",
+  },
   stores: {
     emojiLabel: (emoji: string) => `Emoji du magasin (${emoji})`,
     manageTitle: "Magasins",
@@ -570,6 +594,9 @@ export const fr: Messages = {
     REMOVED_STORE_NOT_FOUND: "Il est trop tard pour annuler cette suppression.",
     TOO_MANY_STORES:
       "La liste a atteint son nombre maximum de magasins. Supprimez-en un d’abord.",
+    LIST_NOT_FOUND: "Cette liste n’existe plus.",
+    TOO_MANY_LISTS: "Le groupe a atteint son maximum de 10 listes secondaires.",
+    LIST_NAME_TAKEN: "Une liste porte déjà ce nom.",
     STORE_NAME_TAKEN: "Un magasin porte déjà ce nom.",
     NOT_AN_EMOJI: "Ce n’est pas un emoji. Choisissez-en un autre.",
     TOO_MANY_EMOJIS: "Le groupe a atteint son nombre maximum d’emojis choisis.",

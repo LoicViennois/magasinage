@@ -2,8 +2,13 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation } from "./_generated/server";
-import type { MutationCtx } from "./_generated/server";
-import { requireMember } from "./lib/access";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import {
+  MAX_LISTS_PER_GROUP,
+  listIdArg,
+  requireList,
+  requireMember,
+} from "./lib/access";
 import { applyOnce, changeIdArg } from "./lib/applyOnce";
 import { appError } from "./lib/errors";
 import { authedMutation, authedQuery } from "./lib/functions";
@@ -12,13 +17,14 @@ import { enforceRateLimit } from "./lib/rateLimit";
 import { guessStoreEmoji } from "./lib/placeEmoji";
 import { cleanEmoji, cleanText } from "./lib/validation";
 
-const MAX_STORES_PER_GROUP = 50;
+const MAX_STORES_PER_LIST = 50;
 const MAX_ITEMS_SCAN = 1000;
 
 const storeValidator = v.object({
   _id: v.id("stores"),
   _creationTime: v.number(),
   groupId: v.id("groups"),
+  listId: v.optional(v.id("lists")),
   name: v.string(),
   order: v.number(),
   createdBy: v.id("users"),
@@ -40,15 +46,44 @@ async function getStoreForMember(
   return store;
 }
 
+/** Every store of the group, whatever the list, main list first. */
+export async function loadGroupStores(ctx: QueryCtx, groupId: Id<"groups">) {
+  return await ctx.db
+    .query("stores")
+    .withIndex("by_groupId_and_listId_and_order", (q) =>
+      q.eq("groupId", groupId),
+    )
+    .take(MAX_STORES_PER_LIST * (1 + MAX_LISTS_PER_GROUP));
+}
+
 export const list = authedQuery({
-  args: { groupId: v.id("groups") },
+  args: { groupId: v.id("groups"), ...listIdArg },
   returns: v.array(storeValidator),
   handler: async (ctx, args) => {
     await requireMember(ctx, args.groupId, ctx.user);
     const stores = await ctx.db
       .query("stores")
-      .withIndex("by_groupId_and_order", (q) => q.eq("groupId", args.groupId))
-      .take(MAX_STORES_PER_GROUP);
+      .withIndex("by_groupId_and_listId_and_order", (q) =>
+        q.eq("groupId", args.groupId).eq("listId", args.listId),
+      )
+      .take(MAX_STORES_PER_LIST);
+    return stores.map((store) => ({
+      ...store,
+      emoji: store.emoji ?? guessStoreEmoji(store.name),
+    }));
+  },
+});
+
+/**
+ * The stores of all the group's lists, main list first: an expense takes its
+ * name and its emoji from any of them (LST-002).
+ */
+export const listAll = authedQuery({
+  args: { groupId: v.id("groups") },
+  returns: v.array(storeValidator),
+  handler: async (ctx, args) => {
+    await requireMember(ctx, args.groupId, ctx.user);
+    const stores = await loadGroupStores(ctx, args.groupId);
     return stores.map((store) => ({
       ...store,
       emoji: store.emoji ?? guessStoreEmoji(store.name),
@@ -60,13 +95,14 @@ export const create = authedMutation({
   args: {
     ...changeIdArg,
     groupId: v.id("groups"),
+    ...listIdArg,
     name: v.string(),
     emoji: v.optional(v.string()),
   },
   returns: v.id("stores"),
   handler: async (ctx, args) =>
     await applyOnce(ctx, args.changeId, async () => {
-      await requireMember(ctx, args.groupId, ctx.user);
+      await requireList(ctx, args.groupId, args.listId, ctx.user);
       await enforceRateLimit(ctx, "write", ctx.user._id);
       const name = cleanText(args.name, "Store", { max: 80 });
       const emoji =
@@ -76,8 +112,10 @@ export const create = authedMutation({
       const normalizedName = normalizeItemName(name);
       const existing = await ctx.db
         .query("stores")
-        .withIndex("by_groupId_and_order", (q) => q.eq("groupId", args.groupId))
-        .take(MAX_STORES_PER_GROUP);
+        .withIndex("by_groupId_and_listId_and_order", (q) =>
+          q.eq("groupId", args.groupId).eq("listId", args.listId),
+        )
+        .take(MAX_STORES_PER_LIST);
       const sameName = existing.find(
         (store) => normalizeItemName(store.name) === normalizedName,
       );
@@ -86,7 +124,7 @@ export const create = authedMutation({
         // (OFF-003).
         return sameName._id;
       }
-      if (existing.length >= MAX_STORES_PER_GROUP) {
+      if (existing.length >= MAX_STORES_PER_LIST) {
         throw appError(
           "TOO_MANY_STORES",
           "This list has reached the store limit.",
@@ -101,6 +139,7 @@ export const create = authedMutation({
       const maxOrder = existing.reduce((max, s) => Math.max(max, s.order), -1);
       const storeId = await ctx.db.insert("stores", {
         groupId: args.groupId,
+        listId: args.listId,
         name,
         emoji,
         order: Math.floor(maxOrder) + 1,
@@ -139,10 +178,10 @@ export const rename = authedMutation({
       const normalizedName = normalizeItemName(name);
       const existing = await ctx.db
         .query("stores")
-        .withIndex("by_groupId_and_order", (q) =>
-          q.eq("groupId", store.groupId),
+        .withIndex("by_groupId_and_listId_and_order", (q) =>
+          q.eq("groupId", store.groupId).eq("listId", store.listId),
         )
-        .take(MAX_STORES_PER_GROUP);
+        .take(MAX_STORES_PER_LIST);
       if (
         existing.some(
           (s) =>
@@ -168,17 +207,20 @@ export const reorder = authedMutation({
   args: {
     ...changeIdArg,
     groupId: v.id("groups"),
+    ...listIdArg,
     storeIds: v.array(v.id("stores")),
   },
   returns: v.null(),
   handler: async (ctx, args) =>
     await applyOnce(ctx, args.changeId, async () => {
-      await requireMember(ctx, args.groupId, ctx.user);
+      await requireList(ctx, args.groupId, args.listId, ctx.user);
       await enforceRateLimit(ctx, "write", ctx.user._id);
       const existing = await ctx.db
         .query("stores")
-        .withIndex("by_groupId_and_order", (q) => q.eq("groupId", args.groupId))
-        .take(MAX_STORES_PER_GROUP);
+        .withIndex("by_groupId_and_listId_and_order", (q) =>
+          q.eq("groupId", args.groupId).eq("listId", args.listId),
+        )
+        .take(MAX_STORES_PER_LIST);
       const byId = new Map(existing.map((s) => [s._id, s]));
       const seen = new Set<Id<"stores">>();
       let order = 0;
@@ -232,8 +274,11 @@ export const remove = authedMutation({
     for (const completed of [false, true]) {
       const items = await ctx.db
         .query("items")
-        .withIndex("by_groupId_and_completed_and_order", (q) =>
-          q.eq("groupId", store.groupId).eq("completed", completed),
+        .withIndex("by_groupId_and_listId_and_completed_and_order", (q) =>
+          q
+            .eq("groupId", store.groupId)
+            .eq("listId", store.listId)
+            .eq("completed", completed),
         )
         .take(MAX_ITEMS_SCAN);
       for (const item of items) {
@@ -248,8 +293,8 @@ export const remove = authedMutation({
     const itemOrderIds: Array<Id<"itemOrders">> = [];
     const orders = await ctx.db
       .query("itemOrders")
-      .withIndex("by_groupId_and_normalizedText", (q) =>
-        q.eq("groupId", store.groupId),
+      .withIndex("by_groupId_and_listId_and_normalizedText", (q) =>
+        q.eq("groupId", store.groupId).eq("listId", store.listId),
       )
       .take(MAX_ITEMS_SCAN);
     for (const row of orders) {
@@ -287,15 +332,15 @@ export const restore = authedMutation({
     if (!removed) {
       throw appError("REMOVED_STORE_NOT_FOUND", "Deleted store not found.");
     }
-    await requireMember(ctx, removed.groupId, ctx.user);
+    await requireList(ctx, removed.groupId, removed.listId, ctx.user);
     await enforceRateLimit(ctx, "write", ctx.user._id);
     const existing = await ctx.db
       .query("stores")
-      .withIndex("by_groupId_and_order", (q) =>
-        q.eq("groupId", removed.groupId),
+      .withIndex("by_groupId_and_listId_and_order", (q) =>
+        q.eq("groupId", removed.groupId).eq("listId", removed.listId),
       )
-      .take(MAX_STORES_PER_GROUP);
-    if (existing.length >= MAX_STORES_PER_GROUP) {
+      .take(MAX_STORES_PER_LIST);
+    if (existing.length >= MAX_STORES_PER_LIST) {
       throw appError(
         "TOO_MANY_STORES",
         "This list has reached the store limit.",

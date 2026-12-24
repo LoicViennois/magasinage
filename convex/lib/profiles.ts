@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import type { Infer } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { secondaryLists } from "./lists";
 
 /**
  * admin: the first account, created on first launch.
@@ -90,16 +91,22 @@ export async function mergeGuest(
         userId: account._id,
       });
     }
-    for (const completed of [false, true]) {
-      const items = await ctx.db
-        .query("items")
-        .withIndex("by_groupId_and_completed_and_order", (q) =>
-          q.eq("groupId", membership.groupId).eq("completed", completed),
-        )
-        .take(500);
-      for (const item of items) {
-        if (item.createdBy === guest._id) {
-          await ctx.db.patch("items", item._id, { createdBy: account._id });
+    const lists = await secondaryLists(ctx, membership.groupId);
+    for (const listId of [undefined, ...lists.map((list) => list._id)]) {
+      for (const completed of [false, true]) {
+        const items = await ctx.db
+          .query("items")
+          .withIndex("by_groupId_and_listId_and_completed_and_order", (q) =>
+            q
+              .eq("groupId", membership.groupId)
+              .eq("listId", listId)
+              .eq("completed", completed),
+          )
+          .take(500);
+        for (const item of items) {
+          if (item.createdBy === guest._id) {
+            await ctx.db.patch("items", item._id, { createdBy: account._id });
+          }
         }
       }
     }

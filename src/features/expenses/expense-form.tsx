@@ -53,7 +53,7 @@ import type { Group } from "#/features/groups/members-panel";
 import { EmojiGlyph, EmojiPicker } from "#/features/items/emoji-picker";
 import { useCachedQuery, useSessionQuery } from "#/features/offline/queries";
 import { useCanChange, useMakeChange } from "#/features/offline/use-outbox";
-import { useStores } from "#/features/items/use-list";
+import { useGroupStores } from "#/features/items/use-list";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { locale, m } from "#/i18n";
 import { notifyError } from "#/lib/notify";
@@ -220,7 +220,7 @@ export function AddExpenseForm({
   const settings = useCachedQuery(api.expenses.settings, {
     groupId: group._id,
   });
-  const stores = useStores(group._id);
+  const stores = useGroupStores(group._id);
   const makeChange = useMakeChange(group._id);
   const canChange = useCanChange();
 

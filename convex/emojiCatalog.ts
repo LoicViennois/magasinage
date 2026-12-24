@@ -16,6 +16,7 @@ import {
 } from "./lib/itemEmoji";
 import { normalizeItemName } from "./lib/itemText";
 import { enforceRateLimit } from "./lib/rateLimit";
+import { secondaryLists } from "./lib/lists";
 import { cleanText } from "./lib/validation";
 
 // Bounds per group, so every read stays small.
@@ -192,6 +193,8 @@ export const forget = authedMutation({
     if (keys.some((key) => DEFAULT_KEYS.has(key))) {
       throw appError("DEFAULT_ITEM", "Default items cannot be forgotten.");
     }
+    const lists = await secondaryLists(ctx, args.groupId);
+    const listIds = [undefined, ...lists.map((list) => list._id)];
     for (const key of keys) {
       const stat = await ctx.db
         .query("itemStats")
@@ -211,14 +214,20 @@ export const forget = authedMutation({
       if (chosen) {
         await ctx.db.delete("groupEmojis", chosen._id);
       }
-      const order = await ctx.db
-        .query("itemOrders")
-        .withIndex("by_groupId_and_normalizedText", (q) =>
-          q.eq("groupId", args.groupId).eq("normalizedText", key),
-        )
-        .unique();
-      if (order) {
-        await ctx.db.delete("itemOrders", order._id);
+      // Each list remembers its own place and store for the item.
+      for (const listId of listIds) {
+        const order = await ctx.db
+          .query("itemOrders")
+          .withIndex("by_groupId_and_listId_and_normalizedText", (q) =>
+            q
+              .eq("groupId", args.groupId)
+              .eq("listId", listId)
+              .eq("normalizedText", key),
+          )
+          .unique();
+        if (order) {
+          await ctx.db.delete("itemOrders", order._id);
+        }
       }
     }
     return null;
