@@ -7,6 +7,9 @@ import {
   ADMIN_STATE,
   addItems,
   addStores,
+  doneOrganizing,
+  organizeList,
+  storeAction,
   copyInviteLink,
   createGroup,
   emailsTo,
@@ -1974,14 +1977,14 @@ test.describe("on a phone", () => {
     await expect(guest.locator("[data-slot=round-button]")).toBeHidden();
     await expectNoA11yViolations(guest);
 
-    // On the Stores sub-page, the guest still gets the add-store button.
-    await guest.getByRole("link", { name: /Magasins/ }).click();
-    await expect(
-      guest.getByRole("button", { name: "Ajouter un magasin" }),
-    ).toBeVisible();
-    await guest.getByRole("link", { name: "Retour" }).click();
-
+    // The guest can organize the list, where the round button steps aside.
     await guest.getByRole("tab", { name: "Liste" }).click();
+    await organizeList(guest);
+    await expect(
+      guest.getByRole("button", { name: "Nouveau magasin" }),
+    ).toBeVisible();
+    await expect(guest.locator("[data-slot=round-button]")).toHaveCount(0);
+    await doneOrganizing(guest);
     await expect(add).toBeVisible();
   });
 });
@@ -2018,10 +2021,9 @@ test("a computer keeps the add forms in the page", async ({ browser }) => {
   await expect(admin.getByRole("checkbox", { name: "Stylos" })).toBeHidden();
   await expectNoA11yViolations(admin);
 
-  await admin.getByRole("link", { name: /Magasins/ }).click();
-  await expect(
-    admin.getByRole("button", { name: "Ajouter un magasin" }),
-  ).toHaveCount(0);
+  await admin.getByRole("tab", { name: "Liste" }).click();
+  await organizeList(admin);
+  await admin.getByRole("button", { name: "Nouveau magasin" }).click();
   await admin.getByLabel("Nom du magasin").fill("Papeterie");
   await admin.getByRole("button", { name: "Ajouter", exact: true }).click();
   await expect(admin.getByText("Papeterie", { exact: true })).toBeVisible();
@@ -2561,8 +2563,8 @@ test("the group's catalog lists default and added items, and a member removes an
   await sheet.getByRole("button", { name: "Terminé" }).click();
   await expect(sheet).toBeHidden();
 
-  // The item catalog sub-page lists it with the app's default items.
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  // The item catalog lists it with the app's default items.
+  await organizeList(admin);
   await admin.getByRole("link", { name: /Catalogue d’articles/ }).click();
   const catalog = admin.getByRole("region", {
     name: "Catalogue d’articles",
@@ -2593,7 +2595,7 @@ test("the group's catalog lists default and added items, and a member removes an
   await expect(catalog.getByText("Aucun élément ne correspond.")).toBeVisible();
 
   await admin.getByRole("link", { name: "Retour" }).click();
-  await admin.getByRole("tab", { name: "Liste" }).click();
+  await doneOrganizing(admin);
   await admin.getByRole("button", { name: "Ajouter un élément" }).click();
   sheet = admin.getByRole("dialog", { name: "Ajouter un élément" });
   await expect(
@@ -2788,19 +2790,14 @@ test("stores appear dynamically on drag, reorder with items, and remember item s
   await addItems(admin, "Baguette", "Croissants");
   await expect(itemsToDo(admin)).toHaveText(["Baguette", "Croissants"]);
 
-  // Create a store in the "Magasins" settings sub-page.
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
-  await admin.getByRole("link", { name: /Magasins/ }).click();
-  await expect(
-    admin.getByRole("heading", { level: 1, name: "Magasins" }),
-  ).toBeVisible();
+  // Create a store while organizing the list.
+  await organizeList(admin);
   const storesPanel = admin.getByRole("region", { name: "Magasins" });
   await expect(storesPanel).toBeVisible();
   await addStores(admin, storeName);
   await expect(storesPanel.getByText(storeName)).toBeVisible();
   await expectNoA11yViolations(admin);
-  await admin.getByRole("link", { name: "Retour" }).click();
-  await admin.getByRole("tab", { name: "Liste" }).click();
+  await doneOrganizing(admin);
   await expect(storesPanel).toBeHidden();
 
   // Empty store stays hidden at rest.
@@ -2842,9 +2839,8 @@ test("stores appear dynamically on drag, reorder with items, and remember item s
     newStoreSection.getByRole("checkbox", { name: "Croissants" }),
   ).toBeVisible();
 
-  // Reorder stores in the "Magasins" settings sub-page by dragging the grip handle.
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
-  await admin.getByRole("link", { name: /Magasins/ }).click();
+  // Reorder stores by dragging the grip handle.
+  await organizeList(admin);
   await expect(storesPanel).toBeVisible();
   const fromHandle = storesPanel.getByRole("button", {
     name: `Déplacer « ${newStoreName} »`,
@@ -2853,10 +2849,12 @@ test("stores appear dynamically on drag, reorder with items, and remember item s
     name: `Déplacer « ${storeName} »`,
   });
   await touchDrag(admin, fromHandle, toHandle);
-  await expect(storesPanel.locator("li")).toHaveText([newStoreName, storeName]);
+  await expect(storesPanel.locator("li")).toContainText([
+    newStoreName,
+    storeName,
+  ]);
   await expectNoA11yViolations(admin);
-  await admin.getByRole("link", { name: "Retour" }).click();
-  await admin.getByRole("tab", { name: "Liste" }).click();
+  await doneOrganizing(admin);
   await expect(storesPanel).toBeHidden();
   await expect(admin.locator('h3[id^="store-heading-"]')).toHaveText([
     `${newStoreName} (1)`,
@@ -2914,9 +2912,10 @@ test("a store gets an emoji from its name or from its creator, and a member chan
     .getByRole("button", { name: "Créer un lien d’invitation" })
     .click();
   const inviteLink = await copyInviteLink(admin);
-  await admin.getByRole("link", { name: /Magasins/ }).click();
-  await admin.getByRole("button", { name: "Ajouter un magasin" }).click();
-  const sheet = admin.getByRole("dialog", { name: "Ajouter un magasin" });
+  await admin.getByRole("tab", { name: "Liste" }).click();
+  await organizeList(admin);
+  await admin.getByRole("button", { name: "Nouveau magasin" }).click();
+  const sheet = admin.getByRole("region", { name: "Magasins" });
   await expect(
     sheet.getByRole("button", { name: "Emoji du magasin (🏪)" }),
   ).toBeVisible();
@@ -2945,8 +2944,8 @@ test("a store gets an emoji from its name or from its creator, and a member chan
   ).toBeVisible();
   await sheet.getByRole("button", { name: "Ajouter", exact: true }).click();
   await expect(sheet.getByLabel("Nom du magasin")).toHaveValue("");
-  await sheet.getByRole("button", { name: "Terminé" }).click();
-  await expect(sheet).toBeHidden();
+  await sheet.getByLabel("Nom du magasin").press("Escape");
+  await expect(sheet.getByLabel("Nom du magasin")).toBeHidden();
   await expect(emojiOfStore(admin, "Boulangerie", "🥖")).toBeVisible();
   await expect(emojiOfStore(admin, "Chez Gus", "🏠")).toBeVisible();
 
@@ -2972,8 +2971,7 @@ test("a store gets an emoji from its name or from its creator, and a member chan
   await open(gus, inviteLink);
   await gus.getByLabel("Votre prénom").fill("Gus");
   await gus.getByRole("button", { name: "Rejoindre en invité" }).click();
-  await gus.getByRole("tab", { name: "Paramètres" }).click();
-  await gus.getByRole("link", { name: /Magasins/ }).click();
+  await organizeList(gus);
   await expect(emojiOfStore(gus, "Boulangerie", "🥐")).toBeVisible();
   await admin
     .getByRole("button", { name: "Changer l’emoji de « Boulangerie » (🥐)" })
@@ -3175,17 +3173,16 @@ test("sliding a store far to the left deletes it, and the drag handle sits on th
     admin.getByRole("heading", { level: 1, name: "GlisseMagasin" }),
   ).toBeVisible();
 
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
-  await admin.getByRole("link", { name: /Magasins/ }).click();
+  await organizeList(admin);
   const storesPanel = admin.getByRole("region", { name: "Magasins" });
   await expect(storesPanel).toBeVisible();
 
   await addStores(admin, "Biocoop", "Picard");
-  await expect(storesPanel.locator("li")).toHaveText(["Biocoop", "Picard"]);
+  await expect(storesPanel.locator("li")).toContainText(["Biocoop", "Picard"]);
 
-  // The drag handle sits to the right of the rename button.
+  // The drag handle sits to the right of the name.
   const renameBox = await storesPanel
-    .getByRole("button", { name: "Renommer « Biocoop »" })
+    .getByText("Biocoop", { exact: true })
     .boundingBox();
   const dragBox = await storesPanel
     .getByRole("button", { name: "Déplacer « Biocoop »" })
@@ -3204,12 +3201,13 @@ test("sliding a store far to the left deletes it, and the drag handle sits on th
   // A short slide springs back.
   await swipe(admin, y, row.x + row.width - 140, row.x + row.width - 160);
   await admin.waitForTimeout(400);
-  await expect(storesPanel.locator("li")).toHaveText(["Biocoop", "Picard"]);
+  await expect(storesPanel.locator("li")).toContainText(["Biocoop", "Picard"]);
 
   // A long slide deletes the store.
   await swipe(admin, y, row.x + row.width - 140, row.x + 20);
-  await expect(storesPanel.locator("li")).toHaveText(["Picard"]);
+  await expect(storesPanel.locator("li")).toContainText(["Picard"]);
   await expect(admin.getByText("Magasin « Biocoop » supprimé")).toBeVisible();
+  await expect(storesPanel.locator("li")).toHaveCount(1);
   await expectNoA11yViolations(admin);
 });
 
@@ -3217,17 +3215,16 @@ test("a member renames a store @MAG-001", async ({ browser }) => {
   const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
   await open(admin, "/");
   await createGroup(admin, "Enseignes");
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
-  await admin.getByRole("link", { name: /Magasins/ }).click();
+  await organizeList(admin);
   const stores = admin.getByRole("region", { name: "Magasins" });
   await addStores(admin, "Biocop");
 
-  await stores.getByRole("button", { name: "Renommer « Biocop »" }).click();
+  await storeAction(admin, "Biocop", "Renommer");
   await stores.getByLabel("Nouveau nom du magasin").fill("Biocoop");
   await stores.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(stores.locator("li")).toHaveText(["Biocoop"]);
+  await expect(stores.locator("li")).toContainText(["Biocoop"]);
   await admin.reload();
-  await expect(stores.locator("li")).toHaveText(["Biocoop"]);
+  await expect(stores.locator("li")).toContainText(["Biocoop"]);
 });
 
 test("interactive controls show consistent cursors on desktop @UI-012", async ({
@@ -3451,8 +3448,7 @@ test("an expense takes the emoji of its store or of its label, and a member can 
       .locator(`[data-emoji="${emoji}"]`);
 
   // A store whose emoji was changed from its default.
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
-  await admin.getByRole("link", { name: /Magasins/ }).click();
+  await organizeList(admin);
   await addStores(admin, "Boulangerie");
   await admin
     .getByRole("button", { name: "Changer l’emoji de « Boulangerie » (🥖)" })
@@ -3464,7 +3460,7 @@ test("an expense takes the emoji of its store or of its label, and a member can 
     .getByRole("button", { name: "Pâtisserie / Viennoiserie (🥐)" })
     .click();
   await expect(storePicker).toBeHidden();
-  await admin.getByRole("link", { name: "Retour" }).click();
+  await doneOrganizing(admin);
   await admin.getByRole("tab", { name: "Comptes" }).click();
 
   const addExpense = async (
@@ -4151,7 +4147,7 @@ test("an owner renames the group from its settings, and everyone sees the new na
   await expect(title(admin, "Chalet")).toBeVisible();
 });
 
-test("group settings gather members, expenses, stores, and item catalog as sub-pages, with the invite link on both settings and members @GRP-014 @UI-002", async ({
+test("group settings gather members and expenses as sub-pages, with the invite link on both settings and members @GRP-014 @UI-002", async ({
   browser,
 }) => {
   const admin = await newUserPage(browser, {
@@ -4172,16 +4168,14 @@ test("group settings gather members, expenses, stores, and item catalog as sub-p
     "Paramètres",
   ]);
 
-  // Settings tab lists links to the 4 sub-pages in order, plus the invite link directly.
+  // Settings tab lists links to the 2 sub-pages in order, plus the invite link directly.
   await bar.getByRole("tab", { name: "Paramètres" }).click();
   const settingsNav = admin.getByRole("navigation", { name: "Paramètres" });
   await expect(settingsNav).toBeVisible();
-  await expect(settingsNav.getByRole("link")).toHaveCount(4);
+  await expect(settingsNav.getByRole("link")).toHaveCount(2);
   const subPageLinks = [
     settingsNav.getByRole("link", { name: /Membres/ }),
     settingsNav.getByRole("link", { name: /Dépenses/ }),
-    settingsNav.getByRole("link", { name: /Magasins/ }),
-    settingsNav.getByRole("link", { name: /Catalogue d’articles/ }),
   ];
   for (const link of subPageLinks) {
     await expect(link).toBeVisible();
@@ -4219,30 +4213,113 @@ test("group settings gather members, expenses, stores, and item catalog as sub-p
     "aria-selected",
     "true",
   );
+});
 
-  // Stores sub-page opens stores management and returns to Paramètres on back.
-  await settingsNav.getByRole("link", { name: /Magasins/ }).click();
-  await expect(
-    admin.getByRole("heading", { level: 1, name: "Magasins" }),
-  ).toBeVisible();
+test("a member organizes the stores and the item catalog from the list @MAG-006 @UI-002", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Rangement");
+  await addItems(admin, "Pommes");
+
+  await organizeList(admin);
+  const stores = admin.getByRole("region", { name: "Magasins" });
+  const rows = stores.getByRole("listitem");
+  await addStores(admin, "Primeur", "Pharmacie");
+  await expect(rows).toContainText(["Primeur", "Pharmacie"]);
+  await expect(rows.nth(0)).toContainText("vide");
   await expectNoA11yViolations(admin);
-  await admin.getByRole("link", { name: "Retour" }).click();
-  await expect(bar.getByRole("tab", { name: "Paramètres" })).toHaveAttribute(
-    "aria-selected",
-    "true",
+  await doneOrganizing(admin);
+  await dragToStoreDropZone(
+    admin,
+    admin.getByRole("button", { name: "Déplacer « Pommes »" }),
+    "Primeur",
   );
+  await expect(admin.getByRole("region", { name: "Primeur" })).toBeVisible();
 
-  // Item catalog sub-page opens the catalog and returns to Paramètres on back.
-  await settingsNav.getByRole("link", { name: /Catalogue d’articles/ }).click();
+  // Every store is there, with what is left to buy in it.
+  await organizeList(admin);
+  await expect(rows.nth(0)).toContainText("1 à faire");
+  await expect(rows.nth(1)).toContainText("vide");
+  await expect(admin.getByRole("checkbox", { name: "Pommes" })).toBeHidden();
+
+  // The catalog is one tap away, and leads back here.
+  await admin.getByRole("link", { name: /Catalogue d’articles/ }).click();
   await expect(
     admin.getByRole("heading", { level: 1, name: "Catalogue d’articles" }),
   ).toBeVisible();
   await expectNoA11yViolations(admin);
   await admin.getByRole("link", { name: "Retour" }).click();
-  await expect(bar.getByRole("tab", { name: "Paramètres" })).toHaveAttribute(
-    "aria-selected",
-    "true",
+  await expect(rows).toHaveCount(2);
+
+  await storeAction(admin, "Primeur", "Renommer");
+  const field = admin.getByLabel("Nouveau nom du magasin");
+  await field.fill("Spar");
+  await field.press("Enter");
+  await expect(rows.nth(0)).toContainText("Spar");
+  await doneOrganizing(admin);
+  await expect(
+    admin
+      .getByRole("region", { name: "Spar" })
+      .getByRole("checkbox", { name: "Pommes" }),
+  ).toBeVisible();
+
+  // The phone's back button closes the mode too, not the group.
+  await organizeList(admin);
+  await admin.goBack();
+  await expect(admin.getByRole("checkbox", { name: "Pommes" })).toBeVisible();
+  await expect(
+    admin.getByRole("heading", { level: 1, name: "Rangement" }),
+  ).toBeVisible();
+});
+
+test("a store slides right to be renamed, and a deleted store can be put back with its items @MAG-001", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Gestes");
+  await addItems(admin, "Pain");
+  await organizeList(admin);
+  await addStores(admin, "Boulangerie", "Picard");
+  await doneOrganizing(admin);
+  await dragToStoreDropZone(
+    admin,
+    admin.getByRole("button", { name: "Déplacer « Pain »" }),
+    "Boulangerie",
   );
+  await expect(
+    admin.getByRole("region", { name: "Boulangerie" }),
+  ).toBeVisible();
+
+  await organizeList(admin);
+  const rows = admin
+    .getByRole("region", { name: "Magasins" })
+    .getByRole("listitem");
+  const row = await rows.first().boundingBox();
+  if (!row) {
+    throw new Error("no store row");
+  }
+  const y = row.y + row.height / 2;
+  await swipe(admin, y, row.x + 90, row.x + 290);
+  const field = admin.getByLabel("Nouveau nom du magasin");
+  await expect(field).toBeFocused();
+  await field.fill("Fournil");
+  await field.press("Enter");
+  await expect(rows).toContainText(["Fournil", "Picard"]);
+
+  await storeAction(admin, "Fournil", "Supprimer");
+  await expect(rows).toHaveCount(1);
+  await admin.getByRole("button", { name: "Annuler" }).click();
+  await expect(rows).toContainText(["Fournil", "Picard"]);
+  await expect(rows.first()).toContainText("1 à faire");
+  await doneOrganizing(admin);
+  await expect(
+    admin
+      .getByRole("region", { name: "Fournil" })
+      .getByRole("checkbox", { name: "Pain" }),
+  ).toBeVisible();
 });
 
 test("an item dragged half over two stores goes to the upper one, the one it hides @MAG-004", async ({
@@ -4253,11 +4330,9 @@ test("an item dragged half over two stores goes to the upper one, the one it hid
   await createGroup(admin, "Magasin recouvert");
   await addItems(admin, "Dessert");
 
-  await admin.getByRole("tab", { name: "Paramètres" }).click();
-  await admin.getByRole("link", { name: /Magasins/ }).click();
+  await organizeList(admin);
   await addStores(admin, "Papeterie", "Primeur");
-  await admin.getByRole("link", { name: "Retour" }).click();
-  await admin.getByRole("tab", { name: "Liste" }).click();
+  await doneOrganizing(admin);
 
   const handle = admin.getByRole("button", { name: "Déplacer « Dessert »" });
   const start = await handle.boundingBox();

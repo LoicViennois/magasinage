@@ -1,5 +1,7 @@
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
+import { internalMutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { requireMember } from "./lib/access";
 import { applyOnce, changeIdArg } from "./lib/applyOnce";
@@ -210,14 +212,23 @@ export const reorder = authedMutation({
     }),
 });
 
+/** How long a deletion can be undone (MAG-001), in ms. */
+const RESTORE_WINDOW_MS = 10 * 60 * 1000;
+
+/**
+ * Deletes a store; its items stay on the list, without a store. It is kept
+ * aside for `RESTORE_WINDOW_MS` so that `restore` can put it back; the
+ * returned id names it there.
+ */
 export const remove = authedMutation({
   args: { storeId: v.id("stores") },
-  returns: v.null(),
+  returns: v.id("removedStores"),
   handler: async (ctx, args) => {
     const store = await getStoreForMember(ctx, args.storeId, ctx.user);
     await enforceRateLimit(ctx, "write", ctx.user._id);
 
     // Move all items in this store back to unstored.
+    const itemIds: Array<Id<"items">> = [];
     for (const completed of [false, true]) {
       const items = await ctx.db
         .query("items")
@@ -228,11 +239,13 @@ export const remove = authedMutation({
       for (const item of items) {
         if (item.storeId === store._id) {
           await ctx.db.patch("items", item._id, { storeId: undefined });
+          itemIds.push(item._id);
         }
       }
     }
 
     // Clear remembered store references for this store.
+    const itemOrderIds: Array<Id<"itemOrders">> = [];
     const orders = await ctx.db
       .query("itemOrders")
       .withIndex("by_groupId_and_normalizedText", (q) =>
@@ -242,10 +255,81 @@ export const remove = authedMutation({
     for (const row of orders) {
       if (row.storeId === store._id) {
         await ctx.db.patch("itemOrders", row._id, { storeId: undefined });
+        itemOrderIds.push(row._id);
       }
     }
 
-    await ctx.db.delete("stores", store._id);
+    const { _id, _creationTime, ...fields } = store;
+    const removedId = await ctx.db.insert("removedStores", {
+      ...fields,
+      itemIds,
+      itemOrderIds,
+    });
+    await ctx.db.delete("stores", _id);
+    await ctx.scheduler.runAfter(
+      RESTORE_WINDOW_MS,
+      internal.stores.purgeRemoved,
+      { removedId },
+    );
+    return removedId;
+  },
+});
+
+/**
+ * Puts back a deleted store where it was, with the items that were not moved
+ * to another store since (MAG-001).
+ */
+export const restore = authedMutation({
+  args: { removedId: v.id("removedStores") },
+  returns: v.id("stores"),
+  handler: async (ctx, args) => {
+    const removed = await ctx.db.get("removedStores", args.removedId);
+    if (!removed) {
+      throw appError("NOT_FOUND", "Deleted store not found.");
+    }
+    await requireMember(ctx, removed.groupId, ctx.user);
+    await enforceRateLimit(ctx, "write", ctx.user._id);
+    const existing = await ctx.db
+      .query("stores")
+      .withIndex("by_groupId_and_order", (q) =>
+        q.eq("groupId", removed.groupId),
+      )
+      .take(MAX_STORES_PER_GROUP);
+    if (existing.length >= MAX_STORES_PER_GROUP) {
+      throw appError("CONFLICT", "This list has reached the store limit.");
+    }
+    const normalizedName = normalizeItemName(removed.name);
+    if (existing.some((s) => normalizeItemName(s.name) === normalizedName)) {
+      throw appError("CONFLICT", "A store with this name already exists.");
+    }
+
+    const { _id, _creationTime, itemIds, itemOrderIds, ...fields } = removed;
+    const storeId = await ctx.db.insert("stores", fields);
+    for (const itemId of itemIds) {
+      const item = await ctx.db.get("items", itemId);
+      if (item && item.storeId === undefined) {
+        await ctx.db.patch("items", itemId, { storeId });
+      }
+    }
+    for (const itemOrderId of itemOrderIds) {
+      const row = await ctx.db.get("itemOrders", itemOrderId);
+      if (row && row.storeId === undefined) {
+        await ctx.db.patch("itemOrders", itemOrderId, { storeId });
+      }
+    }
+    await ctx.db.delete("removedStores", _id);
+    return storeId;
+  },
+});
+
+/** Makes a deletion final once it can no longer be undone. */
+export const purgeRemoved = internalMutation({
+  args: { removedId: v.id("removedStores") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    if (await ctx.db.get("removedStores", args.removedId)) {
+      await ctx.db.delete("removedStores", args.removedId);
+    }
     return null;
   },
 });

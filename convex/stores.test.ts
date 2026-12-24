@@ -1,4 +1,4 @@
-import { describe, expect, inject, test } from "vitest";
+import { describe, expect, inject, test, vi } from "vitest";
 import { api } from "./_generated/api";
 import { STORE_EMOJI_CATEGORIES, filterPlaceEmojis } from "./lib/placeEmoji";
 import { createUser, setup } from "./test.setup";
@@ -138,6 +138,86 @@ describe("stores", () => {
     ).toBeUndefined();
     const remainingStores = await ana.as.query(api.stores.list, { groupId });
     expect(remainingStores.map((s) => s._id)).toEqual([boulangerieId]);
+  });
+
+  test("a deleted store can be put back with its items for 10 minutes, once, by members only @MAG-001", async () => {
+    vi.useFakeTimers();
+    try {
+      const t = setup();
+      const ana = await createUser(t, "Ana", "admin");
+      const outsider = await createUser(t, "Zoe", "user");
+      const groupId = await ana.as.mutation(api.groups.create, {
+        name: "Maison",
+      });
+      const storeId = await ana.as.mutation(api.stores.create, {
+        groupId,
+        name: "Boulangerie",
+        emoji: "🥐",
+      });
+      const otherId = await ana.as.mutation(api.stores.create, {
+        groupId,
+        name: "Marché",
+      });
+      const add = (text: string) =>
+        ana.as.mutation(api.items.add, { groupId, text, storeId });
+      const painId = await add("Pain");
+      const oeufsId = await add("Œufs");
+      const storeOf = async (id: string) =>
+        (await ana.as.query(api.items.list, { groupId })).active.find(
+          (i) => i._id === id,
+        )?.storeId;
+
+      const removedId = await ana.as.mutation(api.stores.remove, { storeId });
+      expect(await storeOf(painId)).toBeUndefined();
+      // Moved meanwhile: it stays where it was put.
+      await ana.as.mutation(api.items.move, {
+        itemId: oeufsId,
+        beforeItemId: null,
+        storeId: otherId,
+      });
+      await expect(
+        outsider.as.mutation(api.stores.restore, { removedId }),
+      ).rejects.toMatchObject(errorCode("NOT_FOUND"));
+
+      const restoredId = await ana.as.mutation(api.stores.restore, {
+        removedId,
+      });
+      expect(
+        (await ana.as.query(api.stores.list, { groupId })).map((s) => [
+          s.name,
+          s.emoji,
+        ]),
+      ).toEqual([
+        ["Boulangerie", "🥐"],
+        ["Marché", "🥬"],
+      ]);
+      expect(await storeOf(painId)).toBe(restoredId);
+      expect(await storeOf(oeufsId)).toBe(otherId);
+      await expect(
+        ana.as.mutation(api.stores.restore, { removedId }),
+      ).rejects.toMatchObject(errorCode("NOT_FOUND"));
+
+      // Its name was taken meanwhile.
+      const again = await ana.as.mutation(api.stores.remove, {
+        storeId: restoredId,
+      });
+      const takenId = await ana.as.mutation(api.stores.create, {
+        groupId,
+        name: "boulangerie",
+      });
+      await expect(
+        ana.as.mutation(api.stores.restore, { removedId: again }),
+      ).rejects.toMatchObject(errorCode("CONFLICT"));
+      await ana.as.mutation(api.stores.remove, { storeId: takenId });
+
+      vi.advanceTimersByTime(10 * 60 * 1000 + 1);
+      await t.finishInProgressScheduledFunctions();
+      await expect(
+        ana.as.mutation(api.stores.restore, { removedId: again }),
+      ).rejects.toMatchObject(errorCode("NOT_FOUND"));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("stores are distinct from items and never suggested or duplicate-named @MAG-001", async () => {

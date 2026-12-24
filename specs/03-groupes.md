@@ -100,19 +100,19 @@ Le serveur renvoie la 🎨 _couleur de membre_ de chaque 🧑‍🤝‍🧑 _mem
 👥 _groupe_ le montre : liste des 🧑‍🤝‍🧑 _membres_, 🧾 _dépenses_ et
 ⚖️ _répartitions_, et l'avatar du 🧑‍🤝‍🧑 _membre_ connecté dans l'en-tête.
 
-## GRP-014 — Regrouper les paramètres du 👥 _groupe_ en quatre sous-pages
+## GRP-014 — Regrouper les paramètres du 👥 _groupe_
 
 Un 👥 _groupe_ dispose de trois onglets : « `Liste` », « `Comptes` » et
-« Paramètres ». L'onglet « Paramètres » rassemble tous les réglages du
-👥 _groupe_ et donne accès à quatre sous-pages dans cet ordre :
+« Paramètres ». L'onglet « Paramètres » donne accès à deux sous-pages dans cet
+ordre :
 
 1. « `Membres` » : les 🧑‍🤝‍🧑 _membres_, leurs rôles et le
    ✉️ _lien d'invitation_ ;
 2. « `Dépenses` » : la devise et la ⚖️ _répartition_ par défaut des
-   🧾 _dépenses_ (EXP-002) ;
-3. « `Magasins` » : la gestion et l'ordre des 🏪 _magasins_ (MAG-001, MAG-002) ;
-4. « Catalogue d'articles » : le catalogue des 🛒 _éléments_ du 👥 _groupe_ et
-   leurs emojis (EMJ-005, EMJ-006).
+   🧾 _dépenses_ (EXP-002).
+
+Les 🏪 _magasins_ et le catalogue des 🛒 _éléments_ se gèrent depuis la
+📝 _liste_ (MAG-006).
 
 L'onglet « Paramètres » affiche aussi directement le ✉️ _lien d'invitation_
 (INV-007) pour qui peut inviter (INV-005), sans devoir ouvrir la sous-page
@@ -121,10 +121,10 @@ La sous-page « `Membres` » affiche également le ✉️ _lien d'invitation_. C
 sous-page dispose d'un retour vers l'onglet « Paramètres ».
 
 ```gherkin
-Scénario: L'👑 admin parcourt les quatre sous-pages de paramètres et retrouve le ✉️ lien d'invitation
+Scénario: L'👑 admin parcourt les sous-pages de paramètres et retrouve le ✉️ lien d'invitation
   Étant donné que l'👑 admin a ouvert son 👥 groupe "Famille"
   Quand il ouvre l'onglet « Paramètres »
-  Alors il voit les liens vers « Membres », « Dépenses », « Magasins » et « Catalogue d’articles »
+  Alors il voit les liens vers « Membres » et « Dépenses »
   Et il crée un ✉️ lien d'invitation directement depuis l'onglet « Paramètres »
   Quand il ouvre la sous-page « Membres »
   Alors il voit la liste des 🧑‍🤝‍🧑 membres et le même ✉️ lien d'invitation

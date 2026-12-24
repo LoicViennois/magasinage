@@ -5,21 +5,30 @@ import { ArrowLeft } from "lucide-react";
 import { buttonVariants } from "#/components/ui/button";
 import { appConfig } from "#/config";
 import { m } from "#/i18n";
-import { useAwningBackLink, useAwningTitle } from "./awning-title";
+import {
+  AwningActionSlot,
+  useAwningBackLink,
+  useAwningTitle,
+} from "./awning-title";
 
 /**
  * The app's top bar, like the other loicviennois.com apps: logo and name on
  * frosted glass. `children` are the controls on its right. A page can put its own title
- * there instead, with a way back (useSetAwningTitle).
+ * there instead, with a way back (useSetAwningTitle), and its own action before
+ * the controls (AwningAction).
  */
 export function AwningHeader({ children }: { children?: ReactNode }) {
   const title = useAwningTitle();
+  const isMode = useAwningBackLink() === null;
   return (
     <header className="app-bar sticky top-0 z-20">
       <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-4">
         {title === null ? <Wordmark /> : <PageTitle title={title} />}
         {children && (
-          <div className="flex shrink-0 items-center sm:gap-1">{children}</div>
+          <div className="flex shrink-0 items-center sm:gap-1">
+            <AwningActionSlot />
+            {!isMode && children}
+          </div>
         )}
       </div>
     </header>
@@ -35,7 +44,7 @@ function PageTitle({ title }: { title: string }) {
   });
   return (
     <div className="flex min-w-0 items-center gap-1">
-      {backLink.to === "/groups/$groupId" ? (
+      {backLink === null ? null : backLink.to === "/groups/$groupId" ? (
         <Link
           to="/groups/$groupId"
           params={backLink.params}

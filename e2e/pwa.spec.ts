@@ -3,6 +3,8 @@ import {
   ADMIN,
   addItems,
   addStores,
+  organizeList,
+  storeAction,
   copyInviteLink,
   createGroup,
   expect,
@@ -512,8 +514,7 @@ test("stores are added, renamed and reordered without network @OFF-001", async (
   const page = await newUserPage(browser);
   await signInWithServiceWorker(page);
   await createGroup(page, "Magasins");
-  await page.getByRole("tab", { name: "Paramètres" }).click();
-  await page.getByRole("link", { name: /Magasins/ }).click();
+  await organizeList(page);
   await addStores(page, "Boulangerie", "Bio");
   const storesUrl = page.url();
   const names = (of: Page) => of.getByRole("listitem");
@@ -523,7 +524,7 @@ test("stores are added, renamed and reordered without network @OFF-001", async (
   const banner = page.getByRole("status").filter({ hasText: "Hors connexion" });
   await expect(banner).toBeVisible();
   await addStores(page, "Pharmacie");
-  await page.getByRole("button", { name: "Renommer « Bio »" }).click();
+  await storeAction(page, "Bio", "Renommer");
   const field = page.getByRole("textbox", { name: "Nouveau nom du magasin" });
   await field.fill("Biocoop");
   await field.press("Enter");

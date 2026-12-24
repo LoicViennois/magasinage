@@ -212,6 +212,19 @@ export default defineSchema({
     version: v.optional(v.string()),
   }).index("by_groupId", ["groupId"]),
 
+  // Stores just deleted, kept for a few minutes so the deletion can be undone
+  // (MAG-001), then purged. The ids are what the store held.
+  removedStores: defineTable({
+    groupId: v.id("groups"),
+    name: v.string(),
+    order: v.number(),
+    createdBy: v.id("users"),
+    emoji: v.optional(v.string()),
+    clientId: v.optional(v.string()),
+    itemIds: v.array(v.id("items")),
+    itemOrderIds: v.array(v.id("itemOrders")),
+  }).index("by_groupId", ["groupId"]),
+
   // Changes received with an id, and what they returned, so that one sent
   // again is not applied twice (OFF-002, lib/applyOnce.ts). Purged by age.
   appliedChanges: defineTable({

@@ -299,17 +299,49 @@ export async function addItems(page: Page, ...texts: Array<string>) {
   await expect(sheet).toBeHidden();
 }
 
-/** Adds stores on the open stores tab from the round button's sheet. */
+/** Opens the list's "Organiser" mode: its stores and its item catalog. */
+export async function organizeList(page: Page) {
+  await page.getByRole("button", { name: "Organiser la liste" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Organiser la liste" }),
+  ).toBeVisible();
+}
+
+/** Closes the "Organiser" mode: the list is back. */
+export async function doneOrganizing(page: Page) {
+  await page.getByRole("button", { name: "Terminé" }).click();
+  await expect(
+    page.getByRole("button", { name: "Organiser la liste" }),
+  ).toBeVisible();
+}
+
+/** Picks an action in the menu a tap on a store's name opens. */
+export async function storeAction(
+  page: Page,
+  store: string,
+  action: "Renommer" | "Supprimer",
+) {
+  await page
+    .getByRole("region", { name: "Magasins" })
+    .getByText(store, { exact: true })
+    .click();
+  await page
+    .getByRole("menu", { name: `Actions pour « ${store} »` })
+    .getByRole("menuitem", { name: action })
+    .click();
+}
+
+/** Adds stores in the open "Organiser" mode. */
 export async function addStores(page: Page, ...names: Array<string>) {
-  await page.getByRole("button", { name: "Ajouter un magasin" }).click();
-  const sheet = page.getByRole("dialog", { name: "Ajouter un magasin" });
+  await page.getByRole("button", { name: "Nouveau magasin" }).click();
+  const field = page.getByLabel("Nom du magasin", { exact: true });
   for (const name of names) {
-    await sheet.getByLabel("Nom du magasin").fill(name);
-    await sheet.getByRole("button", { name: "Ajouter", exact: true }).click();
-    await expect(sheet.getByLabel("Nom du magasin")).toHaveValue("");
+    await field.fill(name);
+    await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect(field).toHaveValue("");
   }
-  await sheet.getByRole("button", { name: "Terminé" }).click();
-  await expect(sheet).toBeHidden();
+  await field.press("Escape");
+  await expect(field).toBeHidden();
 }
 
 /** A finger swipe across `x0` → `x1` at height `y`, as a phone sends it. */
