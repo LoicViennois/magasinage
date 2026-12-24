@@ -556,8 +556,7 @@ export const fr: Messages = {
     ACCOUNT_NOT_FOUND: "Ce compte n’existe plus.",
     OWN_ACCOUNT: "Vous ne pouvez pas supprimer votre propre compte.",
     SIGNUP_LINK_NOT_FOUND: "Ce lien d’inscription n’existe plus.",
-    GROUP_NOT_FOUND:
-      "Ce groupe n’existe plus, ou vous n’en faites plus partie.",
+    GROUP_NOT_FOUND: "Ce groupe n’existe plus, ou vous n’en faites pas partie.",
     TOO_MANY_GROUPS:
       "Vous avez atteint le nombre maximum de groupes. Quittez-en un d’abord.",
     GROUP_FULL: "Ce groupe est complet.",

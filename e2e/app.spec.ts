@@ -505,7 +505,7 @@ test("an owner confirms before removing a member, who loses access at once @GRP-
   await expect(members.getByText("Rémi")).toHaveCount(0);
 
   // The group closes on Rémi's screen, without a reload.
-  await expect(guest.getByText(/n’est plus disponible/)).toBeVisible();
+  await expect(guest.getByText(/vous n’en faites pas partie/)).toBeVisible();
   await expect(guest.getByRole("tab", { name: "Liste" })).toHaveCount(0);
   await open(guest, "/");
   await expect(guest.getByRole("link", { name: /Colocation/ })).toHaveCount(0);
@@ -538,7 +538,7 @@ test("a member with an account joins, invites, becomes an owner, then the first 
 
   // Knowing the address of the group gives Bob nothing.
   await open(bob, groupUrl);
-  await expect(bob.getByText(/n’est plus disponible/)).toBeVisible();
+  await expect(bob.getByText(/vous n’en faites pas partie/)).toBeVisible();
   await expect(bob.getByRole("tab", { name: "Liste" })).toHaveCount(0);
 
   // The invite link does.

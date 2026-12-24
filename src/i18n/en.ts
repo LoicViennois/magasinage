@@ -544,7 +544,7 @@ export const en = {
     OWN_ACCOUNT: "You cannot delete your own account.",
     SIGNUP_LINK_NOT_FOUND: "This sign-up link no longer exists.",
     GROUP_NOT_FOUND:
-      "This group no longer exists, or you are no longer a member of it.",
+      "This group no longer exists, or you are not a member of it.",
     TOO_MANY_GROUPS:
       "You have reached the maximum number of groups. Leave one first.",
     GROUP_FULL: "This group is full.",
