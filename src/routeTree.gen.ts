@@ -25,7 +25,6 @@ import { Route as AuthedGroupsGroupIdRouteImport } from './routes/_authed/groups
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as AuthedGroupsGroupIdCatalogRouteImport } from './routes/_authed/groups/$groupId_.catalog'
 import { Route as AuthedGroupsGroupIdReimbursementsRouteImport } from './routes/_authed/groups/$groupId_.reimbursements'
-import { Route as AuthedGroupsGroupIdSettingsMembersRouteImport } from './routes/_authed/groups/$groupId_.settings.members'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -108,12 +107,6 @@ const AuthedGroupsGroupIdReimbursementsRoute =
     path: '/groups/$groupId/reimbursements',
     getParentRoute: () => AuthedRoute,
   } as any)
-const AuthedGroupsGroupIdSettingsMembersRoute =
-  AuthedGroupsGroupIdSettingsMembersRouteImport.update({
-    id: '/groups/$groupId_/settings/members',
-    path: '/groups/$groupId/settings/members',
-    getParentRoute: () => AuthedRoute,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
@@ -131,7 +124,6 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/groups/$groupId/catalog': typeof AuthedGroupsGroupIdCatalogRoute
   '/groups/$groupId/reimbursements': typeof AuthedGroupsGroupIdReimbursementsRoute
-  '/groups/$groupId/settings/members': typeof AuthedGroupsGroupIdSettingsMembersRoute
 }
 export interface FileRoutesByTo {
   '/app-shell': typeof AppShellRoute
@@ -149,7 +141,6 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/groups/$groupId/catalog': typeof AuthedGroupsGroupIdCatalogRoute
   '/groups/$groupId/reimbursements': typeof AuthedGroupsGroupIdReimbursementsRoute
-  '/groups/$groupId/settings/members': typeof AuthedGroupsGroupIdSettingsMembersRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -169,7 +160,6 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_authed/groups/$groupId_/catalog': typeof AuthedGroupsGroupIdCatalogRoute
   '/_authed/groups/$groupId_/reimbursements': typeof AuthedGroupsGroupIdReimbursementsRoute
-  '/_authed/groups/$groupId_/settings/members': typeof AuthedGroupsGroupIdSettingsMembersRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -189,7 +179,6 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/groups/$groupId/catalog'
     | '/groups/$groupId/reimbursements'
-    | '/groups/$groupId/settings/members'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/app-shell'
@@ -207,7 +196,6 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/groups/$groupId/catalog'
     | '/groups/$groupId/reimbursements'
-    | '/groups/$groupId/settings/members'
   id:
     | '__root__'
     | '/_authed'
@@ -226,7 +214,6 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/_authed/groups/$groupId_/catalog'
     | '/_authed/groups/$groupId_/reimbursements'
-    | '/_authed/groups/$groupId_/settings/members'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -357,13 +344,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedGroupsGroupIdReimbursementsRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/groups/$groupId_/settings/members': {
-      id: '/_authed/groups/$groupId_/settings/members'
-      path: '/groups/$groupId/settings/members'
-      fullPath: '/groups/$groupId/settings/members'
-      preLoaderRoute: typeof AuthedGroupsGroupIdSettingsMembersRouteImport
-      parentRoute: typeof AuthedRoute
-    }
   }
 }
 
@@ -373,7 +353,6 @@ interface AuthedRouteChildren {
   AuthedGroupsGroupIdRoute: typeof AuthedGroupsGroupIdRoute
   AuthedGroupsGroupIdCatalogRoute: typeof AuthedGroupsGroupIdCatalogRoute
   AuthedGroupsGroupIdReimbursementsRoute: typeof AuthedGroupsGroupIdReimbursementsRoute
-  AuthedGroupsGroupIdSettingsMembersRoute: typeof AuthedGroupsGroupIdSettingsMembersRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
@@ -383,8 +362,6 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedGroupsGroupIdCatalogRoute: AuthedGroupsGroupIdCatalogRoute,
   AuthedGroupsGroupIdReimbursementsRoute:
     AuthedGroupsGroupIdReimbursementsRoute,
-  AuthedGroupsGroupIdSettingsMembersRoute:
-    AuthedGroupsGroupIdSettingsMembersRoute,
 }
 
 const AuthedRouteWithChildren =

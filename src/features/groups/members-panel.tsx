@@ -14,6 +14,7 @@ import { m } from "#/i18n";
 import { notifyError } from "#/lib/notify";
 import { ConfirmButton } from "./confirm-button";
 import { InviteLinkActions } from "./invite-link-actions";
+import { RenameGroup } from "./rename-group";
 
 export type Group = FunctionReturnType<typeof api.groups.get>;
 export type InviteLinks =
@@ -34,6 +35,10 @@ export function useInviteLinks(groupId: Id<"groups">): InviteLinks {
   );
 }
 
+/**
+ * The group's Members tab: who is in the group, the invite link, the group's
+ * name for its owners to change, and the ways to leave or delete it.
+ */
 export function MembersPanel({
   group,
   links,
@@ -117,6 +122,12 @@ export function MembersPanel({
 
       {/* Shown while the user loads too, so the section never pops in. */}
       {me !== null && !isGuest && <InviteSection group={group} links={links} />}
+
+      {isOwner && <RenameGroup group={group} />}
+
+      <section className="flex flex-wrap justify-end gap-2 border-t pt-6">
+        <LeaveOrDelete group={group} />
+      </section>
     </div>
   );
 }
@@ -128,13 +139,7 @@ export const inviteUrl = (token: string) =>
  * The group's invite links still running, to copy, share or revoke, and a
  * way to create one when there is none: one link serves everyone invited.
  */
-export function InviteSection({
-  group,
-  links,
-}: {
-  group: Group;
-  links: InviteLinks;
-}) {
+function InviteSection({ group, links }: { group: Group; links: InviteLinks }) {
   const createInvitation = useMutation(api.invitations.create);
 
   const onCreate = async () => {
@@ -199,7 +204,7 @@ function InviteLinkRow({
   );
 }
 
-export function LeaveOrDelete({ group }: { group: Group }) {
+function LeaveOrDelete({ group }: { group: Group }) {
   const leave = useMutation(api.groups.leave);
   const remove = useMutation(api.groups.remove);
   const navigate = useNavigate();

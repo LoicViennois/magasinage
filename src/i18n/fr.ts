@@ -176,11 +176,9 @@ export const fr: Messages = {
     member: "Membre",
     listTab: "Liste",
     expensesTab: "Comptes",
-    settingsTab: "Paramètres",
+    membersTab: "Membres",
     nameLabel: "Nom du groupe",
     rename: "Renommer le groupe",
-    settingsNavLabel: "Paramètres",
-    settingsMembersTitle: "Membres",
     views: "Navigation du groupe",
     membersCount: (count: number) =>
       count === 1 ? "1 membre" : `${count} membres`,

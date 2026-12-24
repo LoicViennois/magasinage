@@ -26,9 +26,9 @@ type Action =
 /**
  * The group page's round button, on a phone. It stays put and changes its
  * icon with the tab: on the list it adds an item; on expenses it adds an
- * expense; on settings it creates an invite link when none is running, then
+ * expense; on members it creates an invite link when none is running, then
  * sends it with the device's share sheet (or copies it, when the device cannot
- * share). Guests cannot invite, so it goes away on their settings tab. It sits
+ * share). Guests cannot invite, so it goes away on their members tab. It sits
  * above the navigation bar.
  */
 export function GroupRoundButton({
@@ -37,7 +37,7 @@ export function GroupRoundButton({
   links,
 }: {
   group: Group;
-  tab: "list" | "expenses" | "settings";
+  tab: "list" | "expenses" | "members";
   links: InviteLinks;
 }) {
   const me = useCachedQuery(api.users.me);
@@ -52,8 +52,8 @@ export function GroupRoundButton({
 
   const link = links?.[0];
   const isGuest = me?.kind === "guest" || me === null;
-  // What the button does on the settings tab.
-  const settingsAction: Action = isGuest
+  // What the button does on the members tab.
+  const membersAction: Action = isGuest
     ? "none"
     : me === undefined || links === undefined
       ? "loading"
@@ -63,8 +63,8 @@ export function GroupRoundButton({
           ? "share"
           : "copy";
   const action: Action =
-    tab === "list" ? "add" : tab === "expenses" ? "addExpense" : settingsAction;
-  const hidden = tab === "settings" && isGuest;
+    tab === "list" ? "add" : tab === "expenses" ? "addExpense" : membersAction;
+  const hidden = tab === "members" && isGuest;
   const opensSheet = action === "add" || action === "addExpense";
 
   const labels: Record<Action, string> = {

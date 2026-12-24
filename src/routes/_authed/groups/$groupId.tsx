@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { ListChecks, Receipt, Settings, SlidersHorizontal } from "lucide-react";
+import { ListChecks, Receipt, SlidersHorizontal, Users } from "lucide-react";
 import { api } from "#convex/_generated/api";
 import { useCachedQuery } from "#/features/offline/queries";
 import type { Id } from "#convex/_generated/dataModel";
@@ -14,19 +14,18 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { ExpenseSettingsForm } from "#/features/expenses/expense-settings";
 import { ExpensesPanel } from "#/features/expenses/expenses-panel";
 import { GroupRoundButton } from "#/features/groups/group-round-button";
-import { useInviteLinks } from "#/features/groups/members-panel";
-import { SettingsPanel } from "#/features/groups/settings-panel";
+import { MembersPanel, useInviteLinks } from "#/features/groups/members-panel";
 import { ItemList } from "#/features/items/item-list";
 import { OrganizeList } from "#/features/items/store-manager";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/i18n";
 
-export type GroupTab = "list" | "expenses" | "settings";
+export type GroupTab = "list" | "expenses" | "members";
 
 const VALID_TABS: ReadonlySet<string> = new Set([
   "list",
   "expenses",
-  "settings",
+  "members",
 ]);
 
 export const Route = createFileRoute("/_authed/groups/$groupId")({
@@ -44,8 +43,9 @@ export const Route = createFileRoute("/_authed/groups/$groupId")({
       if (VALID_TABS.has(raw)) {
         return { tab: raw as GroupTab };
       }
-      if (raw === "members") {
-        return { tab: "settings" };
+      // The tab's former name, in addresses kept from before.
+      if (raw === "settings") {
+        return { tab: "members" };
       }
     }
     return {};
@@ -68,7 +68,7 @@ declare module "@tanstack/react-router" {
 const viewsOf = (): ReadonlyArray<BottomTab<GroupTab>> => [
   { value: "list", label: m.groups.listTab, icon: ListChecks },
   { value: "expenses", label: m.groups.expensesTab, icon: Receipt },
-  { value: "settings", label: m.groups.settingsTab, icon: Settings },
+  { value: "members", label: m.groups.membersTab, icon: Users },
 ];
 
 function GroupPage() {
@@ -156,13 +156,13 @@ function GroupPage() {
       }
       return <ExpensesPanel group={group} />;
     }
-    return <SettingsPanel group={group} links={inviteLinks} />;
+    return <MembersPanel group={group} links={inviteLinks} />;
   };
 
   const select = (value: GroupTab) => {
     setTab(value);
     // Keep the active tab in the URL (replacing history) so browser/phone
-    // back from sub-pages (Reimbursements, Settings) always returns here.
+    // back from sub-pages (Reimbursements) always returns here.
     void navigate({
       search: (prev) => ({
         ...prev,
@@ -212,7 +212,7 @@ function GroupPage() {
         </TabsList>
       )}
       {/* The round button follows the view: it adds an item on the list,
-          adds an expense on expenses, and sends an invite link on settings.
+          adds an expense on expenses, and sends an invite link on members.
           A mode opened from the awning has none. */}
       {isPhone && !organizing && (
         <GroupRoundButton group={group} tab={tab} links={inviteLinks} />

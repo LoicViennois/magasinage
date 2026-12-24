@@ -43,7 +43,7 @@ Qui peut créer un ✉️ _lien d'invitation_ (INV-005) peut aussi révoquer cel
 ```gherkin
 Scénario: Gus, 🎟️ invité, ne gère pas le ✉️ lien d'invitation
   Étant donné que Gus a rejoint le 👥 groupe "Famille" en 🎟️ invité avec un ✉️ lien d'invitation
-  Quand il ouvre l'onglet « Paramètres »
+  Quand il ouvre l'onglet « Membres »
   Alors l'app ne lui propose ni de créer ni de supprimer un ✉️ lien d'invitation
   Et le ✉️ lien d'invitation fonctionne toujours
 ```
@@ -91,7 +91,7 @@ d'expiration : un seul lien sert à toutes les personnes invitées, par exemple
 dans une conversation de groupe. Une fois ce lien révoqué (INV-004) ou expiré,
 la demande suivante crée un nouveau ✉️ _lien d'invitation_.
 
-Dans l'onglet « Paramètres », qui peut inviter (INV-005) retrouve le
+Dans l'onglet « `Membres` », qui peut inviter (INV-005) retrouve le
 ✉️ _lien d'invitation_ en cours, même après avoir rechargé la page, avec sa
 date d'expiration, pour le copier, le partager (INV-006) ou le révoquer. Le
 bouton « Créer un lien d'invitation » n'apparaît que s'il n'y en a aucun.
@@ -107,7 +107,7 @@ Scénario: Ana et Bob invitent avec le même ✉️ lien d'invitation
 
 Scénario: L'👑 admin retrouve puis révoque le ✉️ lien d'invitation
   Étant donné que l'👑 admin a créé un ✉️ lien d'invitation pour "Famille"
-  Quand il recharge la page et ouvre l'onglet « Paramètres »
+  Quand il recharge la page et ouvre l'onglet « Membres »
   Alors il retrouve le même ✉️ lien d'invitation et sa date d'expiration
   Et le bouton « Créer un lien d'invitation » n'est pas proposé
   Quand il révoque le ✉️ lien d'invitation et confirme
