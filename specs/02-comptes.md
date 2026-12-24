@@ -76,8 +76,8 @@ Scénario: Lou, 🎟️ invité, crée son 👤 compte avec un 📨 lien d'inscr
 ## ACC-006 — Un 🎟️ _invité_ utilise les 📝 _listes_ mais ne crée ni 👥 _groupe_ ni invitation
 
 Un 🎟️ _invité_ peut ajouter et cocher des 🛒 _éléments_. Il ne peut pas créer
-de 👥 _groupe_, créer de ✉️ _lien d'invitation_, ni devenir
-🔑 _propriétaire_ (`ACCOUNT_REQUIRED`).
+de 👥 _groupe_, créer ni révoquer de ✉️ _lien d'invitation_ (INV-004), ni
+devenir 🔑 _propriétaire_ (`ACCOUNT_REQUIRED`).
 
 ## ACC-007 — L'app est réservée aux personnes connectées
 

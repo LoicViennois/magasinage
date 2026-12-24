@@ -1457,6 +1457,41 @@ test("checking the last item leaves the done section in place", async ({
   expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
 });
 
+test("a guest can neither create nor delete the invite link @INV-004 @INV-005", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Lien et invité");
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const link = await copyInviteLink(admin);
+
+  const join = async (name: string) => {
+    const guest = await newUserPage(browser);
+    await open(guest, link);
+    await guest.getByLabel("Votre prénom").fill(name);
+    await guest.getByRole("button", { name: "Rejoindre en invité" }).click();
+    await guest.getByRole("tab", { name: "Paramètres" }).click();
+    return guest;
+  };
+  const gus = await join("Gus");
+  await expect(
+    gus.getByRole("button", { name: "Quitter le groupe" }),
+  ).toBeVisible();
+  await gus.getByRole("link", { name: /Membres.*2 membres/ }).click();
+  await expect(gus.getByRole("region", { name: /membres/i })).toBeVisible();
+  await expect(gus.getByRole("button", { name: /lien/i })).toHaveCount(0);
+
+  // The link still works.
+  const zoe = await join("Zoé");
+  await expect(
+    zoe.getByRole("link", { name: /Membres.*3 membres/ }),
+  ).toBeVisible();
+});
+
 test("the current invite link stays visible until it is revoked @INV-007 @INV-004 @UI-002", async ({
   browser,
 }) => {

@@ -84,6 +84,7 @@ export const revoke = authedMutation({
   args: { invitationId: v.id("invitations") },
   returns: v.null(),
   handler: async (ctx, args) => {
+    requireAccount(ctx.user);
     const invitation = await ctx.db.get("invitations", args.invitationId);
     if (!invitation) {
       throw appError("INVITE_LINK_NOT_FOUND", "Invitation not found.");
