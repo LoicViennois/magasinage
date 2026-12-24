@@ -1608,3 +1608,15 @@ export function filterEmojiCatalog(query: string): Array<EmojiEntry> {
     return entry.keywords.some((kw) => kw.includes(normalized));
   });
 }
+
+/** The emoji an item label shows in a group, given the group's choices. */
+export function resolveDisplayEmoji(
+  text: string,
+  groupEmojis: ReadonlyMap<string, string>,
+): string {
+  return (
+    lookupOverrideEmoji(text, groupEmojis) ??
+    matchDefaultEmoji(text) ??
+    DEFAULT_ITEM_EMOJI
+  );
+}

@@ -2,12 +2,14 @@ import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { requireMember } from "./lib/access";
+import { applyOnce, changeIdArg } from "./lib/applyOnce";
 import { appError } from "./lib/errors";
 import { authedMutation, authedQuery, requireAccount } from "./lib/functions";
 import {
   DEFAULT_CATALOG_ITEMS,
   DEFAULT_ITEM_EMOJI,
   buildOverrideMap,
+  resolveDisplayEmoji,
   lookupOverrideEmoji,
   matchDefaultEmoji,
   singularKeyVariants,
@@ -46,18 +48,6 @@ export async function loadGroupEmojiMap(
   return buildOverrideMap(await loadGroupEmojis(ctx, groupId));
 }
 
-/** The emoji an item label shows in a group, given the group's choices. */
-export function resolveDisplayEmoji(
-  text: string,
-  groupEmojis: ReadonlyMap<string, string>,
-): string {
-  return (
-    lookupOverrideEmoji(text, groupEmojis) ??
-    matchDefaultEmoji(text) ??
-    DEFAULT_ITEM_EMOJI
-  );
-}
-
 /** The emoji stored on a newly added item of a group. */
 export async function resolveItemEmojiForAdd(
   ctx: QueryCtx,
@@ -73,38 +63,44 @@ export async function resolveItemEmojiForAdd(
  * of that name in the group, now and later; other groups keep theirs.
  */
 export const setEmoji = authedMutation({
-  args: { groupId: v.id("groups"), label: v.string(), emoji: v.string() },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    requireAccount(ctx.user);
-    await requireMember(ctx, args.groupId, ctx.user);
-    await enforceRateLimit(ctx, "write", ctx.user._id);
-    const label = cleanText(args.label, "Item", { max: 200 });
-    const emoji = cleanText(args.emoji, "Emoji", { max: 16 });
-    const normalizedText = normalizeItemName(label);
-
-    const existing = await ctx.db
-      .query("groupEmojis")
-      .withIndex("by_groupId_and_normalizedText", (q) =>
-        q.eq("groupId", args.groupId).eq("normalizedText", normalizedText),
-      )
-      .unique();
-    if (existing) {
-      await ctx.db.patch("groupEmojis", existing._id, { label, emoji });
-      return null;
-    }
-    const saved = await loadGroupEmojis(ctx, args.groupId);
-    if (saved.length >= MAX_GROUP_EMOJIS) {
-      throw appError("CONFLICT", "This group has chosen too many emojis.");
-    }
-    await ctx.db.insert("groupEmojis", {
-      groupId: args.groupId,
-      normalizedText,
-      label,
-      emoji,
-    });
-    return null;
+  args: {
+    ...changeIdArg,
+    groupId: v.id("groups"),
+    label: v.string(),
+    emoji: v.string(),
   },
+  returns: v.null(),
+  handler: async (ctx, args) =>
+    await applyOnce(ctx, args.changeId, async () => {
+      requireAccount(ctx.user);
+      await requireMember(ctx, args.groupId, ctx.user);
+      await enforceRateLimit(ctx, "write", ctx.user._id);
+      const label = cleanText(args.label, "Item", { max: 200 });
+      const emoji = cleanText(args.emoji, "Emoji", { max: 16 });
+      const normalizedText = normalizeItemName(label);
+
+      const existing = await ctx.db
+        .query("groupEmojis")
+        .withIndex("by_groupId_and_normalizedText", (q) =>
+          q.eq("groupId", args.groupId).eq("normalizedText", normalizedText),
+        )
+        .unique();
+      if (existing) {
+        await ctx.db.patch("groupEmojis", existing._id, { label, emoji });
+        return null;
+      }
+      const saved = await loadGroupEmojis(ctx, args.groupId);
+      if (saved.length >= MAX_GROUP_EMOJIS) {
+        throw appError("CONFLICT", "This group has chosen too many emojis.");
+      }
+      await ctx.db.insert("groupEmojis", {
+        groupId: args.groupId,
+        normalizedText,
+        label,
+        emoji,
+      });
+      return null;
+    }),
 });
 
 const catalogEntryValidator = v.object({

@@ -25,6 +25,8 @@ import {
   watchRecovery,
 } from "#/features/offline/recovery";
 import { OfflineBanner } from "#/features/offline/offline-banner";
+import { RefusedChanges } from "#/features/offline/refused-changes";
+import { useSendChanges } from "#/features/offline/use-outbox";
 import {
   OfflineAwareError,
   OfflineError,
@@ -61,6 +63,7 @@ export const Route = createFileRoute("/_authed")({
 function AuthedLayout() {
   useRedirectWhenSignedOut();
   useReconnectOnReturn();
+  useSendChanges();
   return (
     <AwningTitleProvider>
       <AuthedShell />
@@ -102,6 +105,7 @@ function AuthedShell() {
         {/* Private queries start only once Convex has the session token
             (features/offline/queries.ts). */}
         {showPages && <OfflineBanner />}
+        {showPages && <RefusedChanges />}
         {showPages ? <Outlet /> : <RoutePending />}
       </main>
     </div>

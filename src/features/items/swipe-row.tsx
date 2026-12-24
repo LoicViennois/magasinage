@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import { cn } from "cn";
 import { Pencil, Trash2 } from "lucide-react";
-import { useIsLive } from "#/features/offline/queries";
 import { Button } from "#/components/ui/button";
 
 /** How far a row slides to the left when the keyboard reaches its trash, in px. */
@@ -65,8 +64,7 @@ export function SwipeRow({
   onEdit?: () => void;
   children: React.ReactNode;
 }) {
-  const live = useIsLive();
-  const enabled = live && !disabled;
+  const enabled = !disabled;
   const row = useRef<HTMLElement>(null);
   // While a finger drags the row, or the row leaves: how far it has slid.
   const [sliding, setSliding] = useState<number | null>(null);

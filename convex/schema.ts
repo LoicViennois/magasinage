@@ -86,6 +86,8 @@ export default defineSchema({
     // Chosen or guessed from the name at creation. Stores created before
     // emojis existed have none and fall back to the guess on display.
     emoji: v.optional(v.string()),
+    // The id the device that added it gave it, before it was sent (OFF-002).
+    clientId: v.optional(v.string()),
   }).index("by_groupId_and_order", ["groupId", "order"]),
 
   // Demo feature: a shared checklist per group (shopping list, chores…).
@@ -105,6 +107,8 @@ export default defineSchema({
     // When the item was checked off. Items checked before this existed have
     // none and sort after timestamped ones.
     completedAt: v.optional(v.number()),
+    // The id the device that added it gave it, before it was sent (OFF-002).
+    clientId: v.optional(v.string()),
   })
     .index("by_groupId_and_completed_and_order", [
       "groupId",
@@ -182,6 +186,11 @@ export default defineSchema({
     // Expenses created before emojis existed have none and fall back to the
     // same guess on display. Reimbursements have none.
     emoji: v.optional(v.string()),
+    // The id the device that added it gave it, before it was sent (OFF-002).
+    clientId: v.optional(v.string()),
+    // Names the last edit, so that a change made from an older one is refused
+    // (OFF-004). Expenses not edited since versions exist may have none.
+    version: v.optional(v.string()),
   })
     .index("by_groupId_and_paidAt", ["groupId", "paidAt"])
     .index("by_groupId_and_kind_and_paidAt", ["groupId", "kind", "paidAt"]),
@@ -199,7 +208,17 @@ export default defineSchema({
     paidAt: v.number(),
     createdBy: v.id("users"),
     emoji: v.optional(v.string()),
+    clientId: v.optional(v.string()),
+    version: v.optional(v.string()),
   }).index("by_groupId", ["groupId"]),
+
+  // Changes received with an id, and what they returned, so that one sent
+  // again is not applied twice (OFF-002, lib/applyOnce.ts). Purged by age.
+  appliedChanges: defineTable({
+    userId: v.id("users"),
+    changeId: v.string(),
+    result: v.union(v.string(), v.null()),
+  }).index("by_userId_and_changeId", ["userId", "changeId"]),
 
   // Incrementally maintained totals for a group's shared expenses.
   expenseTotals: defineTable({

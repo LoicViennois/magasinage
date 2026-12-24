@@ -12,6 +12,9 @@ export function getContext() {
   const convexQueryClient = new ConvexQueryClient(env.convexUrl, {
     initialAuthTokenReuse: true,
     authRefreshTokenLeewaySeconds: 60,
+    // Changes wait on the device and are sent at the next launch: leaving the
+    // page loses nothing (spec OFF-002).
+    unsavedChangesWarning: false,
   });
 
   const queryClient: QueryClient = new QueryClient({

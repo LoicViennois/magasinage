@@ -71,12 +71,16 @@ export function setLastCheckedStore(
  */
 export function resolveLastCheckedStoreName(
   groupId: string,
-  stores?: ReadonlyArray<{ _id: string; name: string }>,
+  stores?: ReadonlyArray<{ _id: string; name: string; clientId?: string }>,
 ): string | null {
   const stored = getLastCheckedStore(groupId);
   if (!stored) return null;
   if (!stores) return stored.storeName;
-  const match = stores.find((store) => store._id === stored.storeId);
+  const match = stores.find(
+    // Checked off before the store it is in was sent to the server.
+    (store) =>
+      store._id === stored.storeId || store.clientId === stored.storeId,
+  );
   if (!match) {
     setLastCheckedStore(groupId, null);
     return null;

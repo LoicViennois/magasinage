@@ -8,7 +8,9 @@
  * @module
  */
 
+import type * as appliedChanges from "../appliedChanges.js";
 import type * as auth from "../auth.js";
+import type * as crons from "../crons.js";
 import type * as emojiCatalog from "../emojiCatalog.js";
 import type * as expenses from "../expenses.js";
 import type * as groups from "../groups.js";
@@ -43,7 +45,9 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  appliedChanges: typeof appliedChanges;
   auth: typeof auth;
+  crons: typeof crons;
   emojiCatalog: typeof emojiCatalog;
   expenses: typeof expenses;
   groups: typeof groups;

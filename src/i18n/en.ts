@@ -446,9 +446,51 @@ export const en = {
     title: "Offline",
     description:
       "Check your internet connection. The page reloads by itself when the network is back.",
-    banner: (date: string) =>
-      `Offline: data from ${date}, read-only until the network is back.`,
-    bannerNoDate: "Offline: read-only until the network is back.",
+    banner: (date: string) => `Offline: data from ${date}.`,
+    bannerNoDate: "Offline.",
+    willSend: "Your changes will be sent when the network is back.",
+    waiting: (count: number) =>
+      `${count} change${count === 1 ? "" : "s"} waiting, sent when the network is back.`,
+    sending: (count: number) =>
+      `Sending ${count} waiting change${count === 1 ? "" : "s"}…`,
+    refusedTitle: (count: number) =>
+      count === 1
+        ? "1 change was not saved"
+        : `${count} changes were not saved`,
+    dismiss: "Got it",
+    signOutTitle: "Sign out?",
+    signOutNeedsNetwork: "No network: you are still signed in.",
+    signOutLoses: (count: number) =>
+      count === 1
+        ? "1 waiting change has not been sent yet. It will be lost."
+        : `${count} waiting changes have not been sent yet. They will be lost.`,
+    changes: {
+      addItem: (text: string) => `Add “${text}” to the list`,
+      renameItem: (text: string) => `Rename an item to “${text}”`,
+      checkItem: (text: string) => `Check “${text}”`,
+      uncheckItem: (text: string) => `Uncheck “${text}”`,
+      moveItem: (text: string) => `Move “${text}”`,
+      removeItem: (text: string) => `Remove “${text}”`,
+      setItemEmoji: (text: string, emoji: string) =>
+        `Change the emoji of “${text}” to ${emoji}`,
+      addStore: (name: string) => `Add the store “${name}”`,
+      renameStore: (name: string) => `Rename a store to “${name}”`,
+      setStoreEmoji: (name: string, emoji: string) =>
+        `Change the emoji of the store “${name}” to ${emoji}`,
+      reorderStores: "Reorder the stores",
+      addExpense: (label: string, amount: string) =>
+        `Add the expense “${label}” of ${amount}`,
+      updateExpense: (label: string, amount: string) =>
+        `Edit the expense “${label}” (${amount})`,
+      removeExpense: (label: string, amount: string) =>
+        `Delete “${label}” (${amount})`,
+      restoreExpense: (label: string, amount: string) =>
+        `Restore “${label}” (${amount})`,
+      settle: (label: string, amount: string) =>
+        `Validate the reimbursement “${label}” (${amount})`,
+      updateSettlement: (label: string, amount: string) =>
+        `Edit the reimbursement “${label}” (${amount})`,
+    },
   },
   emails: {
     linkLifetime: (duration: string) => `This link works for ${duration}.`,
@@ -491,6 +533,10 @@ export const en = {
     NOT_FOUND: "This item does not exist or is no longer available.",
     INVALID_ARGUMENT: "Some information is invalid.",
     CONFLICT: "This action is not possible right now.",
+    CHANGED_MEANWHILE:
+      "Another member made a change in the meantime: their version is kept.",
+    ALREADY_SETTLED:
+      "This reimbursement was already validated, or the debt went down in the meantime.",
     RATE_LIMITED: "Too many attempts. Please wait a moment and try again.",
     unknown: "Something went wrong. Please try again.",
     pageTitle: "Something went wrong",

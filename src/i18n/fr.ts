@@ -456,10 +456,55 @@ export const fr: Messages = {
     title: "Hors connexion",
     description:
       "Vérifiez votre connexion internet. La page se recharge d’elle-même au retour du réseau.",
-    banner: (date: string) =>
-      `Hors connexion : données du ${date}, en lecture seule jusqu’au retour du réseau.`,
-    bannerNoDate:
-      "Hors connexion : en lecture seule jusqu’au retour du réseau.",
+    banner: (date: string) => `Hors connexion : données du ${date}.`,
+    bannerNoDate: "Hors connexion.",
+    willSend: "Vos modifications seront envoyées au retour du réseau.",
+    waiting: (count: number) =>
+      count === 1
+        ? "1 modification en attente, envoyée au retour du réseau."
+        : `${count} modifications en attente, envoyées au retour du réseau.`,
+    sending: (count: number) =>
+      count === 1
+        ? "Envoi de 1 modification en attente…"
+        : `Envoi de ${count} modifications en attente…`,
+    refusedTitle: (count: number) =>
+      count === 1
+        ? "1 modification n’a pas été enregistrée"
+        : `${count} modifications n’ont pas été enregistrées`,
+    dismiss: "J’ai compris",
+    signOutTitle: "Se déconnecter ?",
+    signOutNeedsNetwork: "Pas de réseau : vous êtes toujours connecté(e).",
+    signOutLoses: (count: number) =>
+      count === 1
+        ? "1 modification en attente n’a pas encore été envoyée. Elle sera perdue."
+        : `${count} modifications en attente n’ont pas encore été envoyées. Elles seront perdues.`,
+    changes: {
+      addItem: (text: string) => `Ajouter « ${text} » à la liste`,
+      renameItem: (text: string) => `Renommer un élément en « ${text} »`,
+      checkItem: (text: string) => `Cocher « ${text} »`,
+      uncheckItem: (text: string) => `Décocher « ${text} »`,
+      moveItem: (text: string) => `Déplacer « ${text} »`,
+      removeItem: (text: string) => `Supprimer « ${text} »`,
+      setItemEmoji: (text: string, emoji: string) =>
+        `Changer l’emoji de « ${text} » en ${emoji}`,
+      addStore: (name: string) => `Ajouter le magasin « ${name} »`,
+      renameStore: (name: string) => `Renommer un magasin en « ${name} »`,
+      setStoreEmoji: (name: string, emoji: string) =>
+        `Changer l’emoji du magasin « ${name} » en ${emoji}`,
+      reorderStores: "Réordonner les magasins",
+      addExpense: (label: string, amount: string) =>
+        `Ajouter la dépense « ${label} » de ${amount}`,
+      updateExpense: (label: string, amount: string) =>
+        `Modifier la dépense « ${label} » (${amount})`,
+      removeExpense: (label: string, amount: string) =>
+        `Supprimer « ${label} » (${amount})`,
+      restoreExpense: (label: string, amount: string) =>
+        `Rétablir « ${label} » (${amount})`,
+      settle: (label: string, amount: string) =>
+        `Valider le remboursement « ${label} » (${amount})`,
+      updateSettlement: (label: string, amount: string) =>
+        `Modifier le remboursement « ${label} » (${amount})`,
+    },
   },
   emails: {
     linkLifetime: (duration: string) => `Ce lien est valable ${duration}.`,
@@ -504,6 +549,10 @@ export const fr: Messages = {
     NOT_FOUND: "Cet élément n’existe pas ou n’est plus disponible.",
     INVALID_ARGUMENT: "Certaines informations sont invalides.",
     CONFLICT: "Cette action n’est pas possible pour le moment.",
+    CHANGED_MEANWHILE:
+      "Un autre membre a fait une modification entre-temps : sa version est gardée.",
+    ALREADY_SETTLED:
+      "Ce remboursement a déjà été validé, ou la dette a baissé entre-temps.",
     RATE_LIMITED: "Trop de tentatives. Patientez un instant puis réessayez.",
     unknown: "Une erreur est survenue. Réessayez.",
     pageTitle: "Une erreur est survenue",

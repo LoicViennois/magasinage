@@ -1,31 +1,37 @@
-import { useMutation } from "convex/react";
-import { api } from "#convex/_generated/api";
 import type { Id } from "#convex/_generated/dataModel";
+import { DEFAULT_CURRENCY, formatMinorAmount } from "#convex/lib/expenseMath";
+import type { CurrencyCode } from "#convex/lib/expenseMath";
 import { toast } from "#/components/ui/toast";
-import { m } from "#/i18n";
-import { notifyError } from "#/lib/notify";
+import { outbox } from "#/features/offline/outbox";
+import { useMakeChange } from "#/features/offline/use-outbox";
+import { locale, m } from "#/i18n";
+import type { ExpenseEntry } from "./expense-form";
 
 /**
  * Removes an expense or a reimbursement, then offers to put it back with a
- * toast, as for an item of the list (EXP-011). Resolves to whether it was
- * removed; a failure is reported to the member.
+ * toast, as for an item of the list (EXP-011).
  */
-export function useRemoveExpenseWithUndo() {
-  const remove = useMutation(api.expenses.remove);
-  const restore = useMutation(api.expenses.restore);
+export function useRemoveExpenseWithUndo(
+  groupId: Id<"groups">,
+  currency: CurrencyCode = DEFAULT_CURRENCY,
+) {
+  const makeChange = useMakeChange(groupId);
 
-  return async (entry: {
-    _id: Id<"expenses">;
-    kind: "expense" | "settlement";
-    label: string;
-  }): Promise<boolean> => {
-    let removedId: Id<"removedExpenses">;
-    try {
-      removedId = await remove({ expenseId: entry._id });
-    } catch (error) {
-      notifyError(error);
-      return false;
-    }
+  return (entry: ExpenseEntry) => {
+    const label =
+      entry.kind === "settlement"
+        ? m.expenses.reimbursementEntryTitle(
+            entry.paidByName,
+            entry.splits[0]?.name ?? "",
+          )
+        : entry.label;
+    const amount = formatMinorAmount(entry.amountMinor, currency, locale);
+    const removalId = makeChange(
+      "expenses.remove",
+      { expenseId: entry._id, baseVersion: entry.version ?? null },
+      m.offline.changes.removeExpense(label, amount),
+      () => ({ before: entry, after: null }),
+    );
     // The toast stays while it slides away: a second tap must not restore
     // the entry twice.
     let restored = false;
@@ -41,10 +47,18 @@ export function useRemoveExpenseWithUndo() {
           if (restored) return;
           restored = true;
           toast.close(toastId);
-          void restore({ removedId }).catch(notifyError);
+          // Not sent yet, the removal is simply forgotten.
+          if (!outbox.cancel(removalId)) {
+            makeChange(
+              "expenses.restore",
+              // Known as the id of what the removal put aside.
+              { removedId: removalId as Id<"removedExpenses"> },
+              m.offline.changes.restoreExpense(label, amount),
+              () => ({ before: null, after: entry }),
+            );
+          }
         },
       },
     });
-    return true;
   };
 }
