@@ -34,7 +34,7 @@ export async function requireMember(
 ) {
   const membership = await getMembership(ctx, groupId, user._id);
   if (!membership) {
-    throw appError("NOT_FOUND", "Group not found.");
+    throw appError("GROUP_NOT_FOUND", "Group not found.");
   }
   return membership;
 }
@@ -49,7 +49,7 @@ export async function requireOwner(
 ) {
   const membership = await requireMember(ctx, groupId, user);
   if (membership.role !== "owner") {
-    throw appError("FORBIDDEN", "Only group owners can do this.");
+    throw appError("OWNER_ONLY", "Only group owners can do this.");
   }
   return membership;
 }
@@ -69,7 +69,7 @@ export async function assertCanJoin(
     .take(MAX_GROUPS_PER_USER);
   if (userGroups.length >= MAX_GROUPS_PER_USER) {
     throw appError(
-      "CONFLICT",
+      "TOO_MANY_GROUPS",
       "You have reached the maximum number of groups.",
     );
   }
@@ -78,6 +78,6 @@ export async function assertCanJoin(
     .withIndex("by_groupId_and_userId", (q) => q.eq("groupId", groupId))
     .take(MAX_MEMBERS_PER_GROUP);
   if (groupMembers.length >= MAX_MEMBERS_PER_GROUP) {
-    throw appError("CONFLICT", "This group is full.");
+    throw appError("GROUP_FULL", "This group is full.");
   }
 }

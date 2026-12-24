@@ -76,7 +76,7 @@ export const get = authedQuery({
     const membership = await requireMember(ctx, args.groupId, ctx.user);
     const group = await ctx.db.get("groups", args.groupId);
     if (!group) {
-      throw appError("NOT_FOUND", "Group not found.");
+      throw appError("GROUP_NOT_FOUND", "Group not found.");
     }
     const memberships = await ctx.db
       .query("memberships")
@@ -119,7 +119,7 @@ export const create = authedMutation({
       .take(MAX_GROUPS_PER_USER);
     if (myGroups.length >= MAX_GROUPS_PER_USER) {
       throw appError(
-        "CONFLICT",
+        "TOO_MANY_GROUPS",
         "You have reached the maximum number of groups.",
       );
     }
@@ -183,7 +183,7 @@ export const leave = authedMutation({
       ).filter((m) => m.role === "owner");
       if (owners.length <= 1) {
         throw appError(
-          "CONFLICT",
+          "LAST_OWNER",
           "You are the only owner. Promote someone or delete the group.",
         );
       }
@@ -199,7 +199,7 @@ export const removeMember = authedMutation({
   handler: async (ctx, args) => {
     await requireOwner(ctx, args.groupId, ctx.user);
     if (args.userId === ctx.user._id) {
-      throw appError("INVALID_ARGUMENT", "Use “Leave group” instead.");
+      throw appError("OWN_MEMBERSHIP", "Use “Leave group” instead.");
     }
     const target = await ctx.db
       .query("memberships")
@@ -208,7 +208,7 @@ export const removeMember = authedMutation({
       )
       .unique();
     if (!target) {
-      throw appError("NOT_FOUND", "Member not found.");
+      throw appError("MEMBER_NOT_FOUND", "Member not found.");
     }
     await ctx.db.delete("memberships", target._id);
     return null;
@@ -221,7 +221,7 @@ export const setRole = authedMutation({
   handler: async (ctx, args) => {
     await requireOwner(ctx, args.groupId, ctx.user);
     if (args.userId === ctx.user._id) {
-      throw appError("INVALID_ARGUMENT", "You cannot change your own role.");
+      throw appError("OWN_ROLE", "You cannot change your own role.");
     }
     const target = await ctx.db
       .query("memberships")
@@ -230,13 +230,13 @@ export const setRole = authedMutation({
       )
       .unique();
     if (!target) {
-      throw appError("NOT_FOUND", "Member not found.");
+      throw appError("MEMBER_NOT_FOUND", "Member not found.");
     }
     if (args.role === "owner") {
       // Owners manage the group, so they need a real account.
       const targetUser = await ctx.db.get("users", args.userId);
       if (!targetUser || targetUser.kind === "guest") {
-        throw appError("ACCOUNT_REQUIRED", "Guests cannot become owners.");
+        throw appError("GUEST_AS_OWNER", "Guests cannot become owners.");
       }
     }
     await ctx.db.patch("memberships", target._id, { role: args.role });

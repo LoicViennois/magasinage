@@ -26,7 +26,7 @@ export async function applyOnce<T extends string | null>(
     return await apply();
   }
   if (changeId.length === 0 || changeId.length > MAX_CHANGE_ID_LENGTH) {
-    throw appError("INVALID_ARGUMENT", "Invalid change id.");
+    throw appError("CHANGE_ID_INVALID", "Invalid change id.");
   }
   const applied = await ctx.db
     .query("appliedChanges")

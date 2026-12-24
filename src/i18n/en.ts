@@ -1,4 +1,6 @@
+import type { AppErrorReason } from "../../convex/lib/errors";
 import { appConfig } from "#/config";
+
 // Source of truth for UI strings. Other locales must match this shape,
 // which TypeScript enforces through the `Messages` type.
 export const en = {
@@ -526,6 +528,73 @@ export const en = {
       note: "If you did not ask for this link, you can ignore this email: nobody can sign in without it.",
     },
   },
+  // Why the backend refused an action: one message per reason.
+  refusals: {
+    SIGNED_OUT: "Your session has expired. Please sign in again.",
+    ACCOUNT_REQUIRED: "Create an account to do this.",
+    ADMIN_ONLY: "Only the administrator can do this.",
+    OWNER_ONLY: "Only an owner of the group can do this.",
+    RATE_LIMITED: "Too many attempts. Please wait a moment and try again.",
+    CHANGE_ID_INVALID: "This change could not be read. Please make it again.",
+    CHANGED_MEANWHILE:
+      "Another member made a change in the meantime: their version is kept.",
+    ALREADY_SETTLED:
+      "This reimbursement was already validated, or the debt went down in the meantime.",
+    ACCOUNT_NOT_FOUND: "This account no longer exists.",
+    OWN_ACCOUNT: "You cannot delete your own account.",
+    SIGNUP_LINK_NOT_FOUND: "This sign-up link no longer exists.",
+    GROUP_NOT_FOUND:
+      "This group no longer exists, or you are no longer a member of it.",
+    TOO_MANY_GROUPS:
+      "You have reached the maximum number of groups. Leave one first.",
+    GROUP_FULL: "This group is full.",
+    LAST_OWNER:
+      "You cannot leave: you are the only owner. Make someone else an owner or delete the group.",
+    MEMBER_NOT_FOUND: "This person is no longer a member of the group.",
+    OWN_MEMBERSHIP: "To remove yourself from the group, leave it.",
+    OWN_ROLE: "You cannot change your own role. Ask another owner.",
+    GUEST_AS_OWNER: "A guest must create an account to become an owner.",
+    INVITE_LINK_NOT_FOUND: "This invite link no longer exists.",
+    INVITE_LINK_INVALID:
+      "This invite link is invalid or has expired. Ask for a new one.",
+    ITEM_NOT_FOUND: "This item is no longer in the list.",
+    LIST_FULL: "The list is full. Check or delete some items first.",
+    DONE_ITEM_MOVED: "This item is done. Uncheck it to move it.",
+    STORE_NOT_FOUND: "This store no longer exists.",
+    TOO_MANY_STORES:
+      "The list has reached its maximum number of stores. Delete one first.",
+    STORE_NAME_TAKEN: "A store with this name already exists.",
+    NOT_AN_EMOJI: "This is not an emoji. Choose another one.",
+    TOO_MANY_EMOJIS:
+      "The group has reached its maximum number of chosen emojis.",
+    DEFAULT_ITEM: "This item is part of the default catalog and stays there.",
+    EXPENSE_NOT_FOUND: "This expense no longer exists.",
+    REMOVED_EXPENSE_NOT_FOUND: "It is too late to undo this deletion.",
+    NOT_AN_EXPENSE: "This is a reimbursement, not an expense.",
+    AMOUNT_INVALID: "The amount must be above zero, and not too large.",
+    DATE_INVALID: "The date must be between the year 2000 and today.",
+    PAYER_NOT_MEMBER:
+      "The person who paid is no longer a member of the group. Choose someone else.",
+    NO_MEMBERS: "The group has no members to share this expense.",
+    NO_PARTICIPANT: "Choose at least one person to share this expense.",
+    PARTICIPANT_NOT_MEMBER:
+      "Someone in the split is no longer a member of the group.",
+    DUPLICATE_PARTICIPANT: "The same person appears twice in the split.",
+    SHARES_MISSING: "Enter each member’s share.",
+    SHARE_AMOUNT_INVALID: "A share cannot be negative.",
+    SHARE_AMOUNTS_SUM: "The shares must add up to the amount of the expense.",
+    SHARE_PERCENTAGE_INVALID: "A share must be between 0 and 100%.",
+    SHARE_PERCENTAGES_SUM: "The shares must add up to 100%.",
+    REIMBURSEMENT_NOT_FOUND: "This reimbursement no longer exists.",
+    NOT_A_REIMBURSEMENT: "This is an expense, not a reimbursement.",
+    REIMBURSEMENT_TO_SELF:
+      "A reimbursement must be between two different people.",
+    REIMBURSEMENT_NOT_MEMBER:
+      "One of these two people is no longer a member of the group.",
+    TEXT_REQUIRED: "This text cannot be empty.",
+    TEXT_TOO_LONG: "This text is too long. Shorten it.",
+  } satisfies Record<AppErrorReason, string>,
+  // Fallbacks, when the reason is unknown.
   errors: {
     UNAUTHENTICATED: "Your session has expired. Please sign in again.",
     FORBIDDEN: "You are not allowed to do this.",

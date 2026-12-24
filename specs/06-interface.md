@@ -253,3 +253,26 @@ Scénario: Rita lit « À propos », avant et après s'être connectée
   Alors la barre du haut montre toujours « À propos », à côté du menu du 👤 compte
   Et « À propos » ouvre la même fenêtre
 ```
+
+## UI-016 — Un refus dit pourquoi
+
+Quand le serveur refuse une action, l'app affiche la raison précise de ce
+refus : la règle qui bloque ou, si l'objet visé n'existe plus, lequel. Quand
+le 🙂 _utilisateur_ peut y remédier, le message dit comment.
+
+```gherkin
+Scénario: Le dernier 🔑 propriétaire essaie de quitter son 👥 groupe
+  Étant donné que Rita est la seule 🔑 propriétaire du 👥 groupe "Famille"
+  Quand elle confirme vouloir quitter le 👥 groupe
+  Alors un message dit qu'elle est la seule 🔑 propriétaire
+  Et l'invite à nommer quelqu'un d'autre ou à supprimer le 👥 groupe
+  Et elle fait toujours partie du 👥 groupe
+```
+
+```gherkin
+Scénario: Un 🧑‍🤝‍🧑 membre donne à un 🏪 magasin un nom déjà pris
+  Étant donné un 👥 groupe avec les 🏪 magasins "Marché" et "Boulangerie"
+  Quand un 🧑‍🤝‍🧑 membre renomme "Marché" en "Boulangerie"
+  Alors un message dit qu'un 🏪 magasin porte déjà ce nom
+  Et le 🏪 magasin s'appelle toujours "Marché"
+```

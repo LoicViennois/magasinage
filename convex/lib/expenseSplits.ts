@@ -114,7 +114,7 @@ export function buildExpenseSplits(
 } {
   const memberSet = new Set(memberIds);
   if (memberIds.length === 0) {
-    throw appError("CONFLICT", "The group has no members.");
+    throw appError("NO_MEMBERS", "The group has no members.");
   }
 
   // If no explicit split was passed, apply the group's default split.
@@ -150,7 +150,7 @@ export function buildExpenseSplits(
     for (const userId of participantIds) {
       if (!memberSet.has(userId)) {
         throw appError(
-          "INVALID_ARGUMENT",
+          "PARTICIPANT_NOT_MEMBER",
           "Split participant is not a member.",
         );
       }
@@ -161,7 +161,7 @@ export function buildExpenseSplits(
     }
     if (uniqueParticipants.length === 0) {
       throw appError(
-        "INVALID_ARGUMENT",
+        "NO_PARTICIPANT",
         "At least one member must participate in the expense.",
       );
     }
@@ -183,10 +183,7 @@ export function buildExpenseSplits(
 
   if (mode === "amount") {
     if (!requestedSplitAmounts || requestedSplitAmounts.length === 0) {
-      throw appError(
-        "INVALID_ARGUMENT",
-        "Amount split requires member amounts.",
-      );
+      throw appError("SHARES_MISSING", "Amount split requires member amounts.");
     }
     const seen = new Set<Id<"users">>();
     let totalSplitMinor = 0;
@@ -194,12 +191,12 @@ export function buildExpenseSplits(
     for (const share of requestedSplitAmounts) {
       if (!memberSet.has(share.userId)) {
         throw appError(
-          "INVALID_ARGUMENT",
+          "PARTICIPANT_NOT_MEMBER",
           "Split participant is not a member.",
         );
       }
       if (seen.has(share.userId)) {
-        throw appError("INVALID_ARGUMENT", "Duplicate member in split.");
+        throw appError("DUPLICATE_PARTICIPANT", "Duplicate member in split.");
       }
       if (
         !Number.isInteger(share.amountMinor) ||
@@ -207,7 +204,7 @@ export function buildExpenseSplits(
         share.amountMinor > amountMinor
       ) {
         throw appError(
-          "INVALID_ARGUMENT",
+          "SHARE_AMOUNT_INVALID",
           "Share amounts must be non-negative whole cents.",
         );
       }
@@ -217,7 +214,7 @@ export function buildExpenseSplits(
     }
     if (totalSplitMinor !== amountMinor) {
       throw appError(
-        "INVALID_ARGUMENT",
+        "SHARE_AMOUNTS_SUM",
         "Share amounts must add up to the expense amount.",
       );
     }
@@ -239,7 +236,7 @@ export function buildExpenseSplits(
   // Custom percentage split.
   if (!requestedSplits || requestedSplits.length === 0) {
     throw appError(
-      "INVALID_ARGUMENT",
+      "SHARES_MISSING",
       "Percentage split requires member shares.",
     );
   }
@@ -248,10 +245,13 @@ export function buildExpenseSplits(
   const validated: Array<{ userId: Id<"users">; percentage: number }> = [];
   for (const share of requestedSplits) {
     if (!memberSet.has(share.userId)) {
-      throw appError("INVALID_ARGUMENT", "Split participant is not a member.");
+      throw appError(
+        "PARTICIPANT_NOT_MEMBER",
+        "Split participant is not a member.",
+      );
     }
     if (seen.has(share.userId)) {
-      throw appError("INVALID_ARGUMENT", "Duplicate member in split.");
+      throw appError("DUPLICATE_PARTICIPANT", "Duplicate member in split.");
     }
     if (
       !Number.isFinite(share.percentage) ||
@@ -259,7 +259,7 @@ export function buildExpenseSplits(
       share.percentage > 100
     ) {
       throw appError(
-        "INVALID_ARGUMENT",
+        "SHARE_PERCENTAGE_INVALID",
         "Share percentages must be between 0 and 100.",
       );
     }
@@ -270,7 +270,7 @@ export function buildExpenseSplits(
   }
   if (totalBasisPoints !== 10_000) {
     throw appError(
-      "INVALID_ARGUMENT",
+      "SHARE_PERCENTAGES_SUM",
       "Share percentages must add up to 100%.",
     );
   }

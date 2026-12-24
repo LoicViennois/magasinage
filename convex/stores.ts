@@ -32,7 +32,7 @@ async function getStoreForMember(
 ) {
   const store = await ctx.db.get("stores", storeId);
   if (!store) {
-    throw appError("NOT_FOUND", "Store not found.");
+    throw appError("STORE_NOT_FOUND", "Store not found.");
   }
   await requireMember(ctx, store.groupId, user);
   return store;
@@ -85,10 +85,16 @@ export const create = authedMutation({
         return sameName._id;
       }
       if (existing.length >= MAX_STORES_PER_GROUP) {
-        throw appError("CONFLICT", "This list has reached the store limit.");
+        throw appError(
+          "TOO_MANY_STORES",
+          "This list has reached the store limit.",
+        );
       }
       if (sameName) {
-        throw appError("CONFLICT", "A store with this name already exists.");
+        throw appError(
+          "STORE_NAME_TAKEN",
+          "A store with this name already exists.",
+        );
       }
       const maxOrder = existing.reduce((max, s) => Math.max(max, s.order), -1);
       const storeId = await ctx.db.insert("stores", {
@@ -141,7 +147,10 @@ export const rename = authedMutation({
             s._id !== store._id && normalizeItemName(s.name) === normalizedName,
         )
       ) {
-        throw appError("CONFLICT", "A store with this name already exists.");
+        throw appError(
+          "STORE_NAME_TAKEN",
+          "A store with this name already exists.",
+        );
       }
       // A store without an emoji shows the one guessed from its name: pin it so
       // that renaming keeps what the group saw.
@@ -178,7 +187,7 @@ export const reorder = authedMutation({
             // Removed before this order arrived (OFF-003).
             continue;
           }
-          throw appError("NOT_FOUND", "Store not found.");
+          throw appError("STORE_NOT_FOUND", "Store not found.");
         }
         if (seen.has(id)) {
           continue;

@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { ConvexError } from "convex/values";
+import { appError } from "#convex/lib/errors";
+import { m } from "#/i18n";
+import { getRefusalMessage } from "#/lib/errors";
 import { isLocalId, newChangeId, resolveArgs } from "./changes";
 import type { Change } from "./changes";
 import { createOutbox } from "./outbox";
@@ -228,6 +231,23 @@ describe("sending the waiting changes", () => {
         { id: "local-a", title: "items.add local-a", code: "CONFLICT" },
       ],
     });
+  });
+
+  test("a refusal keeps its precise reason, to show it @OFF-005 @UI-016", async () => {
+    const outbox = createOutbox(memoryStorage());
+    outbox.add(add("local-a"));
+    await sendChanges({
+      outbox,
+      userId: "ana",
+      wait: noWait,
+      send: () => Promise.reject(appError("LIST_FULL", "For the logs.")),
+    });
+    const [refused] = outbox.getSnapshot().refused;
+    expect(getRefusalMessage(refused)).toBe(m.refusals.LIST_FULL);
+  });
+
+  test("a refusal kept by an older version shows what its code says", () => {
+    expect(getRefusalMessage({ code: "CONFLICT" })).toBe(m.errors.CONFLICT);
   });
 
   test("says nothing about an item that is gone, but does about an expense @OFF-003 @OFF-004", async () => {

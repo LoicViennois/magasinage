@@ -109,11 +109,11 @@ export const deleteAccount = authedMutation({
   handler: async (ctx, args) => {
     requireAdmin(ctx.user);
     if (args.userId === ctx.user._id) {
-      throw appError("INVALID_ARGUMENT", "You cannot delete your own account.");
+      throw appError("OWN_ACCOUNT", "You cannot delete your own account.");
     }
     const user = await ctx.db.get("users", args.userId);
     if (!user) {
-      throw appError("NOT_FOUND", "Account not found.");
+      throw appError("ACCOUNT_NOT_FOUND", "Account not found.");
     }
     await leaveAllGroups(ctx, user._id);
     await ctx.db.delete("users", user._id);

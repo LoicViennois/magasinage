@@ -11,7 +11,7 @@ convex/                      Backend (Convex functions, schema, auth)
   lib/functions.ts           authedQuery / authedMutation (inject ctx.user)
   lib/access.ts              requireMember / requireOwner: the only authorization checks
   lib/applyOnce.ts           applyOnce: a change sent twice applies once
-  lib/errors.ts              appError(code, message): typed ConvexError codes
+  lib/errors.ts              appError(reason, message): why an action is refused
   lib/rateLimit.ts           enforceRateLimit(ctx, name, key)
   lib/validation.ts          cleanText: trim and bound user text
   groups.ts invitations.ts   Sharing model (groups, roles, invite links)
@@ -127,8 +127,10 @@ later.
 
 - Imports: `#/…` for `src/`, `#convex/…` for backend types and `api`.
 - Forms: TanStack Form with `TextField` (`src/components/form/text-field.tsx`).
-- Errors shown to users come from `m.errors[code]`. Backend messages are
-  for logs.
+- The backend refuses an action with `appError(reason, message)`. The reason
+  comes from `refusals` in `convex/lib/errors.ts`, which gives its code, and
+  users read `m.refusals[reason]`: TypeScript requires a message for every
+  reason in `en.ts` and `fr.ts` (UI-016). The `message` argument is for logs.
 - Environment variables: backend ones are declared in
   `convex/convex.config.ts` and read through `env` from `_generated/server`.
   Frontend ones go through `src/lib/env.ts`.

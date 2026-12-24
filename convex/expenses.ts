@@ -186,7 +186,7 @@ function validateAmountMinor(amountMinor: number) {
     amountMinor > MAX_EXPENSE_AMOUNT_MINOR
   ) {
     throw appError(
-      "INVALID_ARGUMENT",
+      "AMOUNT_INVALID",
       "Amount must be a positive integer within the allowed range.",
     );
   }
@@ -203,7 +203,7 @@ function validatePaidAt(paidAt: number) {
     paidAt > Date.now() + PAID_AT_FUTURE_TOLERANCE_MS
   ) {
     throw appError(
-      "INVALID_ARGUMENT",
+      "DATE_INVALID",
       "Expense date must be between the year 2000 and today.",
     );
   }
@@ -308,7 +308,7 @@ export const updateSettings = authedMutation({
       const shares = args.defaultShares ?? [];
       if (shares.length === 0) {
         throw appError(
-          "INVALID_ARGUMENT",
+          "SHARES_MISSING",
           "Custom default split requires member shares.",
         );
       }
@@ -317,12 +317,12 @@ export const updateSettings = authedMutation({
       for (const share of shares) {
         if (!memberSet.has(share.userId)) {
           throw appError(
-            "INVALID_ARGUMENT",
+            "PARTICIPANT_NOT_MEMBER",
             "Split participant is not a member.",
           );
         }
         if (seen.has(share.userId)) {
-          throw appError("INVALID_ARGUMENT", "Duplicate member in split.");
+          throw appError("DUPLICATE_PARTICIPANT", "Duplicate member in split.");
         }
         if (
           !Number.isFinite(share.percentage) ||
@@ -330,7 +330,7 @@ export const updateSettings = authedMutation({
           share.percentage > 100
         ) {
           throw appError(
-            "INVALID_ARGUMENT",
+            "SHARE_PERCENTAGE_INVALID",
             "Share percentages must be between 0 and 100.",
           );
         }
@@ -341,7 +341,7 @@ export const updateSettings = authedMutation({
       }
       if (totalBp !== 10_000) {
         throw appError(
-          "INVALID_ARGUMENT",
+          "SHARE_PERCENTAGES_SUM",
           "Share percentages must add up to 100%.",
         );
       }
@@ -813,7 +813,7 @@ export const add = authedMutation({
       const memberIds = members.map((m) => m.user._id);
       const paidBy = args.paidBy ?? ctx.user._id;
       if (!memberIds.includes(paidBy)) {
-        throw appError("INVALID_ARGUMENT", "Payer must be a group member.");
+        throw appError("PAYER_NOT_MEMBER", "Payer must be a group member.");
       }
 
       const { splitMode, splits } = buildExpenseSplits(
@@ -872,14 +872,14 @@ export const update = authedMutation({
     await applyOnce(ctx, args.changeId, async () => {
       const expense = await ctx.db.get("expenses", args.expenseId);
       if (!expense) {
-        throw appError("NOT_FOUND", "Expense not found.");
+        throw appError("EXPENSE_NOT_FOUND", "Expense not found.");
       }
       await requireMember(ctx, expense.groupId, ctx.user);
       requireVersion(expense, args.baseVersion);
       await enforceRateLimit(ctx, "write", ctx.user._id);
 
       if (expense.kind !== "expense") {
-        throw appError("CONFLICT", "A reimbursement cannot be edited.");
+        throw appError("NOT_AN_EXPENSE", "A reimbursement cannot be edited.");
       }
 
       validateAmountMinor(args.amountMinor);
@@ -908,7 +908,7 @@ export const update = authedMutation({
       ]);
       const memberIds = members.map((m) => m.user._id);
       if (!memberIds.includes(args.paidBy)) {
-        throw appError("INVALID_ARGUMENT", "Payer must be a group member.");
+        throw appError("PAYER_NOT_MEMBER", "Payer must be a group member.");
       }
 
       const { splitMode, splits } = buildExpenseSplits(
@@ -965,7 +965,7 @@ export const settle = authedMutation({
 
       if (args.fromUserId === args.toUserId) {
         throw appError(
-          "INVALID_ARGUMENT",
+          "REIMBURSEMENT_TO_SELF",
           "Reimbursement must be between two different members.",
         );
       }
@@ -988,7 +988,7 @@ export const settle = authedMutation({
       }
       if (!knownUsers.has(args.fromUserId) || !knownUsers.has(args.toUserId)) {
         throw appError(
-          "INVALID_ARGUMENT",
+          "REIMBURSEMENT_NOT_MEMBER",
           "Reimbursement participants must belong to the group.",
         );
       }
@@ -1041,19 +1041,22 @@ export const updateSettlement = authedMutation({
     await applyOnce(ctx, args.changeId, async () => {
       const settlement = await ctx.db.get("expenses", args.expenseId);
       if (!settlement) {
-        throw appError("NOT_FOUND", "Reimbursement not found.");
+        throw appError("REIMBURSEMENT_NOT_FOUND", "Reimbursement not found.");
       }
       await requireMember(ctx, settlement.groupId, ctx.user);
       await enforceRateLimit(ctx, "write", ctx.user._id);
 
       if (settlement.kind !== "settlement") {
-        throw appError("CONFLICT", "Only reimbursements can be edited here.");
+        throw appError(
+          "NOT_A_REIMBURSEMENT",
+          "Only reimbursements can be edited here.",
+        );
       }
       requireVersion(settlement, args.baseVersion);
       validateAmountMinor(args.amountMinor);
       if (args.fromUserId === args.toUserId) {
         throw appError(
-          "INVALID_ARGUMENT",
+          "REIMBURSEMENT_TO_SELF",
           "Reimbursement must be between two different members.",
         );
       }
@@ -1078,7 +1081,7 @@ export const updateSettlement = authedMutation({
       }
       if (!knownUsers.has(args.fromUserId) || !knownUsers.has(args.toUserId)) {
         throw appError(
-          "INVALID_ARGUMENT",
+          "REIMBURSEMENT_NOT_MEMBER",
           "Reimbursement participants must belong to the group.",
         );
       }
@@ -1125,7 +1128,7 @@ export const remove = authedMutation({
     await applyOnce(ctx, args.changeId, async () => {
       const expense = await ctx.db.get("expenses", args.expenseId);
       if (!expense) {
-        throw appError("NOT_FOUND", "Expense not found.");
+        throw appError("EXPENSE_NOT_FOUND", "Expense not found.");
       }
       await requireMember(ctx, expense.groupId, ctx.user);
       requireVersion(expense, args.baseVersion);
@@ -1155,7 +1158,10 @@ export const restore = authedMutation({
     await applyOnce(ctx, args.changeId, async () => {
       const removed = await ctx.db.get("removedExpenses", args.removedId);
       if (!removed) {
-        throw appError("NOT_FOUND", "Removed expense not found.");
+        throw appError(
+          "REMOVED_EXPENSE_NOT_FOUND",
+          "Removed expense not found.",
+        );
       }
       await requireMember(ctx, removed.groupId, ctx.user);
       await enforceRateLimit(ctx, "write", ctx.user._id);

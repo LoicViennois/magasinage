@@ -86,7 +86,7 @@ export const revoke = authedMutation({
   handler: async (ctx, args) => {
     const invitation = await ctx.db.get("invitations", args.invitationId);
     if (!invitation) {
-      throw appError("NOT_FOUND", "Invitation not found.");
+      throw appError("INVITE_LINK_NOT_FOUND", "Invitation not found.");
     }
     await requireMember(ctx, invitation.groupId, ctx.user);
     await ctx.db.delete("invitations", invitation._id);
@@ -145,11 +145,17 @@ export const accept = authedMutation({
       .withIndex("by_token", (q) => q.eq("token", args.token))
       .unique();
     if (!invitation || invitation.expiresAt <= Date.now()) {
-      throw appError("NOT_FOUND", "This invite link is invalid or expired.");
+      throw appError(
+        "INVITE_LINK_INVALID",
+        "This invite link is invalid or expired.",
+      );
     }
     const group = await ctx.db.get("groups", invitation.groupId);
     if (!group) {
-      throw appError("NOT_FOUND", "This invite link is invalid or expired.");
+      throw appError(
+        "INVITE_LINK_INVALID",
+        "This invite link is invalid or expired.",
+      );
     }
     const existing = await getMembership(ctx, group._id, ctx.user._id);
     if (!existing) {

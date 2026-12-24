@@ -11,7 +11,7 @@ export function cleanText(
   const trimmed = value.trim();
   if (trimmed.length < min || trimmed.length > max) {
     throw appError(
-      "INVALID_ARGUMENT",
+      trimmed.length < min ? "TEXT_REQUIRED" : "TEXT_TOO_LONG",
       `${label} must be between ${min} and ${max} characters.`,
     );
   }
@@ -24,7 +24,7 @@ const HAS_PICTOGRAPH = /\p{Extended_Pictographic}/u;
 export function cleanEmoji(value: string) {
   const emoji = cleanText(value, "Emoji", { max: 16 });
   if (!HAS_PICTOGRAPH.test(emoji)) {
-    throw appError("INVALID_ARGUMENT", "Emoji must be an emoji.");
+    throw appError("NOT_AN_EMOJI", "Emoji must be an emoji.");
   }
   return emoji;
 }

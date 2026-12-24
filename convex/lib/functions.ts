@@ -29,7 +29,7 @@ export async function getUser(ctx: QueryCtx | MutationCtx) {
 export async function requireUser(ctx: QueryCtx | MutationCtx) {
   const user = await getUser(ctx);
   if (!user) {
-    throw appError("UNAUTHENTICATED", "You must be signed in.");
+    throw appError("SIGNED_OUT", "You must be signed in.");
   }
   return user;
 }
@@ -52,7 +52,7 @@ export function requireAccount(user: Doc<"users">) {
  */
 export function requireAdmin(user: Doc<"users">) {
   if (user.kind !== "admin") {
-    throw appError("FORBIDDEN", "Only the administrator can do this.");
+    throw appError("ADMIN_ONLY", "Only the administrator can do this.");
   }
 }
 

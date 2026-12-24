@@ -2985,6 +2985,40 @@ test("a store gets an emoji from its name or from its creator, and a member chan
   await expect(emojiOfStore(gus, "Boulangerie", "🥖")).toBeVisible();
 });
 
+test("a refused action says why @UI-016 @UI-002", async ({ browser }) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Refus expliqués");
+  await admin.getByRole("tab", { name: "Paramètres" }).click();
+
+  // The only owner cannot leave. The message is not behind the dialog.
+  await admin.getByRole("button", { name: "Quitter le groupe" }).click();
+  const dialog = admin.getByRole("alertdialog", { name: "Quitter le groupe" });
+  await dialog.getByRole("button", { name: "Quitter le groupe" }).click();
+  const lastOwner = admin.getByText(
+    /vous êtes le seul propriétaire.*Nommez.*ou supprimez le groupe/,
+  );
+  await expect(lastOwner).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await expectNoA11yViolations(admin);
+  await admin.reload();
+  await expect(
+    admin.getByRole("heading", { name: "Refus expliqués" }),
+  ).toBeVisible();
+
+  // A store cannot take the name of another.
+  await admin.getByRole("link", { name: /Magasins/ }).click();
+  await addStores(admin, "Marché", "Boulangerie");
+  await admin.getByRole("button", { name: "Renommer « Marché »" }).click();
+  const field = admin.getByLabel("Nouveau nom du magasin");
+  await field.fill("Boulangerie");
+  await field.press("Enter");
+  await expect(admin.getByText("Un magasin porte déjà ce nom.")).toBeVisible();
+  await admin.reload();
+  const stores = admin.getByRole("region", { name: "Magasins" });
+  await expect(stores.getByText("Marché", { exact: true })).toBeVisible();
+});
+
 test("dropping an item on a collapsed store title moves it there without expanding @MAG-004", async ({
   browser,
 }) => {
