@@ -185,7 +185,7 @@ export const fr: Messages = {
     invite: "Créer un lien d’invitation",
     inviteHeading: "Inviter dans le groupe",
     inviteHint:
-      "Toute personne ayant ce lien peut rejoindre le groupe pendant 7 jours, même sans compte. Le même lien sert à tout le monde.",
+      "Toute personne ayant ce lien peut rejoindre le groupe pendant 7 jours, même sans compte.",
     copy: "Copier le lien",
     // The invite link's buttons, short to sit side by side on a phone.
     copyShort: "Copier",

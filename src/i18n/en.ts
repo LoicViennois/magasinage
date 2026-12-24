@@ -183,7 +183,7 @@ export const en = {
     invite: "Create an invite link",
     inviteHeading: "Invite people",
     inviteHint:
-      "Anyone with this link can join the group for 7 days, even without an account. The same link works for everyone.",
+      "Anyone with this link can join the group for 7 days, even without an account.",
     copy: "Copy link",
     // The invite link's buttons, short to sit side by side on a phone.
     copyShort: "Copy",
