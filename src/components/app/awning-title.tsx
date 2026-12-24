@@ -1,21 +1,26 @@
 import { createContext, use, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 export type AwningBackLink =
   | { to: "/" }
   | {
       to: "/groups/$groupId";
       params: { groupId: string };
-      search?: { tab?: "list" | "expenses" | "settings" };
+      search?: { tab?: "list" | "expenses" | "settings"; organize?: true };
     };
 
 type AwningTitleState = {
   title: string | null;
-  backLink: AwningBackLink;
+  /** `null` in a mode of the page, which its own action closes. */
+  backLink: AwningBackLink | null;
 };
 
 type AwningTitleContextValue = AwningTitleState & {
   setAwning: (state: AwningTitleState) => void;
+  /** Where the awning shows the page's own action. */
+  actionSlot: HTMLElement | null;
+  setActionSlot: (slot: HTMLElement | null) => void;
 };
 
 const DEFAULT_BACK: AwningBackLink = { to: "/" };
@@ -28,7 +33,11 @@ export function AwningTitleProvider({ children }: { children: ReactNode }) {
     title: null,
     backLink: DEFAULT_BACK,
   });
-  const value = useMemo(() => ({ ...state, setAwning }), [state]);
+  const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null);
+  const value = useMemo(
+    () => ({ ...state, setAwning, actionSlot, setActionSlot }),
+    [state, actionSlot],
+  );
   return <AwningTitleContext value={value}>{children}</AwningTitleContext>;
 }
 
@@ -37,20 +46,36 @@ export function useAwningTitle() {
   return use(AwningTitleContext)?.title ?? null;
 }
 
-/** Where the awning's back arrow leads (home by default). */
-export function useAwningBackLink(): AwningBackLink {
-  return use(AwningTitleContext)?.backLink ?? DEFAULT_BACK;
+/** Where the awning's back arrow leads (home by default), if it has one. */
+export function useAwningBackLink(): AwningBackLink | null {
+  const context = use(AwningTitleContext);
+  return context ? context.backLink : DEFAULT_BACK;
+}
+
+/** The place on the awning for the page's own action (see `AwningAction`). */
+export function AwningActionSlot() {
+  const setActionSlot = use(AwningTitleContext)?.setActionSlot;
+  return <div ref={setActionSlot} className="contents" />;
+}
+
+/** Shows a page's own action on the awning, before the app's controls. */
+export function AwningAction({ children }: { children: ReactNode }) {
+  const slot = use(AwningTitleContext)?.actionSlot;
+  return slot ? createPortal(children, slot) : null;
 }
 
 /**
  * Shows `title` on the awning, with a way back (`backLink`, home by default),
  * while the calling page is open. `undefined` (still loading) keeps the app name.
+ * A `null` back link is for a mode of the page: no way back and none of the
+ * app's controls, only the page's `AwningAction` to close it.
  */
 export function useSetAwningTitle(
   title: string | undefined,
-  backLink?: AwningBackLink,
+  backLink?: AwningBackLink | null,
 ) {
   const setAwning = use(AwningTitleContext)?.setAwning;
+  const isMode = backLink === null;
   const backTo = backLink?.to;
   const backGroupId =
     backLink && backLink.to === "/groups/$groupId"
@@ -60,6 +85,10 @@ export function useSetAwningTitle(
     backLink && backLink.to === "/groups/$groupId"
       ? backLink.search?.tab
       : undefined;
+  const backOrganize =
+    backLink && backLink.to === "/groups/$groupId"
+      ? backLink.search?.organize
+      : undefined;
 
   useEffect(() => {
     if (!setAwning || title === undefined) return;
@@ -68,10 +97,10 @@ export function useSetAwningTitle(
         ? {
             to: "/groups/$groupId",
             params: { groupId: backGroupId },
-            ...(backTab ? { search: { tab: backTab } } : {}),
+            search: { tab: backTab, organize: backOrganize },
           }
         : DEFAULT_BACK;
-    setAwning({ title, backLink: resolvedBack });
+    setAwning({ title, backLink: isMode ? null : resolvedBack });
     return () => setAwning({ title: null, backLink: DEFAULT_BACK });
-  }, [setAwning, title, backTo, backGroupId, backTab]);
+  }, [setAwning, title, isMode, backTo, backGroupId, backTab, backOrganize]);
 }

@@ -179,10 +179,6 @@ export const en = {
     settingsMembersTitle: "Members",
     settingsExpensesTitle: "Expenses",
     settingsExpensesHint: "Currency and default split",
-    settingsStoresTitle: "Stores",
-    settingsStoresHint: "Manage and reorder stores",
-    settingsCatalogTitle: "Item catalog",
-    settingsCatalogHint: "Emojis and suggested items",
     views: "Group navigation",
     membersCount: (count: number) =>
       count === 1 ? "1 member" : `${count} members`,
@@ -286,13 +282,13 @@ export const en = {
   },
   stores: {
     emojiLabel: (emoji: string) => `Store emoji (${emoji})`,
-    manage: "Stores",
     manageTitle: "Stores",
     manageHint: "Create stores to group your items.",
     addLabel: "Store name",
-    addTitle: "Add a store",
     add: "Add",
     empty: "No stores yet.",
+    organize: "Organize the list",
+    toDo: (count: number) => (count === 0 ? "empty" : `${count} to buy`),
     created: (name: string) => `Store “${name}” added`,
     deleted: (name: string) => `Store “${name}” deleted`,
     duplicate: "A store with this name already exists.",
@@ -424,6 +420,7 @@ export const en = {
   },
   emojiCatalog: {
     sectionTitle: "Item catalog",
+    linkHint: "Emojis and suggested items",
     sectionHint:
       "Items suggested when adding in this group, with their emoji. Tap an emoji to change it in this group. Remove an added item so it is no longer suggested.",
     searchLabel: "Search the catalog",

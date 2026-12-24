@@ -7,22 +7,20 @@ import { GroupCatalogSection } from "#/features/items/group-catalog-section";
 import { useCachedQuery } from "#/features/offline/queries";
 import { m } from "#/i18n";
 
-export const Route = createFileRoute(
-  "/_authed/groups/$groupId_/settings/catalog",
-)({
-  head: () => ({ meta: [{ title: m.groups.settingsCatalogTitle }] }),
-  component: GroupCatalogSettingsPage,
+export const Route = createFileRoute("/_authed/groups/$groupId_/catalog")({
+  head: () => ({ meta: [{ title: m.emojiCatalog.sectionTitle }] }),
+  component: GroupCatalogPage,
 });
 
-function GroupCatalogSettingsPage() {
+function GroupCatalogPage() {
   const groupId = Route.useParams().groupId as Id<"groups">;
   const group = useCachedQuery(api.groups.get, { groupId });
   const me = useCachedQuery(api.users.me);
 
-  useSetAwningTitle(group ? m.groups.settingsCatalogTitle : undefined, {
+  useSetAwningTitle(group ? m.emojiCatalog.sectionTitle : undefined, {
     to: "/groups/$groupId",
     params: { groupId },
-    search: { tab: "settings" },
+    search: { organize: true },
   });
 
   if (group === undefined) {

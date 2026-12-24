@@ -399,6 +399,13 @@ export const deleteGroupData = internalMutation({
     for (const doc of removedExpenses) {
       await ctx.db.delete("removedExpenses", doc._id);
     }
+    const removedStores = await ctx.db
+      .query("removedStores")
+      .withIndex("by_groupId", (q) => q.eq("groupId", args.groupId))
+      .take(CLEANUP_BATCH_SIZE);
+    for (const doc of removedStores) {
+      await ctx.db.delete("removedStores", doc._id);
+    }
     const expenseLabelStats = await ctx.db
       .query("expenseLabelStats")
       .withIndex("by_groupId_and_normalizedLabel", (q) =>
@@ -434,6 +441,7 @@ export const deleteGroupData = internalMutation({
       expenseSettings.length === CLEANUP_BATCH_SIZE ||
       expenses.length === CLEANUP_BATCH_SIZE ||
       removedExpenses.length === CLEANUP_BATCH_SIZE ||
+      removedStores.length === CLEANUP_BATCH_SIZE ||
       expenseLabelStats.length === CLEANUP_BATCH_SIZE ||
       expenseTotals.length === CLEANUP_BATCH_SIZE ||
       expenseBalances.length === CLEANUP_BATCH_SIZE

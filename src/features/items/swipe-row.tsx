@@ -21,7 +21,7 @@ const LEAVE_MS = 160;
  * past 40% of the width (or with a flick) and `onRemove` runs. Short of that,
  * the row springs back. With `onEdit`, it also slides to the right: let go
  * past 25% of the width (or with a flick) and it springs back and opens for
- * editing. The trash (and edit) buttons stay behind the row for the keyboard
+ * editing. Without `onRemove`, it does not slide to the left. The trash (and edit) buttons stay behind the row for the keyboard
  * and screen readers: focusing one slides the row a little open.
  */
 export function SwipeRow({
@@ -58,7 +58,7 @@ export function SwipeRow({
   /** Disables swiping and the hidden remove button (e.g. while inline-editing). */
   disabled?: boolean;
   removeLabel: string;
-  onRemove: () => void;
+  onRemove?: () => void;
   editLabel?: string;
   /** Called from the pointer or click event, so it can open the keyboard. */
   onEdit?: () => void;
@@ -119,16 +119,19 @@ export function SwipeRow({
       if (Math.abs(dx) < SWIPE_SLOP_PX && Math.abs(dy) < SWIPE_SLOP_PX) {
         return;
       }
-      // Mostly up or down, the page scrolls; without an edit, the row does
-      // not go right.
-      if (Math.abs(dy) >= Math.abs(dx) || (dx > 0 && !onEdit)) {
+      // Mostly up or down, the page scrolls; the row does not go to a side
+      // that does nothing.
+      if (Math.abs(dy) >= Math.abs(dx) || !(dx > 0 ? onEdit : onRemove)) {
         swipe.current = undefined;
         return;
       }
       s.swiping = true;
       event.currentTarget.setPointerCapture(event.pointerId);
     }
-    const position = Math.min(onEdit ? s.width : 0, Math.max(-s.width, dx));
+    const position = Math.min(
+      onEdit ? s.width : 0,
+      Math.max(onRemove ? -s.width : 0, dx),
+    );
     const elapsed = event.timeStamp - s.lastTime;
     if (elapsed > 0) {
       s.velocity = (position - s.last) / elapsed;
@@ -168,7 +171,7 @@ export function SwipeRow({
       event.type === "pointerup" &&
       s.velocity < -REMOVE_FLICK &&
       position < -SWIPE_SLOP_PX * 4;
-    if (!far && !flick) {
+    if (!onRemove || (!far && !flick)) {
       setSliding(null);
       return;
     }
@@ -266,7 +269,7 @@ export function SwipeRow({
           title={removeLabel}
           className="h-full rounded-none text-inherit hover:bg-transparent hover:text-inherit"
           style={{ width: REVEAL_PX }}
-          disabled={!enabled}
+          disabled={!enabled || !onRemove}
           // Reached with the keyboard, the trash slides into view.
           onFocus={() => setFocused(-1)}
           onBlur={() => setFocused(0)}

@@ -1,4 +1,5 @@
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import {
   DndContext,
   KeyboardSensor,
@@ -20,7 +21,15 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { cn } from "cn";
 import { useMutation } from "convex/react";
-import { Check, GripVertical, Pencil, Plus, X } from "lucide-react";
+import {
+  Check,
+  ChevronRight,
+  GripVertical,
+  Pencil,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import { api } from "#convex/_generated/api";
 import type { Id } from "#convex/_generated/dataModel";
 import { normalizeItemName } from "#convex/lib/itemText";
@@ -28,7 +37,6 @@ import { guessStoreEmoji } from "#convex/lib/placeEmoji";
 import { useIsLive } from "#/features/offline/queries";
 import { isLocalId } from "#/features/offline/changes";
 import { useCanChange, useMakeChange } from "#/features/offline/use-outbox";
-import { PhoneAddButton } from "#/components/app/phone-add-button";
 import { RoutePending } from "#/components/app/route-status";
 import { Button } from "#/components/ui/button";
 import {
@@ -46,6 +54,11 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "#/components/ui/drawer";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "#/components/ui/dropdown-menu";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { toast } from "#/components/ui/toast";
@@ -55,37 +68,77 @@ import { notifyError, notifySuccess } from "#/lib/notify";
 import { EmojiPicker } from "./emoji-picker";
 import type { StoreEntry } from "./pending";
 import { SwipeRow } from "./swipe-row";
-import { useStores } from "./use-list";
+import { useItems, useStores } from "./use-list";
 
 /**
- * Settings sub-page panel for creating, renaming, reordering, and deleting
- * stores on a group's shopping list.
+ * The list's "organize" mode, in place of its items: every store, even empty,
+ * to create, rename, reorder and delete, then the way to the item catalog.
  */
-export function StoresPanel({ groupId }: { groupId: Id<"groups"> }) {
+export function OrganizeList({ groupId }: { groupId: Id<"groups"> }) {
   const stores = useStores(groupId);
-  const isPhone = useIsMobile();
-  const canChange = useCanChange();
-
   if (stores === undefined) {
     return <RoutePending />;
   }
-
   return (
-    <section
-      aria-label={m.stores.manageTitle}
-      // On a phone, room under the list so the round button hides nothing.
-      className={cn("flex flex-col gap-5", isPhone && "pb-20")}
+    <div className="flex flex-col gap-4">
+      <section
+        aria-label={m.stores.manageTitle}
+        className="flex flex-col gap-4"
+      >
+        <StoresManagerBody groupId={groupId} stores={stores} />
+        <NewStore groupId={groupId} />
+      </section>
+      <Link
+        to="/groups/$groupId/catalog"
+        params={{ groupId }}
+        className="group flex min-h-16 items-center gap-3 rounded-3xl border bg-card px-4 py-3 transition-colors outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[1.0625rem]">
+            {m.emojiCatalog.sectionTitle}
+          </span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {m.emojiCatalog.linkHint}
+          </span>
+        </span>
+        <ChevronRight
+          aria-hidden="true"
+          className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+        />
+      </Link>
+    </div>
+  );
+}
+
+/** The "New store" row under the stores, which turns into the form. */
+function NewStore({ groupId }: { groupId: Id<"groups"> }) {
+  const canChange = useCanChange();
+  const [open, setOpen] = useState(false);
+  // Closed with the keyboard: the focus goes back to the row.
+  const [closed, setClosed] = useState(false);
+  if (open) {
+    return (
+      <AddStoreForm
+        groupId={groupId}
+        autoFocus
+        onClose={() => {
+          setClosed(true);
+          setOpen(false);
+        }}
+      />
+    );
+  }
+  return (
+    <button
+      type="button"
+      disabled={!canChange}
+      autoFocus={closed}
+      onClick={() => setOpen(true)}
+      className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-3xl border border-dashed border-input px-5 font-semibold text-primary outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
     >
-      <p className="pl-1 text-sm text-muted-foreground">
-        {m.stores.manageHint}
-      </p>
-      <StoresManagerBody groupId={groupId} stores={stores} />
-      {isPhone && (
-        <PhoneAddButton label={m.stores.addTitle} disabled={!canChange}>
-          <AddStoreForm groupId={groupId} autoFocus />
-        </PhoneAddButton>
-      )}
-    </section>
+      <Plus aria-hidden="true" className="size-5 shrink-0" />
+      {m.stores.newStore}
+    </button>
   );
 }
 
@@ -96,9 +149,12 @@ export function StoresPanel({ groupId }: { groupId: Id<"groups"> }) {
 export function AddStoreForm({
   groupId,
   autoFocus = false,
+  onClose,
 }: {
   groupId: Id<"groups">;
   autoFocus?: boolean;
+  /** Called when Escape is pressed in the field. */
+  onClose?: () => void;
 }) {
   const stores = useStores(groupId) ?? [];
   const makeChange = useMakeChange(groupId);
@@ -157,6 +213,11 @@ export function AddStoreForm({
           maxLength={80}
           autoComplete="off"
           autoFocus={autoFocus}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              onClose?.();
+            }
+          }}
           disabled={!canChange}
           aria-invalid={isDuplicate || undefined}
           className="h-11"
@@ -204,7 +265,8 @@ function StoresManagerBody({
       );
     },
   );
-  const isPhone = useIsMobile();
+  const restoreStore = useMutation(api.stores.restore);
+  const itemsToDo = useItems(groupId)?.active;
   const live = useIsLive();
 
   const [editingId, setEditingId] = useState<Id<"stores"> | null>(null);
@@ -224,10 +286,11 @@ function StoresManagerBody({
   const positionOf = (id: UniqueIdentifier | undefined) =>
     id === undefined ? 0 : storeIds.indexOf(id as Id<"stores">) + 1;
 
-  const onRename = (store: StoreEntry) => {
+  /** Whether the name was saved, and the field closed. */
+  const onRename = (store: StoreEntry): boolean => {
     const trimmed = editingName.trim();
     if (!trimmed) {
-      return;
+      return false;
     }
     if (trimmed !== store.name) {
       const name = normalizeItemName(trimmed);
@@ -237,7 +300,7 @@ function StoresManagerBody({
         )
       ) {
         toast.add({ title: m.stores.duplicate, type: "error" });
-        return;
+        return false;
       }
       makeChange(
         "stores.rename",
@@ -247,6 +310,7 @@ function StoresManagerBody({
     }
     setEditingId(null);
     setEditingName("");
+    return true;
   };
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
@@ -268,20 +332,34 @@ function StoresManagerBody({
 
   const onRemove = async (store: StoreEntry) => {
     try {
-      await removeStore({ storeId: store._id });
-      notifySuccess(m.stores.deleted(store.name));
+      const removedId = await removeStore({ storeId: store._id });
+      // The toast stays while it slides away: a second tap must not restore
+      // the store twice.
+      let restored = false;
+      const toastId = toast.add({
+        title: m.stores.deleted(store.name),
+        timeout: 6000,
+        actionProps: {
+          children: m.items.undo,
+          onClick: () => {
+            if (restored) return;
+            restored = true;
+            toast.close(toastId);
+            restoreStore({ removedId }).catch(notifyError);
+          },
+        },
+      });
     } catch (error) {
       notifyError(error);
     }
   };
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* A phone adds from the group page's round button. */}
-      {!isPhone && <AddStoreForm groupId={groupId} />}
-
+    <>
       {stores.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{m.stores.empty}</p>
+        <p className="pl-1 text-sm text-pretty text-muted-foreground">
+          {m.stores.empty} {m.stores.manageHint}
+        </p>
       ) : (
         <DndContext
           sensors={sensors}
@@ -324,6 +402,10 @@ function StoresManagerBody({
                 <SortableStoreRow
                   key={store.clientId ?? store._id}
                   store={store}
+                  toDo={
+                    itemsToDo?.filter((item) => item.storeId === store._id)
+                      .length
+                  }
                   // A store not sent yet has nothing on the server to change.
                   live={live && !isLocalId(store._id)}
                   canChange={canChange}
@@ -354,12 +436,13 @@ function StoresManagerBody({
           </SortableContext>
         </DndContext>
       )}
-    </div>
+    </>
   );
 }
 
 function SortableStoreRow({
   store,
+  toDo,
   live,
   canChange,
   showHandle,
@@ -374,6 +457,8 @@ function SortableStoreRow({
   onChangeEmoji,
 }: {
   store: StoreEntry;
+  /** How many items are left to buy there, once known. */
+  toDo: number | undefined;
   /** The server is within reach, for what cannot wait (OFF-001). */
   live: boolean;
   canChange: boolean;
@@ -384,7 +469,8 @@ function SortableStoreRow({
   onEditingNameChange: (value: string) => void;
   onStartEdit: () => void;
   onCancelEdit: () => void;
-  onSaveEdit: () => void;
+  /** Whether it was saved: a name already taken keeps the field open. */
+  onSaveEdit: () => boolean;
   onRemove: () => void;
   onChangeEmoji: (emoji: string) => void;
 }) {
@@ -398,24 +484,71 @@ function SortableStoreRow({
     isDragging,
   } = useSortable({ id: store._id, disabled: !draggable });
 
+  // A tap on the name offers what can be done with the store, as for an item.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const name = useRef<HTMLButtonElement>(null);
+  // Renaming: the closing menu must leave the focus to the field.
+  const renaming = useRef(false);
+  // Unset at once when the field closes: a late blur must not save again.
+  const open = useRef(false);
+  // Back on the name once the field closes with the keyboard.
+  const refocus = useRef(false);
+  useLayoutEffect(() => {
+    open.current = editing;
+    if (!editing && refocus.current) {
+      name.current?.focus();
+    }
+    refocus.current = false;
+  }, [editing]);
+  const save = (focusName: boolean) => {
+    if (open.current && onSaveEdit()) {
+      open.current = false;
+      refocus.current = focusName;
+    }
+  };
+  const cancel = (focusName: boolean) => {
+    open.current = false;
+    refocus.current = focusName;
+    onCancelEdit();
+  };
+
   return (
     <SwipeRow
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(isDragging && "relative z-10 shadow-md")}
-      innerClassName="min-h-14 justify-between gap-2 py-2 pr-2 pl-4"
+      innerClassName="min-h-15 justify-between gap-2 py-2 pr-2 pl-4"
       surface="bg-card"
       dragging={isDragging}
-      disabled={editing || !live}
+      disabled={editing || !canChange}
       removeLabel={m.stores.remove(store.name)}
-      onRemove={onRemove}
+      onRemove={live ? onRemove : undefined}
+      editLabel={m.stores.rename(store.name)}
+      onEdit={onStartEdit}
     >
       {editing ? (
         <form
           data-no-swipe=""
           onSubmit={(event) => {
             event.preventDefault();
-            onSaveEdit();
+            save(true);
+          }}
+          // Tapping elsewhere saves, so a stray tap leaves nothing open.
+          onBlur={(event) => {
+            if (event.currentTarget.contains(event.relatedTarget)) {
+              return;
+            }
+            if (editingName.trim()) {
+              save(false);
+            } else if (open.current) {
+              cancel(false);
+            }
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              cancel(true);
+            }
           }}
           className="flex min-w-0 flex-1 items-center gap-1.5"
         >
@@ -427,24 +560,32 @@ function SortableStoreRow({
             value={editingName}
             onChange={(event) => onEditingNameChange(event.target.value)}
             maxLength={80}
+            autoComplete="off"
+            enterKeyHint="done"
             autoFocus
-            className="h-9"
+            className="h-10 min-w-0 flex-1 text-[1.0625rem]"
           />
           <Button
             type="submit"
             variant="ghost"
-            size="icon-sm"
+            size="icon"
             aria-label={m.common.save}
             disabled={!editingName.trim()}
+            // Keeps the focus in the field, so the press is not a blur.
+            onPointerDown={(event) => event.preventDefault()}
+            onMouseDown={(event) => event.preventDefault()}
           >
             <Check aria-hidden="true" />
           </Button>
           <Button
             type="button"
             variant="ghost"
-            size="icon-sm"
+            size="icon"
+            className="text-muted-foreground"
             aria-label={m.common.cancel}
-            onClick={onCancelEdit}
+            onPointerDown={(event) => event.preventDefault()}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => cancel(true)}
           >
             <X aria-hidden="true" />
           </Button>
@@ -462,18 +603,55 @@ function SortableStoreRow({
                 onSelect={onChangeEmoji}
               />
             </span>
-            <span className="truncate text-[1.0625rem]">{store.name}</span>
+            <button
+              ref={name}
+              type="button"
+              disabled={!canChange}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => {
+                renaming.current = false;
+                setMenuOpen(true);
+              }}
+              className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default"
+            >
+              <span className="truncate text-[1.0625rem]">{store.name}</span>
+            </button>
+            <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+              <DropdownMenuContent
+                anchor={name}
+                aria-label={m.items.actions(store.name)}
+                finalFocus={() => !renaming.current}
+                className="w-48 rounded-2xl"
+              >
+                <DropdownMenuItem
+                  className="min-h-12 gap-3 rounded-xl px-3 text-base"
+                  onClick={() => {
+                    renaming.current = true;
+                    onStartEdit();
+                  }}
+                >
+                  <Pencil aria-hidden="true" />
+                  {m.items.renameAction}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={!live}
+                  className="min-h-12 gap-3 rounded-xl px-3 text-base"
+                  onClick={onRemove}
+                >
+                  <Trash2 aria-hidden="true" />
+                  {m.items.removeAction}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
           <div className="flex shrink-0 items-center gap-0.5">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              disabled={!canChange}
-              aria-label={m.stores.rename(store.name)}
-              onClick={onStartEdit}
-            >
-              <Pencil aria-hidden="true" />
-            </Button>
+            {toDo !== undefined && (
+              <span className="px-1 text-sm whitespace-nowrap text-muted-foreground">
+                {m.stores.toDo(toDo)}
+              </span>
+            )}
             {showHandle && (
               <button
                 ref={setActivatorNodeRef}

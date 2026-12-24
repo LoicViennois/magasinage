@@ -236,14 +236,19 @@ Un 🧑‍🤝‍🧑 _membre_ peut créer, renommer et supprimer des 🏪 _maga
 🏪 _magasin_. Chaque section de 🏪 _magasin_ peut être repliée ou dépliée.
 Tous les changements sont partagés en temps réel avec le 👥 _groupe_.
 
-- L'ajout d'un 🏪 _magasin_ dans la gestion des 🏪 _magasins_ passe par le
-  bouton `+` en bas à droite sur téléphone (qui ouvre le panneau d'ajout) et par
-  le formulaire dans la page sur ordinateur.
+- Un 🏪 _magasin_ se crée, se renomme et se supprime dans l'organisation de la
+  📝 _liste_ (MAG-006).
 - Une 📝 _liste_ a au plus 50 🏪 _magasins_.
 - Deux 🏪 _magasins_ d'une même 📝 _liste_ n'ont pas le même nom (sans tenir
   compte des majuscules ni des accents).
 - Supprimer un 🏪 _magasin_ conserve ses 🛒 _éléments_ et les remet hors
   🏪 _magasin_.
+- Un 🏪 _magasin_ supprimé peut être rétabli pendant 10 minutes, une seule fois,
+  par tout 🧑‍🤝‍🧑 _membre_ : l'app propose « Annuler » juste après la
+  suppression. Il retrouve son nom, son emoji, sa place et ses 🛒 _éléments_,
+  sauf ceux rangés entre-temps dans un autre 🏪 _magasin_. S'il existe déjà un
+  🏪 _magasin_ du même nom, ou si la 📝 _liste_ en a déjà 50, il n'est pas
+  rétabli.
 
 ```gherkin
 Scénario: Gus range le pain à la boulangerie
@@ -253,12 +258,19 @@ Scénario: Gus range le pain à la boulangerie
   Alors le 🏪 magasin "Boulangerie" apparaît en bas de la 📝 liste
   Quand Gus dépose "Pain" dans "Boulangerie"
   Alors l'👑 admin voit "Pain" dans le 🏪 magasin "Boulangerie" sans recharger la page
+
+Scénario: L'👑 admin supprime la boulangerie par erreur
+  Étant donné que la 📝 liste contient le 🏪 magasin "Boulangerie" avec "Pain"
+  Quand l'👑 admin supprime "Boulangerie"
+  Alors la 📝 liste affiche "Pain" hors 🏪 magasin
+  Quand il annule la suppression
+  Alors la 📝 liste affiche le 🏪 magasin "Boulangerie" avec "Pain"
 ```
 
 ## MAG-002 — Réordonner les 🏪 _magasins_ avec leurs 🛒 _éléments_
 
 Un 🧑‍🤝‍🧑 _membre_ peut réordonner les 🏪 _magasins_ en les faisant glisser dans
-la gestion des 🏪 _magasins_. Chaque 🏪 _magasin_ garde ses 🛒 _éléments_ dans
+l'organisation de la 📝 _liste_ (MAG-006). Chaque 🏪 _magasin_ garde ses 🛒 _éléments_ dans
 leur ordre, et le nouvel ordre est partagé en temps réel avec le 👥 _groupe_.
 
 ```gherkin
@@ -318,8 +330,8 @@ Scénario: Gus dépose le beurre sur la boulangerie repliée
 
 ## MAG-005 — Un 🏪 _magasin_ a un emoji, par défaut ou choisi
 
-Chaque 🏪 _magasin_ porte un emoji, affiché devant son nom dans la gestion
-des 🏪 _magasins_. Dans la 📝 _liste_, le titre d'un 🏪 _magasin_ montre son nom
+Chaque 🏪 _magasin_ porte un emoji, affiché devant son nom dans l'organisation
+de la 📝 _liste_. Dans la 📝 _liste_, le titre d'un 🏪 _magasin_ montre son nom
 sans son emoji.
 
 - À la création d'un 🏪 _magasin_, le 🧑‍🤝‍🧑 _membre_ peut choisir son emoji. Sans
@@ -356,4 +368,30 @@ Scénario: Gus laisse l'app choisir l'emoji de la boulangerie, puis le change
   Alors le 🏪 magasin "Chez Gus" affiche l'emoji de la maison
   Quand Gus change l'emoji de "Boulangerie" pour celui du croissant
   Alors l'👑 admin voit l'emoji du croissant devant "Boulangerie" sans recharger la page
+```
+
+## MAG-006 — Organiser les 🏪 _magasins_ et le catalogue sans quitter la 📝 _liste_
+
+Depuis l'onglet « `Liste` », tout 🧑‍🤝‍🧑 _membre_ ouvre en une action
+l'organisation de la 📝 _liste_, qui réunit :
+
+- tous les 🏪 _magasins_ du 👥 _groupe_, y compris les vides, dans leur ordre,
+  chacun avec le nombre de ses 🛒 _éléments_ à faire ou la mention « vide » ;
+- les actions pour créer, renommer, réordonner et supprimer un 🏪 _magasin_
+  (MAG-001, MAG-002) et changer son emoji (MAG-005) ;
+- l'accès au catalogue des 🛒 _éléments_ du 👥 _groupe_ (EMJ-006).
+
+« Terminé », comme le retour du téléphone, ramène à la 📝 _liste_, dans le
+nouvel ordre. Le retour depuis le catalogue ramène à l'organisation de la
+📝 _liste_.
+
+```gherkin
+Scénario: L'👑 admin organise ses 🏪 magasins depuis la 📝 liste
+  Étant donné que la 📝 liste contient le 🏪 magasin "Primeur" avec "Pommes"
+  Et un 🏪 magasin vide "Pharmacie"
+  Quand l'👑 admin organise la 📝 liste
+  Alors il voit "Primeur" avec « 1 à faire » et "Pharmacie" avec « vide »
+  Quand il renomme "Primeur" en "Spar"
+  Et qu'il touche « Terminé »
+  Alors la 📝 liste affiche le 🏪 magasin "Spar" avec "Pommes"
 ```

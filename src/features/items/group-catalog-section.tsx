@@ -17,7 +17,7 @@ import { GuestEmojiButton, EmojiPicker } from "./emoji-picker";
 const PAGE_SIZE = 40;
 
 /**
- * The group's item catalog, in the group's settings: the items the group
+ * The group's item catalog, reached from the list's organize mode: the items the group
  * added first, then the app's default items, each with the group's emoji.
  * Members with an account change an emoji, or remove an added item so it is
  * no longer suggested. Default items stay.

@@ -183,10 +183,6 @@ export const fr: Messages = {
     settingsMembersTitle: "Membres",
     settingsExpensesTitle: "Dépenses",
     settingsExpensesHint: "Devise et répartition par défaut",
-    settingsStoresTitle: "Magasins",
-    settingsStoresHint: "Gérer et réordonner les magasins",
-    settingsCatalogTitle: "Catalogue d’articles",
-    settingsCatalogHint: "Emojis et articles proposés",
     views: "Navigation du groupe",
     membersCount: (count: number) =>
       count === 1 ? "1 membre" : `${count} membres`,
@@ -292,13 +288,13 @@ export const fr: Messages = {
   },
   stores: {
     emojiLabel: (emoji: string) => `Emoji du magasin (${emoji})`,
-    manage: "Magasins",
     manageTitle: "Magasins",
     manageHint: "Créez des magasins pour classer vos articles.",
     addLabel: "Nom du magasin",
-    addTitle: "Ajouter un magasin",
     add: "Ajouter",
     empty: "Aucun magasin pour l’instant.",
+    organize: "Organiser la liste",
+    toDo: (count: number) => (count === 0 ? "vide" : `${count} à faire`),
     created: (name: string) => `Magasin « ${name} » ajouté`,
     deleted: (name: string) => `Magasin « ${name} » supprimé`,
     duplicate: "Un magasin porte déjà ce nom.",
@@ -433,6 +429,7 @@ export const fr: Messages = {
   },
   emojiCatalog: {
     sectionTitle: "Catalogue d’articles",
+    linkHint: "Emojis et articles proposés",
     sectionHint:
       "Les éléments proposés à l’ajout dans ce groupe, avec leur emoji. Touchez un emoji pour le changer dans ce groupe. Retirez un élément ajouté pour qu’il ne soit plus proposé.",
     searchLabel: "Rechercher dans le catalogue",
