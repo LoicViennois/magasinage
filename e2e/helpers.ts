@@ -108,15 +108,37 @@ function noteConvexCalls(page: Page, testInfo: TestInfo) {
   });
 }
 
+/** Waits until nothing on the page is moving or fading, endless loops aside. */
+async function animationsSettled(page: Page) {
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (animation) =>
+          animation.playState !== "running" ||
+          animation.effect?.getComputedTiming().endTime === Infinity,
+      ),
+  );
+}
+
 /**
  * Fails the test on any WCAG 2.x A/AA violation reported by axe.
  */
 export async function expectNoA11yViolations(page: Page) {
-  // Wait for entry animations to settle before measuring contrast.
+  const analyze = () =>
+    new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+  // Let entry animations start before waiting for them.
   await page.waitForTimeout(300);
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
+  await animationsSettled(page);
+  let results = await analyze();
+  // A message that fades in or out during the analysis has a contrast that
+  // nobody reads: measure again once the page is still.
+  for (let retry = 0; retry < 3 && results.violations.length > 0; retry++) {
+    await animationsSettled(page);
+    results = await analyze();
+  }
   const violations = results.violations.map((v) => ({
     id: v.id,
     nodes: v.nodes.map((n) => `${n.target.join(" ")}: ${n.failureSummary}`),
