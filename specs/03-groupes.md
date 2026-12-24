@@ -103,28 +103,25 @@ Le serveur renvoie la 🎨 _couleur de membre_ de chaque 🧑‍🤝‍🧑 _mem
 ## GRP-014 — Regrouper les paramètres du 👥 _groupe_
 
 Un 👥 _groupe_ dispose de trois onglets : « `Liste` », « `Comptes` » et
-« Paramètres ». L'onglet « Paramètres » donne accès à deux sous-pages dans cet
-ordre :
+« Paramètres ». L'onglet « Paramètres » donne accès à la sous-page
+« `Membres` » : les 🧑‍🤝‍🧑 _membres_, leurs rôles et le ✉️ _lien d'invitation_.
 
-1. « `Membres` » : les 🧑‍🤝‍🧑 _membres_, leurs rôles et le
-   ✉️ _lien d'invitation_ ;
-2. « `Dépenses` » : la devise et la ⚖️ _répartition_ par défaut des
-   🧾 _dépenses_ (EXP-002).
-
-Les 🏪 _magasins_ et le catalogue des 🛒 _éléments_ se gèrent depuis la
-📝 _liste_ (MAG-006).
+Les autres réglages se trouvent là où ils servent : les 🏪 _magasins_ et le
+catalogue des 🛒 _éléments_ dans l'onglet « `Liste` » (MAG-006), la devise et la
+⚖️ _répartition_ par défaut des 🧾 _dépenses_ dans l'onglet « `Comptes` »
+(EXP-002).
 
 L'onglet « Paramètres » affiche aussi directement le ✉️ _lien d'invitation_
 (INV-007) pour qui peut inviter (INV-005), sans devoir ouvrir la sous-page
 « `Membres` », ainsi que les actions pour quitter ou supprimer le 👥 _groupe_.
-La sous-page « `Membres` » affiche également le ✉️ _lien d'invitation_. Chaque
-sous-page dispose d'un retour vers l'onglet « Paramètres ».
+La sous-page « `Membres` » affiche également le ✉️ _lien d'invitation_ et dispose d'un retour
+vers l'onglet « Paramètres ».
 
 ```gherkin
-Scénario: L'👑 admin parcourt les sous-pages de paramètres et retrouve le ✉️ lien d'invitation
+Scénario: L'👑 admin ouvre les paramètres et retrouve le ✉️ lien d'invitation
   Étant donné que l'👑 admin a ouvert son 👥 groupe "Famille"
   Quand il ouvre l'onglet « Paramètres »
-  Alors il voit les liens vers « Membres » et « Dépenses »
+  Alors il voit le lien vers « Membres »
   Et il crée un ✉️ lien d'invitation directement depuis l'onglet « Paramètres »
   Quand il ouvre la sous-page « Membres »
   Alors il voit la liste des 🧑‍🤝‍🧑 membres et le même ✉️ lien d'invitation
