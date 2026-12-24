@@ -8,13 +8,17 @@
  *   device, for what a page shows first (groups, the list).
  */
 import {
+  createContext,
+  createElement,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
+import type { ReactNode } from "react";
 import {
   useConvex,
   useConvexAuth,
@@ -39,6 +43,7 @@ import {
   subscribeToResumeSignals,
   watchOfflineState,
 } from "./recovery";
+import { connectionOpenedOffline } from "./socket";
 import { queryKey, readQuery, writeQuery } from "./storage";
 
 type Query = FunctionReference<"query">;
@@ -54,7 +59,7 @@ function useHasSession() {
  * not flash the banner or lock the list; opening already offline reports false
  * right away, and coming back online reports true right away.
  */
-export function useOnline() {
+function useOnline() {
   const [online, setOnline] = useState(true);
   useEffect(() => {
     setOnline(navigator.onLine);
@@ -67,6 +72,21 @@ export function useOnline() {
   return online;
 }
 
+const ReachableContext = createContext(true);
+
+/**
+ * Tells the pages whether the server is within reach. Watched in one place
+ * for as long as the app is open: a page opened while the connection is down
+ * knows it at once.
+ */
+export function ReachabilityProvider({ children }: { children: ReactNode }) {
+  return createElement(
+    ReachableContext.Provider,
+    { value: useWatchReachable() },
+    children,
+  );
+}
+
 /**
  * False once the server has been out of reach for longer than
  * RECONNECT_GRACE_MS with the page in view (see watchConnectionLoss): the
@@ -75,19 +95,31 @@ export function useOnline() {
  * changes would reach the server. A phone coming out of sleep reconnects
  * within that time, without the app going read-only.
  */
-function useReachable() {
+export function useReachable() {
+  return useContext(ReachableContext);
+}
+
+function useWatchReachable() {
   const online = useOnline();
   const convex = useConvex();
   const subscribe = useCallback(
     (onChange: () => void) => convex.subscribeToConnectionState(onChange),
     [convex],
   );
-  const connected = useSyncExternalStore(
+  const connection = useSyncExternalStore(
     subscribe,
-    () => convex.connectionState().isWebSocketConnected,
-    () => true,
+    () =>
+      !convex.connectionState().isWebSocketConnected
+        ? "down"
+        : connectionOpenedOffline()
+          ? "openedOffline"
+          : "up",
+    () => "up",
   );
-  const up = online && connected;
+  // A connection made while the browser says there is no network proves it
+  // wrong.
+  const hasNetwork = online || connection === "openedOffline";
+  const up = hasNetwork && connection !== "down";
   const [lost, setLost] = useState(false);
   useEffect(() => {
     if (up) {
@@ -96,8 +128,8 @@ function useReachable() {
     }
     return watchConnectionLoss(document, () => setLost(true));
   }, [up]);
-  // No network at all needs no waiting, as for the banner.
-  return online && !lost;
+  // No network at all needs no waiting.
+  return hasNetwork && !lost;
 }
 
 /**
@@ -105,21 +137,25 @@ function useReachable() {
  * hand again. Convex waits longer and longer between retries while it
  * cannot connect, as it cannot while the phone is locked, and only skips
  * the wait when the browser reports that the network came back: ask it
- * the same way. Mounted once, by the signed-in pages' layout.
+ * the same way. Also when the browser says there is no network, which some
+ * phones do wrongly: an attempt costs nothing then. Mounted once, by the
+ * signed-in pages' layout.
  */
 export function useReconnectOnReturn() {
   const convex = useConvex();
   useEffect(() => {
+    const isDown = () => !convex.connectionState().isWebSocketConnected;
+    // The event sent here is itself a resume signal: do not answer it.
+    let asking = false;
     const nudge = () => {
-      if (!convex.connectionState().isWebSocketConnected && navigator.onLine) {
-        window.dispatchEvent(new Event("online"));
+      if (asking || !isDown()) {
+        return;
       }
+      asking = true;
+      window.dispatchEvent(new Event("online"));
+      asking = false;
     };
-    const stopLoop = keepReconnecting(
-      document,
-      () => !convex.connectionState().isWebSocketConnected,
-      nudge,
-    );
+    const stopLoop = keepReconnecting(document, isDown, nudge);
     // Also nudge on bfcache restores and Android Wi-Fi <-> cellular handoffs.
     const stopResume = subscribeToResumeSignals(
       {

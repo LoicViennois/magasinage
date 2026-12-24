@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { ConvexQueryClient } from "@convex-dev/react-query";
+import { webSocketConstructor } from "#/features/offline/socket";
 import { env } from "#/lib/env";
 
 export function getContext() {
@@ -15,6 +16,7 @@ export function getContext() {
     // Changes wait on the device and are sent at the next launch: leaving the
     // page loses nothing (spec OFF-002).
     unsavedChangesWarning: false,
+    webSocketConstructor,
   });
 
   const queryClient: QueryClient = new QueryClient({

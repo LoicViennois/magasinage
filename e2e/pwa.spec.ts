@@ -1,3 +1,5 @@
+import { createServer } from "node:net";
+import type { AddressInfo, Socket } from "node:net";
 import type { Page } from "@playwright/test";
 import {
   ADMIN,
@@ -605,4 +607,190 @@ test("signing out with waiting changes asks first, and erases them only with net
   await open(other, listUrl);
   await expect(other.getByRole("checkbox", { name: "Lait" })).toBeVisible();
   await expect(other.getByText(/Fait \(/)).toHaveCount(0);
+});
+
+/**
+ * A server that takes connections and never answers, as a phone sees the
+ * backend while its Wi-Fi, mobile network or VPN is settling.
+ */
+async function startSilentServer() {
+  const sockets = new Set<Socket>();
+  const server = createServer((socket) => {
+    sockets.add(socket);
+    socket.on("error", () => undefined);
+  });
+  await new Promise<void>((resolve) =>
+    server.listen(0, "127.0.0.1", () => resolve()),
+  );
+  return {
+    url: `ws://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    stop: () => {
+      sockets.forEach((socket) => socket.destroy());
+      server.close();
+    },
+  };
+}
+
+test("a connection attempt left without an answer is given up for a new one @UI-007", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await signInWithServiceWorker(page);
+  const listUrl = await openListWithMilk(page);
+  await page.getByRole("checkbox", { name: "Lait" }).click();
+  const clear = page.getByRole("button", {
+    name: "Effacer les éléments faits",
+  });
+  await expect(clear).toBeEnabled();
+
+  const silent = await startSilentServer();
+  try {
+    // Only the first attempt meets the silent server.
+    await page.addInitScript((silentUrl) => {
+      const Native = window.WebSocket;
+      const seen = { attempts: 0, onlineEvents: 0 };
+      Object.assign(window, { seen });
+      window.addEventListener("online", () => (seen.onlineEvents += 1));
+      window.WebSocket = class extends Native {
+        constructor(url: string | URL, protocols?: string | Array<string>) {
+          const isSync = String(url).includes("/sync");
+          super(isSync && ++seen.attempts === 1 ? silentUrl : url, protocols);
+        }
+      };
+    }, silent.url);
+    await page.goto(listUrl);
+
+    await expect(clear).toBeEnabled({ timeout: 9000 });
+    await expect(
+      page.getByRole("status").filter({ hasText: "Hors connexion" }),
+    ).toBeHidden();
+    const seen = await page.evaluate(
+      () => (window as unknown as Record<"seen", Record<string, number>>).seen,
+    );
+    expect(seen.attempts).toBe(2);
+    // Asking to reconnect every two seconds, not in a loop.
+    expect(seen.onlineEvents).toBeLessThan(10);
+  } finally {
+    silent.stop();
+  }
+});
+
+test("the app is live when the server answers, even if the browser says there is no network @UI-007", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await signInWithServiceWorker(page);
+  const listUrl = await openListWithMilk(page);
+  await page.getByRole("checkbox", { name: "Lait" }).click();
+  await expect(page.getByText("Fait (1)")).toBeVisible();
+
+  // Some phones do so behind a VPN.
+  await page.addInitScript(() =>
+    Object.defineProperty(Navigator.prototype, "onLine", { get: () => false }),
+  );
+  await page.goto(listUrl);
+  await expect(
+    page.getByRole("button", { name: "Effacer les éléments faits" }),
+  ).toBeEnabled({ timeout: 15_000 });
+  await expect(
+    page.getByRole("status").filter({ hasText: "Hors connexion" }),
+  ).toBeHidden();
+});
+
+test("without network, what waits for it cannot be asked for @OFF-001 @UI-002", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await signInWithServiceWorker(page);
+  await createGroup(page, `Hors ligne ${Date.now()}`);
+  await page.getByRole("tab", { name: "Membres" }).click();
+  const invite = page.getByRole("button", {
+    name: "Créer un lien d’invitation",
+  });
+  const waiting = [
+    invite,
+    page.getByRole("button", { name: "Nouveau lien d’invitation" }),
+    page.getByRole("button", { name: /Renommer le groupe/ }),
+    page.getByRole("button", { name: "Quitter le groupe" }),
+    page.getByRole("button", { name: "Supprimer le groupe" }),
+  ];
+  for (const button of waiting) {
+    await expect(button).toBeEnabled();
+  }
+
+  await page.context().setOffline(true);
+  const banner = page.getByRole("status").filter({ hasText: "Hors connexion" });
+  await expect(banner).toBeVisible();
+  for (const button of waiting) {
+    await expect(button).toBeDisabled();
+  }
+  // Also right after coming from another tab.
+  await page.getByRole("tab", { name: "Comptes" }).click();
+  await page.getByRole("tab", { name: "Membres" }).click();
+  expect(await invite.isDisabled()).toBe(true);
+  await expectNoA11yViolations(page);
+
+  await page.context().setOffline(false);
+  await expect(banner).toBeHidden({ timeout: 30_000 });
+  for (const button of waiting) {
+    await expect(button).toBeEnabled();
+  }
+
+  // The account's page, for the admin who has every section.
+  await open(page, "/account");
+  const name = page.getByLabel("Nom", { exact: true });
+  const save = page.getByRole("button", { name: "Enregistrer" });
+  const create = page.getByRole("button", {
+    name: "Créer un lien d’inscription",
+  });
+  const saved = await name.inputValue();
+  await name.fill(`${saved} bis`);
+  await expect(save).toBeEnabled();
+  await expect(create).toBeEnabled();
+  await page.context().setOffline(true);
+  await expect(banner).toBeVisible();
+  await expect(save).toBeDisabled();
+  await expect(create).toBeDisabled();
+});
+
+test("asking again for an invite link while the server is slow creates one link @OFF-001 @INV-001", async ({
+  browser,
+}) => {
+  const page = await newUserPage(browser);
+  await signInWithServiceWorker(page);
+  // The connection stays open, but what the page asks for is held back.
+  const held = { on: false, sends: [] as Array<() => void> };
+  await page.routeWebSocket(/\/sync/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => {
+      if (held.on && String(message).includes("invitations:create")) {
+        held.sends.push(() => server.send(message));
+      } else {
+        server.send(message);
+      }
+    });
+  });
+  await open(page, "/");
+  await createGroup(page, `Lent ${Date.now()}`);
+  await page.getByRole("tab", { name: "Membres" }).click();
+  const invite = page.getByRole("button", {
+    name: "Créer un lien d’invitation",
+  });
+  await expect(invite).toBeEnabled();
+
+  held.on = true;
+  await invite.click();
+  await expect.poll(() => held.sends.length).toBe(1);
+  await expect(invite).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Nouveau lien d’invitation" }),
+  ).toBeDisabled();
+  await page.getByRole("tab", { name: "Comptes" }).click();
+  await page.getByRole("tab", { name: "Membres" }).click();
+  await expect(invite).toBeDisabled();
+
+  held.sends.forEach((send) => send());
+  await expect(
+    page.getByRole("button", { name: "Copier le lien" }),
+  ).toHaveCount(1);
 });

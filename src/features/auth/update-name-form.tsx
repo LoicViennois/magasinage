@@ -5,6 +5,7 @@ import { Button } from "#/components/ui/button";
 import { Field, FieldError, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import { Spinner } from "#/components/ui/spinner";
+import { useIsLive } from "#/features/offline/queries";
 import { m } from "#/i18n";
 import { authClient } from "#/lib/auth-client";
 import { notifyError, notifySuccess } from "#/lib/notify";
@@ -13,6 +14,7 @@ import { submitForm } from "#/components/form/submit-form";
 
 export function UpdateNameForm({ currentName }: { currentName: string }) {
   const updateName = useMutation(api.users.updateName);
+  const live = useIsLive();
 
   const form = useForm({
     defaultValues: { name: currentName },
@@ -63,7 +65,10 @@ export function UpdateNameForm({ currentName }: { currentName: string }) {
                   })}
                 >
                   {({ isSubmitting, unchanged }) => (
-                    <Button type="submit" disabled={isSubmitting || unchanged}>
+                    <Button
+                      type="submit"
+                      disabled={!live || isSubmitting || unchanged}
+                    >
                       {isSubmitting && <Spinner aria-hidden="true" />}
                       {m.common.save}
                     </Button>

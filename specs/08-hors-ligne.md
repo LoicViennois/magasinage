@@ -19,6 +19,12 @@ l'appareil. Chaque changement s'affiche aussitôt et devient une
 | 🤝 _remboursements_         | valider, modifier, supprimer                                              |                                                     |
 | 👥 _groupe_ et 🧑‍🤝‍🧑 _membres_ |                                                                           | tout                                                |
 
+- Une action qui attend le réseau ne peut pas être demandée sans lui : elle
+  redevient possible à son retour, et rien n'est envoyé d'ici là. Il en va de
+  même pour créer un 👥 _groupe_ et pour la page `/account`.
+- Tant que le serveur n'a pas répondu à la création d'un ✉️ _lien d'invitation_
+  ou au vidage des 🛒 _éléments_ faits, l'action ne peut pas être demandée une
+  deuxième fois.
 - Un 🛒 _élément_, un 🏪 _magasin_ ou une 🧾 _dépense_ ajouté sans réseau se
   modifie comme les autres avant même d'être envoyé.
 - Un 🛒 _élément_ ajouté sans réseau rejoint son 🏪 _magasin_ et sa place retenus

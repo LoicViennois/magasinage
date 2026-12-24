@@ -4,7 +4,10 @@ import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Copy, Link2, Trash2 } from "lucide-react";
 import { api } from "#convex/_generated/api";
-import { useSessionPaginatedQuery } from "#/features/offline/queries";
+import {
+  useIsLive,
+  useSessionPaginatedQuery,
+} from "#/features/offline/queries";
 import { submitForm } from "#/components/form/submit-form";
 import { TextField } from "#/components/form/text-field";
 import { Badge } from "#/components/ui/badge";
@@ -53,6 +56,7 @@ export function SignupInviteSection() {
     { now },
     { initialNumItems: PAGE_SIZE },
   );
+  const live = useIsLive();
   const create = useMutation(api.signupInvitations.create);
   // The link just created, shown with its buttons until the page is left.
   const [createdToken, setCreatedToken] = useState<string | null>(null);
@@ -105,7 +109,11 @@ export function SignupInviteSection() {
         </form.Field>
         <form.Subscribe selector={(state) => state.isSubmitting}>
           {(isSubmitting) => (
-            <Button type="submit" variant="outline" disabled={isSubmitting}>
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={!live || isSubmitting}
+            >
               {isSubmitting ? (
                 <Spinner aria-hidden="true" />
               ) : (
@@ -170,6 +178,7 @@ export function SignupInviteSection() {
 
 function SignupLinkRow({ link }: { link: SignupLink }) {
   const remove = useMutation(api.signupInvitations.remove);
+  const live = useIsLive();
   const name = link.name ?? m.signupInvite.unnamed;
   // The list only renders in the browser, after sign-in.
   const [shareable] = useState(canShare);
@@ -239,6 +248,7 @@ function SignupLinkRow({ link }: { link: SignupLink }) {
               ? m.signupInvite.revokeLink(name)
               : m.signupInvite.deleteLink(name)
           }
+          disabled={!live}
           onClick={() =>
             void remove({ invitationId: link._id }).catch(notifyError)
           }

@@ -1,6 +1,5 @@
 import { useId, useState } from "react";
 import type { ReactNode } from "react";
-import { useMutation } from "convex/react";
 import { cn } from "cn";
 import { Copy, Link2, Plus, X } from "lucide-react";
 import { api } from "#convex/_generated/api";
@@ -13,11 +12,11 @@ import { DrawerClose, DrawerHeader, DrawerTitle } from "#/components/ui/drawer";
 import { AddExpenseForm } from "#/features/expenses/expense-form";
 import { AddItemForm } from "#/features/items/item-list";
 import { m } from "#/i18n";
-import { notifyError } from "#/lib/notify";
 import { ShareIcon, copyLink, shareLink } from "./invite-link-actions";
 import { inviteUrl } from "./members-panel";
 import type { Group, InviteLinks } from "./members-panel";
 import { canShare } from "./share";
+import { useCreateInvitation } from "./use-create-invitation";
 
 /** What the round button does, after the tab and the group's invite links. */
 type Action =
@@ -41,12 +40,11 @@ export function GroupRoundButton({
   links: InviteLinks;
 }) {
   const me = useCachedQuery(api.users.me);
-  const createInvitation = useMutation(api.invitations.create);
+  const invitation = useCreateInvitation(group._id);
   const canChange = useCanChange();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [expenseSessionKey, setExpenseSessionKey] = useState(0);
   const expenseFormId = useId();
-  const [pending, setPending] = useState(false);
   // The group page only renders in the browser, after sign-in.
   const [shareable] = useState(canShare);
 
@@ -84,15 +82,8 @@ export function GroupRoundButton({
       }
       setSheetOpen(true);
     } else if (action === "create") {
-      setPending(true);
-      try {
-        // The new link shows up in `links`, and the button turns to share.
-        await createInvitation({ groupId: group._id });
-      } catch (error) {
-        notifyError(error);
-      } finally {
-        setPending(false);
-      }
+      // The new link shows up in `links`, and the button turns to share.
+      invitation.create();
     } else if (link && action === "share") {
       await shareLink({
         title: group.name,
@@ -159,7 +150,9 @@ export function GroupRoundButton({
           aria-haspopup={opensSheet ? "dialog" : undefined}
           aria-expanded={opensSheet ? sheetOpen : undefined}
           disabled={
-            action === "loading" || pending || (opensSheet && !canChange)
+            action === "loading" ||
+            (action === "create" && invitation.disabled) ||
+            (opensSheet && !canChange)
           }
           onClick={() => void onClick()}
           className={cn(

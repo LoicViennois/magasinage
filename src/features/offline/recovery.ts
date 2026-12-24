@@ -5,8 +5,8 @@
 
 /**
  * Delays between retries when fetching a Convex auth token fails with a
- * transient error (network blip, radio wake-up, 5xx). Total span (6 s) matches
- * RECONNECT_GRACE_MS so brief blips recover without dropping auth or flashing
+ * transient error (network blip, radio wake-up, 5xx). Total span (6 s) stays
+ * under RECONNECT_GRACE_MS so brief blips recover without dropping auth or flashing
  * the offline banner.
  */
 export const TOKEN_RETRY_DELAYS_MS: ReadonlyArray<number> = [
@@ -288,6 +288,10 @@ export function watchOfflineState({
   };
 
   const onOnline = () => {
+    // Also sent by the app itself to make Convex reconnect.
+    if (!isOnline()) {
+      return;
+    }
     clearTimeout(offlineTimer);
     offlineTimer = undefined;
     if (!reportedOnline) {

@@ -119,7 +119,9 @@ useMakeChange ─► outbox (localStorage) ─► useSendChanges ─► mutation
 To make another mutation work offline: wrap its handler in `applyOnce` with
 `...changeIdArg`, add it to `CHANGES`, show its effect in the feature's
 `pending.ts`, and call it with `useMakeChange`. Disable its button with
-`useCanChange()`; anything else stays behind `useIsLive()`. Mutations keep
+`useCanChange()`; the button of anything else is disabled without
+`useIsLive()` (`ConfirmButton` does it by itself), or Convex would queue each
+tap and send them all when the network is back. Mutations keep
 accepting the arguments of older versions: a phone can send a change weeks
 later.
 
