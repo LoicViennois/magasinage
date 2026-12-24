@@ -84,7 +84,9 @@ v.id("groups")` and an index starting with `groupId`, named after its
    `aria-label`, use the shadcn components (they handle focus and ARIA),
    and extend `e2e/app.spec.ts` with `expectNoA11yViolations` on the new
    page.
-8. Run `pnpm run typecheck && pnpm test && pnpm specs:check && pnpm test:e2e`.
+8. **Reach**: each mutation is done on screen by an e2e test
+   (`pnpm specs:reach`).
+9. Run `pnpm run typecheck && pnpm test && pnpm specs:check && pnpm test:e2e:parallel`.
 
 ## Conventions
 

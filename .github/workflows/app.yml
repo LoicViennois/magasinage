@@ -159,14 +159,23 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: reports/playwright.json
         run: pnpm exec playwright merge-reports --reporter json all-blob-reports
 
+      # Partial results would list functions that a failed test does reach.
+      - name: Every mutation is done from the app's screens
+        if: ${{ needs.e2e-shard.result == 'success' }}
+        run: pnpm run specs:reach
+
       - name: Upload Playwright results
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: e2e-results
-          path: reports/playwright.json
+          path: |
+            reports/playwright.json
+            reports/reach.json
           retention-days: 7
 
       - name: Every shard passed
+        if: ${{ !cancelled() }}
         env:
           RESULT: ${{ needs.e2e-shard.result }}
         run: test "$RESULT" = success

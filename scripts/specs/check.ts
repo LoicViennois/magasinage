@@ -2,7 +2,8 @@
 // Traceability check: every test tag names a current requirement, every
 // requirement added or changed on this branch has at least one test, and a
 // retired requirement stays in specs/ marked obsolete, so its id is never
-// reused.
+// reused. Every requirement is also shown to work in the app by an end-to-end
+// test, or says why it is verified without one.
 // Usage: pnpm specs:check   (SPECS_BASE=<ref> to choose the base)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import {
@@ -18,6 +19,7 @@ import {
   readSpecsAt,
   readTests,
   specFiles,
+  testKind,
 } from "./lib.ts";
 
 export type CheckResult = {
@@ -30,11 +32,34 @@ export type CheckResult = {
     changed: boolean;
     untestedOnPurpose: boolean;
     obsolete: boolean;
+    /** Why no end-to-end test covers it, when the spec says so. */
+    noE2eReason?: string;
   }>;
   errors: Array<string>;
   /** Terms written without their icon: probably missed mentions. */
   warnings: Array<string>;
 };
+
+/** Requirements that no end-to-end test covers and that do not say why. */
+export function missingE2e(rows: CheckResult["requirements"]): Array<string> {
+  return rows.flatMap((row) => {
+    if (row.obsolete || row.untestedOnPurpose || row.tests.length === 0) {
+      return [];
+    }
+    const e2e = row.tests.some((test) => testKind(test.file) === "e2e");
+    if (e2e && row.noE2eReason) {
+      return [
+        `${row.id} says "Vérifiée sans e2e" but an end-to-end test cites it. Remove the line from specs/.`,
+      ];
+    }
+    if (!e2e && !row.noE2eReason) {
+      return [
+        `${row.id} has no end-to-end test: nothing shows it can be done in the app. Add one in e2e/, or write "Vérifiée sans e2e : <raison>" in its section.`,
+      ];
+    }
+    return [];
+  });
+}
 
 export function check(): CheckResult {
   const requirements = readSpecs();
@@ -92,6 +117,7 @@ export function check(): CheckResult {
     changed: changed.has(requirement.id),
     untestedOnPurpose: requirement.untestedOnPurpose,
     obsolete: requirement.obsolete,
+    noE2eReason: requirement.noE2eReason,
   }));
   for (const row of rows) {
     if (
@@ -105,6 +131,8 @@ export function check(): CheckResult {
       );
     }
   }
+
+  errors.push(...missingE2e(rows));
 
   // Business terms: the glossary is consistent and specs mention its terms
   // with their icon.

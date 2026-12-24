@@ -139,6 +139,8 @@ export const create = authedMutation({
 /**
  * Gives a color to the members of a group who have none (they joined before
  * colors existed). Does nothing once everyone has one.
+ *
+ * @noscreen the app calls it by itself when an older group opens
  */
 export const ensureMemberColors = authedMutation({
   args: { groupId: v.id("groups") },

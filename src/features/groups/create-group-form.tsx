@@ -60,6 +60,7 @@ export function CreateGroupForm({ inSheet = false }: { inSheet?: boolean }) {
               <div className="flex flex-col gap-3 sm:flex-row">
                 <Input
                   id="new-group-name"
+                  name={field.name}
                   value={field.state.value}
                   onChange={(event) => field.handleChange(event.target.value)}
                   onBlur={field.handleBlur}

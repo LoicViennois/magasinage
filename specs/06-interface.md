@@ -151,6 +151,9 @@ revient, au plus une fois toutes les 5 minutes. Une app restée ouverte
 longtemps en cherche aussi une toutes les heures, quand le réseau est là. En
 attendant, la page ouverte continue de fonctionner avec sa version.
 
+Vérifiée sans e2e : il faudrait publier une nouvelle version
+pendant le test.
+
 ## UI-009 — Le numéro de build est visible
 
 Statut : obsolète depuis le 2026-12-15. Le numéro de build reste affiché dans la fenêtre « À propos ».
@@ -181,6 +184,9 @@ Les tests lisent ce tableau : ajouter une ligne ajoute un cas de test.
 | confirmation d'adresse | Confirmez votre adresse e-mail   | 1 heure          |
 | nouveau mot de passe   | Réinitialisez votre mot de passe | 1 heure          |
 | 🔗 _lien de connexion_ | Votre lien de connexion          | 5 minutes        |
+
+Vérifiée sans e2e : elle porte sur le contenu des e-mails, hors
+de l'app.
 
 ## UI-012 — Les contrôles interactifs affichent un curseur cohérent
 

@@ -50,6 +50,12 @@ participants.
 - **Lacune assumée** : la ligne `Statut : non testé` dit qu'aucun test ne
   couvre encore l'exigence. Elle reste signalée ⚠️ dans le rapport.
 
+- **Vérifiée sans e2e** : chaque exigence a au moins un test 🌐 `e2e`, qui
+  montre qu'on peut la vivre dans l'app et pas seulement sur le serveur. Si
+  c'est impossible ou sans intérêt, la section se termine par la ligne
+  `Vérifiée sans e2e : <raison>`, par exemple « règle serveur, … ». Une action
+  qu'une personne peut faire a toujours un test 🌐 `e2e`.
+
 Une exigence décrit le comportement attendu, pas les bugs à éviter. On
 écrit « Après la création du 👤 _compte_, la page invite à confirmer son
 adresse e-mail », pas « la page n'affiche plus que le lien est déjà
@@ -85,7 +91,8 @@ test("a member can revoke an invite link @INV-004", async () => {
 ```
 
 `pnpm specs:check` échoue si un test cite un identifiant inconnu, ou si une
-exigence ajoutée ou modifiée sur la branche n'a aucun test.
+exigence ajoutée ou modifiée sur la branche n'a aucun test, ou si une exigence
+n'a pas de test 🌐 `e2e` sans dire pourquoi (`Vérifiée sans e2e : …`).
 
 Le rapport indique le type de test qui couvre chaque exigence :
 
@@ -94,6 +101,17 @@ Le rapport indique le type de test qui couvre chaque exigence :
 | 🌐 `e2e`  | `e2e/`             | L'app dans un vrai navigateur, comme un utilisateur                            |
 | 🗄️ `int`  | `convex/*.test.ts` | Les fonctions Convex avec leur base de données en mémoire : règles et sécurité |
 | 🧩 `unit` | `src/**/*.test.ts` | Du code isolé, sans base de données ni navigateur (calculs, formatage)         |
+
+## Chaque action est faisable dans l'app
+
+Pendant les tests 🌐 `e2e`, l'app note les fonctions d'écriture du serveur
+appelées depuis ses écrans et acceptées. `pnpm specs:reach` échoue si l'une
+d'elles n'est jamais appelée : soit aucun écran ne la propose, soit aucun test
+ne l'essaie. Une fonction que l'app appelle d'elle-même le dit dans son
+commentaire de code : `@noscreen <raison>`.
+
+Une action qui manque seulement à certaines personnes échappe à ce contrôle :
+elle se décrit dans un scénario de l'exigence.
 
 ## Tests protégés
 
@@ -139,7 +157,9 @@ assertion.
 Le job « Spec report » publie un commentaire en anglais, mis à jour à chaque
 push :
 
-- le compte des exigences conformes ✅, en échec ❌ et sans test ⚠️ ;
+- le compte des exigences conformes ✅, conformes sans test 🌐 `e2e` ☑️, en
+  échec ❌ et sans test ⚠️ ;
+- les fonctions d'écriture jamais appelées depuis l'app 📱 ;
 - les exigences en échec, avec le type de test et le message d'erreur ;
 - les exigences nouvelles ou modifiées par la PR ;
 - le verdict sur chaque test protégé modifié ;
@@ -149,6 +169,7 @@ push :
 
 ```bash
 pnpm specs:check        # traçabilité
+pnpm specs:reach        # actions faites depuis l'app, après pnpm test:e2e:parallel
 pnpm specs:guard        # tests protégés modifiés ou supprimés par rapport à main
 pnpm test:e2e:report    # tests E2E avec vidéos et traces, ouvre le rapport HTML
 ```

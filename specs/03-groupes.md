@@ -62,6 +62,9 @@ Le serveur renvoie le nom, l'avatar, la sorte et le rôle de chaque
 🙂 _utilisateur_ ne voit que son propre e-mail. Seul l'👑 _administrateur_
 voit les e-mails des 👤 _comptes_, caviardés (ACC-015).
 
+Vérifiée sans e2e : règle serveur, elle porte sur ce que le
+serveur renvoie et non sur une action.
+
 ## GRP-010 — Chaque 🧑‍🤝‍🧑 _membre_ a sa 🎨 _couleur de membre_
 
 En entrant dans un 👥 _groupe_ (en le créant, ou par un ✉️ _lien d'invitation_,
@@ -78,11 +81,17 @@ Quand la 🎨 _couleur de membre_ qu'une personne a déjà dans ses autres 👥 
 garde. Sinon elle reçoit une autre 🎨 _couleur de membre_ libre : la règle d'unicité
 (GRP-010) l'emporte.
 
+Vérifiée sans e2e : règle serveur, la couleur est attribuée
+sans action de la personne.
+
 ## GRP-012 — Au-delà de 10 🧑‍🤝‍🧑 _membres_, les 🎨 _couleurs de membre_ se partagent
 
 Un 👥 _groupe_ peut compter plus de 🧑‍🤝‍🧑 _membres_ que de 🎨 _couleurs de membre_
 (10). Un nouvel arrivant reçoit alors une 🎨 _couleur de membre_ parmi les moins
 utilisées du 👥 _groupe_, de sorte que le partage reste équilibré.
+
+Vérifiée sans e2e : règle serveur, il faudrait plus de 10
+personnes dans le test.
 
 ## GRP-013 — Les 🧑‍🤝‍🧑 _membres_ voient la 🎨 _couleur de membre_ de chacun
 

@@ -6,6 +6,7 @@ import type {
   Page,
   TestInfo,
 } from "@playwright/test";
+import { CALL_ANNOTATION } from "../scripts/specs/reach.ts";
 
 /** Pages opened with newUserPage during the current test. */
 const userPages: Array<Page> = [];
@@ -21,6 +22,10 @@ function videoMode(testInfo: TestInfo) {
  * attaches their videos, so they appear in reports like the others.
  */
 export const test = base.extend<{ userPageVideos: void }>({
+  page: async ({ page }, use, testInfo) => {
+    noteConvexCalls(page, testInfo);
+    await use(page);
+  },
   userPageVideos: [
     // Playwright requires the destructuring pattern, even when empty.
     // eslint-disable-next-line no-empty-pattern
@@ -57,6 +62,51 @@ export const ADMIN = {
 };
 export const ADMIN_STATE =
   process.env.E2E_ADMIN_STATE ?? "e2e/.auth/admin.json";
+
+/**
+ * Notes on the test the Convex mutations and actions its page makes and the
+ * server accepts, for the reach check (scripts/specs/reach.ts).
+ */
+function noteConvexCalls(page: Page, testInfo: TestInfo) {
+  page.on("websocket", (socket) => {
+    const pending = new Map<number, string>();
+    const read = (payload: string | Buffer) => {
+      try {
+        return JSON.parse(payload.toString()) as {
+          type?: string;
+          requestId: number;
+          udfPath: string;
+          success?: boolean;
+        };
+      } catch {
+        // Not Convex: Vite's own socket, for instance.
+        return undefined;
+      }
+    };
+    socket.on("framesent", ({ payload }) => {
+      const message = read(payload);
+      if (message?.type === "Mutation" || message?.type === "Action") {
+        pending.set(message.requestId, message.udfPath);
+      }
+    });
+    socket.on("framereceived", ({ payload }) => {
+      const message = read(payload);
+      if (
+        message?.type !== "MutationResponse" &&
+        message?.type !== "ActionResponse"
+      ) {
+        return;
+      }
+      const description = pending.get(message.requestId);
+      const noted = testInfo.annotations.some(
+        (a) => a.type === CALL_ANNOTATION && a.description === description,
+      );
+      if (message.success && description && !noted) {
+        testInfo.annotations.push({ type: CALL_ANNOTATION, description });
+      }
+    });
+  });
+}
 
 /**
  * Fails the test on any WCAG 2.x A/AA violation reported by axe.
@@ -109,6 +159,7 @@ export async function newUserPage(
       : { recordVideo: { dir: testInfo.outputPath("videos") } }),
   });
   const page = await context.newPage();
+  noteConvexCalls(page, testInfo);
   userPages.push(page);
   return page;
 }

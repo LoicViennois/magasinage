@@ -44,6 +44,10 @@ The owner reads specs and test reports, not code. Follow [specs/README.md](specs
 - A new feature starts with its requirements in `specs/*.md`. Write the tests from the spec,
   tagged with the requirement ids in their titles (`@EXP-001`), and show them failing before
   writing the code.
+- Every requirement has an e2e test, or ends with `Vérifiée sans e2e : <raison>` (never for an
+  action someone can do). `pnpm specs:reach`, run by `pnpm test:e2e:parallel` and CI, fails when a
+  public mutation is never called from a screen; one the app calls by itself says
+  `@noscreen <reason>` in its JSDoc.
 - Never modify or delete a test tagged `@ID` to make it pass. If a tagged test must change,
   declare why in the PR description (`test-change: EXP-001 bugfix|refactor|spec|weak-test`);
   CI checks the proof. A bug fix starts with a test that fails on `main`.
