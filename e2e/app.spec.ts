@@ -185,6 +185,36 @@ test.describe("signed out", () => {
     await expect(added).toHaveCount(2);
   });
 
+  test("folding the done items by their title drops no produce @UI-014", async ({
+    browser,
+  }) => {
+    const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+    await open(admin, "/");
+    await createGroup(admin, "Fond et faits");
+    await addItems(admin, "Fraises");
+    await admin.getByRole("checkbox", { name: "Fraises" }).click();
+
+    const done = admin.getByRole("region", { name: "Fait" });
+    const toggle = done.getByRole("button", { name: /^Fait/ });
+    const title = done.getByRole("heading", { name: /^Fait/ });
+    const added = admin.getByTestId("added-produce").locator("path");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(added).toHaveCount(0);
+
+    await title.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(added).toHaveCount(0);
+
+    await title.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(added).toHaveCount(0);
+
+    // The count, at the other end of the title, folds the items too.
+    await done.locator("[data-count]").click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(added).toHaveCount(0);
+  });
+
   test("the top bar opens About, signed out and signed in @UI-015", async ({
     browser,
   }) => {

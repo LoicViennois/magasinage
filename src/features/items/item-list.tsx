@@ -117,7 +117,10 @@ export function ItemList({ groupId }: { groupId: Id<"groups"> }) {
       {items.completed.length > 0 && (
         // Done items: same quiet title as a store, but a dashed card left
         // on the page, with a check in front, so it never reads as a store.
+        // Its title is no button, so the slot marks the card as a control for
+        // the page's background, which must not drop produce under a tap.
         <section
+          data-slot="completed-items"
           aria-labelledby="completed-heading"
           className="overflow-hidden rounded-3xl border border-dashed border-input"
         >
