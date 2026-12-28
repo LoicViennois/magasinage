@@ -84,6 +84,7 @@ import {
   syncAmountsToTotal,
   toggleAmountMember,
   toggleSplitMember,
+  wholePercentages,
 } from "./split-editor-math";
 import type { SplitEditorState, SplitUnit } from "./split-editor-math";
 
@@ -205,6 +206,19 @@ function buildInitialSplitState(
   };
 }
 
+function sumSplitAmounts(
+  memberIds: ReadonlyArray<string>,
+  { includedIds, pctInputs }: SplitEditorState,
+): number {
+  return memberIds.reduce(
+    (sum, id) =>
+      includedIds.has(id)
+        ? sum + (parseSplitAmountMinor(pctInputs[id] ?? "0") ?? 0)
+        : sum,
+    0,
+  );
+}
+
 export function AddExpenseForm({
   group,
   editingExpense,
@@ -320,6 +334,17 @@ export function AddExpenseForm({
         : undefined,
     ),
   );
+  // Showing the other unit is only a view: until something is typed there, the
+  // split stays the one of the unit it was in.
+  const [source, setSource] = useState<{
+    unit: SplitUnit;
+    state: SplitEditorState;
+    preservedPercentages: typeof preservedPercentages;
+    amountManuallyEdited: boolean;
+    preserveExactInitialAmounts: boolean;
+  } | null>(null);
+  const sourceUnit = source?.unit ?? splitUnit;
+  const sourceState = source?.state ?? splitState;
   const { includedIds, manualIds, pctInputs } = splitState;
 
   const [labelError, setLabelError] = useState<string | null>(null);
@@ -350,6 +375,19 @@ export function AddExpenseForm({
 
   useEffect(() => {
     if (splitUnit !== "amount" || preserveExactInitialAmounts) return;
+    if (source?.unit === "percentage") {
+      setSplitState((prev) => ({
+        ...prev,
+        pctInputs: percentagesToAmountInputs(
+          memberIds,
+          prev.includedIds,
+          preservedPercentages,
+          parsedAmount,
+          locale,
+        ),
+      }));
+      return;
+    }
     setSplitState((prev) =>
       syncAmountsToTotal(
         prev,
@@ -367,6 +405,7 @@ export function AddExpenseForm({
     memberIds,
     preservedPercentages,
     amountManuallyEdited,
+    source,
   ]);
 
   useEffect(() => {
@@ -428,15 +467,12 @@ export function AddExpenseForm({
   }, [defaultStoreName, isFilteringSuggestions, rawSuggestions, stores]);
 
   const currentPercentages = useMemo(() => {
-    if (splitUnit === "amount") {
-      const fromAmounts = amountsToPercentages(
-        memberIds,
-        includedIds,
-        pctInputs,
-      );
+    const { includedIds: ids, pctInputs: inputs } = sourceState;
+    if (sourceUnit === "amount") {
+      const fromAmounts = amountsToPercentages(memberIds, ids, inputs);
       return resolvePercentagesForUnitSwitch(
         memberIds,
-        includedIds,
+        ids,
         fromAmounts,
         preservedPercentages,
       ).map((p) => ({
@@ -445,38 +481,41 @@ export function AddExpenseForm({
       }));
     }
     return memberIds.map((userId) => {
-      if (!includedIds.has(userId)) {
+      if (!ids.has(userId)) {
         return { userId, percentage: 0 };
       }
-      const parsed = parsePctInput(pctInputs[userId] ?? "0");
+      const parsed = parsePctInput(inputs[userId] ?? "0");
       return { userId, percentage: parsed ?? 0 };
     });
-  }, [splitUnit, memberIds, includedIds, pctInputs, preservedPercentages]);
+  }, [sourceUnit, sourceState, memberIds, preservedPercentages]);
+
+  const shownPercentages = useMemo(() => {
+    const whole = wholePercentages(currentPercentages.map((p) => p.percentage));
+    return new Map(currentPercentages.map((p, i) => [p.userId, whole[i]]));
+  }, [currentPercentages]);
 
   const totalAmountSplitMinor = useMemo(
-    () =>
-      memberIds.reduce(
-        (sum, id) =>
-          includedIds.has(id)
-            ? sum + (parseSplitAmountMinor(pctInputs[id] ?? "0") ?? 0)
-            : sum,
-        0,
-      ),
-    [memberIds, includedIds, pctInputs],
+    () => sumSplitAmounts(memberIds, sourceState),
+    [memberIds, sourceState],
+  );
+  // What the fields on screen add up to, while they show amounts.
+  const shownAmountMinor = useMemo(
+    () => sumSplitAmounts(memberIds, splitState),
+    [memberIds, splitState],
   );
 
   const isEqualAcrossIncluded = useMemo(() => {
-    const active = memberIds.filter((id) => includedIds.has(id));
+    const { includedIds: ids, pctInputs: inputs } = sourceState;
+    const active = memberIds.filter((id) => ids.has(id));
     if (active.length === 0) return false;
-    if (splitUnit === "amount" && parsedAmount !== null) {
+    if (sourceUnit === "amount" && parsedAmount !== null) {
       const expectedMinor = splitAmountMinor(
         parsedAmount,
         Array<number>(active.length).fill(1),
       );
       return active.every(
         (id, i) =>
-          (parseSplitAmountMinor(pctInputs[id] ?? "0") ?? 0) ===
-          expectedMinor[i],
+          (parseSplitAmountMinor(inputs[id] ?? "0") ?? 0) === expectedMinor[i],
       );
     }
     const expected = equalPercentages(active.length);
@@ -487,14 +526,7 @@ export function AddExpenseForm({
         Math.round(item.percentage * 100) ===
         Math.round((expectedById.get(item.userId) ?? 0) * 100),
     );
-  }, [
-    memberIds,
-    includedIds,
-    splitUnit,
-    parsedAmount,
-    pctInputs,
-    currentPercentages,
-  ]);
+  }, [memberIds, sourceUnit, sourceState, parsedAmount, currentPercentages]);
 
   const totalPctBasisPoints = useMemo(
     () =>
@@ -505,8 +537,8 @@ export function AddExpenseForm({
     [currentPercentages],
   );
   const splitValuesValid =
-    includedIds.size > 0 &&
-    (splitUnit === "amount"
+    sourceState.includedIds.size > 0 &&
+    (sourceUnit === "amount"
       ? parsedAmount !== null && totalAmountSplitMinor === parsedAmount
       : totalPctBasisPoints === 10_000);
 
@@ -514,12 +546,12 @@ export function AddExpenseForm({
     if (!parsedAmount || !splitValuesValid) {
       return null;
     }
-    if (splitUnit === "amount") {
+    if (sourceUnit === "amount") {
       return new Map(
         memberIds.map((userId) => [
           userId,
-          includedIds.has(userId)
-            ? (parseSplitAmountMinor(pctInputs[userId] ?? "0") ?? 0)
+          sourceState.includedIds.has(userId)
+            ? (parseSplitAmountMinor(sourceState.pctInputs[userId] ?? "0") ?? 0)
             : 0,
         ]),
       );
@@ -533,10 +565,9 @@ export function AddExpenseForm({
   }, [
     parsedAmount,
     splitValuesValid,
-    splitUnit,
+    sourceUnit,
+    sourceState,
     memberIds,
-    includedIds,
-    pctInputs,
     currentPercentages,
   ]);
 
@@ -545,23 +576,38 @@ export function AddExpenseForm({
       return m.expenses.equalPartsLabel;
     }
     return orderedMembers
-      .map((member) => {
-        const share = currentPercentages.find(
-          (p) => p.userId === member.userId,
-        );
-        return `${member.name} ${formatPct(share?.percentage ?? 0)} %`;
-      })
+      .map(
+        (member) =>
+          `${member.name} ${shownPercentages.get(member.userId) ?? 0} %`,
+      )
       .join(" · ");
   }, [
     isEqualAcrossIncluded,
     includedIds.size,
     orderedMembers,
-    currentPercentages,
+    shownPercentages,
   ]);
 
   const handleUnitChange = (nextUnit: SplitUnit) => {
     if (nextUnit === splitUnit) return;
     setSplitError(null);
+    if (source) {
+      // Back without having typed anything: exactly as it was.
+      setSplitUnit(source.unit);
+      setSplitState(source.state);
+      setPreservedPercentages(source.preservedPercentages);
+      setAmountManuallyEdited(source.amountManuallyEdited);
+      setPreserveExactInitialAmounts(source.preserveExactInitialAmounts);
+      setSource(null);
+      return;
+    }
+    setSource({
+      unit: splitUnit,
+      state: splitState,
+      preservedPercentages,
+      amountManuallyEdited,
+      preserveExactInitialAmounts,
+    });
     setPreserveExactInitialAmounts(false);
     const pctMap = currentPercentages;
     if (nextUnit === "amount") {
@@ -589,6 +635,7 @@ export function AddExpenseForm({
   };
 
   const handleToggleMember = (userId: Id<"users">, checked: boolean) => {
+    setSource(null);
     setSplitCustomized(true);
     setPreserveExactInitialAmounts(false);
     if (splitUnit === "amount" && parsedAmount && parsedAmount > 0) {
@@ -615,6 +662,9 @@ export function AddExpenseForm({
   };
 
   const handleSplitValueChange = (userId: Id<"users">, value: string) => {
+    // Percentages are typed as whole numbers.
+    if (splitUnit === "percentage" && !/^\d{0,3}$/.test(value)) return;
+    setSource(null);
     setSplitCustomized(true);
     setSplitError(null);
     setPreserveExactInitialAmounts(false);
@@ -637,6 +687,7 @@ export function AddExpenseForm({
   };
 
   const applyEqualSplit = () => {
+    setSource(null);
     setSplitCustomized(true);
     setSplitError(null);
     setPreserveExactInitialAmounts(false);
@@ -654,6 +705,7 @@ export function AddExpenseForm({
   };
 
   const resetToDefaultSplit = () => {
+    setSource(null);
     setSplitCustomized(false);
     setSplitError(null);
     setPreserveExactInitialAmounts(false);
@@ -713,19 +765,19 @@ export function AddExpenseForm({
       return;
     }
 
-    if (includedIds.size === 0) {
+    if (sourceState.includedIds.size === 0) {
       setSplitError(m.expenses.atLeastOneParticipant);
       focusFirstSplitCheckbox();
       return;
     }
 
-    if (splitUnit === "amount" && totalAmountSplitMinor !== amountMinor) {
+    if (sourceUnit === "amount" && totalAmountSplitMinor !== amountMinor) {
       setSplitError(m.expenses.amountSumError);
       focusInvalidSplitInput();
       return;
     }
 
-    if (splitUnit === "percentage" && totalPctBasisPoints !== 10_000) {
+    if (sourceUnit === "percentage" && totalPctBasisPoints !== 10_000) {
       setSplitError(m.expenses.percentageSumError);
       focusInvalidSplitInput();
       return;
@@ -733,8 +785,8 @@ export function AddExpenseForm({
 
     try {
       const isAmountMode =
-        splitUnit === "amount" &&
-        !(manualIds.size === 0 && isEqualAcrossIncluded);
+        sourceUnit === "amount" &&
+        !(sourceState.manualIds.size === 0 && isEqualAcrossIncluded);
       const resolvedSplitMode = isAmountMode
         ? ("amount" as const)
         : isEqualAcrossIncluded
@@ -746,8 +798,10 @@ export function AddExpenseForm({
               splitMode: "amount" as const,
               splitAmounts: memberIds.map((userId) => ({
                 userId,
-                amountMinor: includedIds.has(userId)
-                  ? (parseSplitAmountMinor(pctInputs[userId] ?? "0") ?? 0)
+                amountMinor: sourceState.includedIds.has(userId)
+                  ? (parseSplitAmountMinor(
+                      sourceState.pctInputs[userId] ?? "0",
+                    ) ?? 0)
                   : 0,
               })),
             }
@@ -756,7 +810,7 @@ export function AddExpenseForm({
               splits:
                 resolvedSplitMode === "equal"
                   ? memberIds
-                      .filter((userId) => includedIds.has(userId))
+                      .filter((userId) => sourceState.includedIds.has(userId))
                       .map((userId) => ({ userId, percentage: 1 }))
                   : currentPercentages,
             };
@@ -958,6 +1012,9 @@ export function AddExpenseForm({
               onFocus={selectOnFocus}
               onChange={(event) => {
                 setAmountText(event.target.value);
+                if (source?.unit === "amount") {
+                  setSource(null);
+                }
                 const nextMinor = parseAmountToMinor(event.target.value);
                 if (nextMinor !== null) {
                   setAmountError(null);
@@ -1180,9 +1237,8 @@ export function AddExpenseForm({
             const checked = includedIds.has(member.userId);
             const isManual = checked && manualIds.has(member.userId);
             const part = previewAmounts?.get(member.userId);
-            const pct =
-              currentPercentages.find((p) => p.userId === member.userId)
-                ?.percentage ?? 0;
+            const pct = shownPercentages.get(member.userId) ?? 0;
+            const rawValue = pctInputs[member.userId] ?? "0";
             const inputAriaLabel =
               splitUnit === "amount"
                 ? m.expenses.amountFor(member.name)
@@ -1223,9 +1279,7 @@ export function AddExpenseForm({
                     </span>
                     <span className="flex flex-wrap items-center gap-x-1.5 text-xs tabular-nums">
                       {splitUnit !== "percentage" && (
-                        <span className="text-muted-foreground">
-                          {formatPct(pct)} %
-                        </span>
+                        <span className="text-muted-foreground">{pct} %</span>
                       )}
                       {splitUnit !== "amount" && part !== undefined && (
                         <span className="text-sm font-semibold text-primary">
@@ -1241,14 +1295,18 @@ export function AddExpenseForm({
                       splitInputRefs.current[member.userId] = el;
                     }}
                     type="text"
-                    inputMode="decimal"
+                    inputMode={splitUnit === "amount" ? "decimal" : "numeric"}
                     aria-label={inputAriaLabel}
                     aria-invalid={
                       splitError !== null && checked ? true : undefined
                     }
                     aria-describedby={splitError ? splitErrorId : undefined}
                     data-split-source={isManual ? "manual" : "auto"}
-                    value={pctInputs[member.userId] ?? "0"}
+                    value={
+                      splitUnit === "amount" || /^\d*$/.test(rawValue)
+                        ? rawValue
+                        : String(pct)
+                    }
                     onFocus={(event) => {
                       const input = event.currentTarget;
                       input.select();
@@ -1310,11 +1368,11 @@ export function AddExpenseForm({
           >
             {splitUnit === "amount"
               ? m.expenses.totalAmountSplit(
-                  formatMinorAmount(totalAmountSplitMinor, currency, locale),
+                  formatMinorAmount(shownAmountMinor, currency, locale),
                   formatMinorAmount(parsedAmount ?? 0, currency, locale),
                 )
               : m.expenses.totalPercentage(
-                  formatPct(totalPctBasisPoints / 100),
+                  String(Math.round(totalPctBasisPoints / 100)),
                 )}
           </p>
         </div>

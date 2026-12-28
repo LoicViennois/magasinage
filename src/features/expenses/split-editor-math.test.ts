@@ -9,6 +9,7 @@ import {
   syncAmountsToTotal,
   toggleAmountMember,
   toggleSplitMember,
+  wholePercentages,
 } from "./split-editor-math";
 import type { SplitEditorState } from "./split-editor-math";
 
@@ -369,5 +370,20 @@ describe("unified split editor math", () => {
       d: "8,20",
     });
     expect(afterSecondDigit.manualIds.has("a")).toBe(true);
+  });
+});
+
+describe("whole percentages", () => {
+  it("rounds to units while keeping the total", () => {
+    expect(wholePercentages([33.34, 33.33, 33.33])).toEqual([34, 33, 33]);
+    expect(wholePercentages([75.01, 24.99])).toEqual([75, 25]);
+    expect(wholePercentages([12.35, 87.65, 0])).toEqual([12, 88, 0]);
+    expect(wholePercentages([33.33, 33.33])).toEqual([34, 33]);
+  });
+
+  it("shares what typed percentages leave in whole numbers", () => {
+    const ids = ["a", "b", "c"];
+    const edited = editSplitPercentage(makeEqual(ids), ids, "a", "33", "fr");
+    expect(edited.pctInputs).toEqual({ a: "33", b: "34", c: "33" });
   });
 });

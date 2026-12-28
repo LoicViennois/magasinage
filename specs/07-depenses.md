@@ -92,6 +92,20 @@ Les tests lisent ce tableau : ajouter une ligne ajoute un cas de test.
 | `1500`             | `70,30` | `1050,450`                 |
 | `2500`             | `100,0` | `2500,0`                   |
 
+Les pourcentages s'affichent et se saisissent à l'unité, sans décimale : des
+parts égales entre trois s'affichent 34 %, 33 % et 33 %, et chacun doit la même
+somme. Passer des pourcentages aux montants et inversement, sans rien saisir, ne
+change ni les pourcentages ni les montants.
+
+```gherkin
+Scénario: L'👑 admin passe des pourcentages aux montants puis revient
+  Étant donné que l'👑 admin et Sam sont dans le 👥 groupe "Courses"
+  Et que l'👑 admin saisit une 🧾 dépense de 68,70 € répartie à 75 % et 25 %
+  Quand l'👑 admin affiche les montants, puis de nouveau les pourcentages
+  Alors les pourcentages valent toujours 75 % et 25 %
+  Et après enregistrement, le détail de la 🧾 dépense indique 75 % et 25 %
+```
+
 ## EXP-004 — Pré-remplir le libellé avec le dernier 🏪 _magasin_ coché
 
 Quand un 🧑‍🤝‍🧑 _membre_ coche un 🛒 _élément_ rattaché à un 🏪 _magasin_ dans la

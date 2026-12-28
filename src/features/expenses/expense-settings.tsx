@@ -26,6 +26,7 @@ import {
   editSplitPercentage,
   formatPct as formatPctLocale,
   parsePctInput,
+  wholePercentages,
 } from "./split-editor-math";
 
 const TWO_MEMBER_PRESETS: ReadonlyArray<[number, number]> = [
@@ -121,7 +122,11 @@ export function ExpenseSettingsForm({
     return <RoutePending />;
   }
 
+  const wholeShares = wholePercentages(parsedShares.map((s) => s.percentage));
+
   const handleValueChange = (userId: Id<"users">, value: string) => {
+    // Percentages are typed as whole numbers.
+    if (!/^\d{0,3}$/.test(value)) return;
     setChanged(true);
     setError(null);
     const next = editSplitPercentage(
@@ -286,7 +291,7 @@ export function ExpenseSettingsForm({
               )}
 
               <ul className="divide-y divide-dashed rounded-2xl border bg-background/50">
-                {orderedMembers.map((member) => {
+                {orderedMembers.map((member, index) => {
                   const isManual = manualIds.has(member.userId);
                   return (
                     <li
@@ -312,12 +317,16 @@ export function ExpenseSettingsForm({
                             splitInputRefs.current[member.userId] = el;
                           }}
                           type="text"
-                          inputMode="decimal"
+                          inputMode="numeric"
                           aria-label={m.expenses.percentageFor(member.name)}
                           aria-invalid={error !== null || undefined}
                           aria-describedby={error ? splitErrorId : undefined}
                           data-split-source={isManual ? "manual" : "auto"}
-                          value={pctInputs[member.userId] ?? "0"}
+                          value={
+                            /^\d*$/.test(pctInputs[member.userId] ?? "0")
+                              ? (pctInputs[member.userId] ?? "0")
+                              : String(wholeShares[index])
+                          }
                           onFocus={(event) => {
                             const input = event.currentTarget;
                             input.select();
@@ -376,7 +385,7 @@ export function ExpenseSettingsForm({
                   )}
                 >
                   {m.expenses.totalPercentage(
-                    formatPct(totalBasisPoints / 100),
+                    String(Math.round(totalBasisPoints / 100)),
                   )}
                 </p>
               </div>

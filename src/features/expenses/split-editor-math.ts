@@ -20,6 +20,27 @@ export function formatPct(value: number, locale: string): string {
     : rounded.toLocaleString(locale, { maximumFractionDigits: 2 });
 }
 
+/**
+ * The percentages to show: whole numbers adding up to the rounded total, so
+ * that three equal shares read 34, 33 and 33 (Largest Remainder Method). The
+ * exact values are the ones kept and saved.
+ */
+export function wholePercentages(values: ReadonlyArray<number>): Array<number> {
+  const basisPoints = values.map((value) => Math.round(value * 100));
+  const total = basisPoints.reduce((sum, bp) => sum + bp, 0);
+  const result = basisPoints.map((bp) => Math.floor(bp / 100));
+  const missing =
+    Math.round(total / 100) - result.reduce((sum, pct) => sum + pct, 0);
+  basisPoints
+    .map((bp, index) => ({ index, remainder: bp % 100 }))
+    .sort((a, b) => b.remainder - a.remainder || a.index - b.index)
+    .slice(0, missing)
+    .forEach(({ index }) => {
+      result[index] += 1;
+    });
+  return result;
+}
+
 export function parsePctInput(raw: string): number | null {
   const cleaned = raw.trim().replace(",", ".");
   if (!cleaned) return 0;
@@ -55,6 +76,19 @@ export function distributeBasisPoints(
   count: number,
 ): Array<number> {
   return distributeInteger(totalBp, count);
+}
+
+/**
+ * Shares what the typed percentages leave, in whole percents when possible so
+ * that what is shown is what is owed.
+ */
+function distributeRemainingBasisPoints(
+  totalBp: number,
+  count: number,
+): Array<number> {
+  return totalBp % 100 === 0
+    ? distributeInteger(totalBp / 100, count).map((pct) => pct * 100)
+    : distributeInteger(totalBp, count);
 }
 
 export type SplitEditorState = {
@@ -259,10 +293,11 @@ export function toggleSplitMember(
       manualIds,
       pctInputs,
     );
-    const sharesBp = distributeBasisPoints(
-      TOTAL_BASIS_POINTS - manualBp,
-      autoIds.length,
-    );
+    const distribute =
+      manualIds.size > 0
+        ? distributeRemainingBasisPoints
+        : distributeBasisPoints;
+    const sharesBp = distribute(TOTAL_BASIS_POINTS - manualBp, autoIds.length);
     autoIds.forEach((id, i) => {
       pctInputs[id] = formatPct(sharesBp[i] / 100, locale);
     });
@@ -318,7 +353,7 @@ export function editSplitPercentage(
     manualIds,
     pctInputs,
   );
-  const sharesBp = distributeBasisPoints(
+  const sharesBp = distributeRemainingBasisPoints(
     TOTAL_BASIS_POINTS - manualBp,
     autoOthers.length,
   );

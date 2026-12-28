@@ -3817,6 +3817,78 @@ test("editing an expense keeps a member who takes no part in it unchecked, at 0 
   await expect(admin.getByText(/On vous doit 100,00\s*€/)).toBeVisible();
 });
 
+test("percentages are whole numbers, and showing the amounts and back changes neither @EXP-003", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  const sam = await newUserPage(browser);
+
+  await open(admin, "/");
+  await createGroup(admin, "Courses");
+  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await copyInviteLink(admin);
+  await open(sam, inviteLink);
+  await sam.getByLabel("Votre prénom").fill("Sam");
+  await sam.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await expect(
+    sam.getByRole("heading", { level: 1, name: "Courses" }),
+  ).toBeVisible();
+
+  await admin.getByRole("tab", { name: "Comptes" }).click();
+  await admin.getByRole("button", { name: "Ajouter une dépense" }).click();
+  const sheet = admin.getByRole("dialog", { name: "Ajouter une dépense" });
+  await sheet.getByLabel("Libellé", { exact: true }).fill("Japonais");
+  await sheet.getByLabel("Montant").fill("68,70");
+  await sheet.getByLabel("Pourcentage pour Admin E2E").fill("75");
+  const unit = sheet.getByRole("radiogroup", { name: "Mode de répartition" });
+
+  // 75 % of 68,70 € is rounded to the cent, but stays 75 %.
+  await unit.getByRole("radio", { name: "€" }).click();
+  await expect(sheet.getByLabel("Montant pour Admin E2E")).toHaveValue("51,53");
+  await expect(sheet.getByText(/Admin E2E 75\s*% · Sam 25\s*%/)).toBeVisible();
+  await expect(sheet.getByText(/Total : 68,70\s*€ \/ 68,70\s*€/)).toBeVisible();
+  await unit.getByRole("radio", { name: "%" }).click();
+  await expect(sheet.getByLabel("Pourcentage pour Admin E2E")).toHaveValue(
+    "75",
+  );
+  await expect(sheet.getByLabel("Pourcentage pour Sam")).toHaveValue("25");
+
+  // Saved while showing the amounts, it is still 75 % and 25 %.
+  await unit.getByRole("radio", { name: "€" }).click();
+  await sheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(sheet).toBeHidden();
+  await admin
+    .getByRole("button", { name: /Voir le détail de « Japonais »/ })
+    .click();
+  const detail = admin.getByRole("dialog", { name: "Détail de la dépense" });
+  await expect(detail.getByText("75 %", { exact: true })).toBeVisible();
+  await expect(detail.getByText("25 %", { exact: true })).toBeVisible();
+  await expect(detail.getByText(/51,53\s*€/)).toBeVisible();
+
+  // Amounts typed by hand show whole percentages, and looking at them as
+  // percentages does not move a cent.
+  await detail.getByRole("button", { name: "Modifier" }).click();
+  const editSheet = admin.getByRole("dialog", { name: "Modifier la dépense" });
+  await editSheet.getByLabel("Montant", { exact: true }).fill("10000");
+  const editUnit = editSheet.getByRole("radiogroup", {
+    name: "Mode de répartition",
+  });
+  await editUnit.getByRole("radio", { name: "€" }).click();
+  await editSheet.getByLabel("Montant pour Admin E2E").fill("1234,56");
+  await editUnit.getByRole("radio", { name: "%" }).click();
+  await expect(editSheet.getByLabel("Pourcentage pour Admin E2E")).toHaveValue(
+    "12",
+  );
+  await expect(editSheet.getByLabel("Pourcentage pour Sam")).toHaveValue("88");
+  await editSheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(editSheet).toBeHidden();
+  await expect(admin.getByText(/On vous doit 8\s*765,44\s*€/)).toBeVisible();
+  await expectNoA11yViolations(admin);
+});
+
 test("a deleted expense comes back for everyone when the member taps Annuler @EXP-011", async ({
   browser,
 }) => {
