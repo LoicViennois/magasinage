@@ -2909,8 +2909,8 @@ test("stores appear dynamically on drag, reorder with items, and remember item s
   await expect(
     storeSection.getByRole("heading", { name: `${storeName} (1)` }),
   ).toBeVisible();
-  // The title of a store in the list shows its name without its emoji.
-  await expect(storeSection.locator("h3 [data-emoji]")).toHaveCount(0);
+  // The title of a store in the list shows its emoji in front of its name.
+  await expect(storeSection.locator("h3 [data-emoji]")).toHaveCount(1);
   await expectNoA11yViolations(admin);
 });
 
@@ -3003,6 +3003,24 @@ test("a store gets an emoji from its name or from its creator, and a member chan
     .getByRole("button", { name: "Boulangerie (🥖)" })
     .click();
   await expect(emojiOfStore(gus, "Boulangerie", "🥖")).toBeVisible();
+  await expect(
+    admin.getByRole("dialog", { name: "Emoji pour « Boulangerie »" }),
+  ).toBeHidden();
+
+  // The list shows it in front of the name, in the title of the store.
+  await doneOrganizing(admin);
+  await addItems(admin, "Pain");
+  await dragToStoreDropZone(
+    admin,
+    admin.getByRole("button", { name: "Déplacer « Pain »" }),
+    "Boulangerie",
+  );
+  await expect(
+    admin
+      .getByRole("button", { name: "Boulangerie (1)" })
+      .locator('[data-emoji="🥖"]'),
+  ).toBeVisible();
+  await expectNoA11yViolations(admin);
 });
 
 test("a refused action says why @UI-016 @UI-002", async ({ browser }) => {

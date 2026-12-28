@@ -897,6 +897,7 @@ function ActiveItems({
               key={store._id}
               storeId={store._id}
               name={store.name}
+              emoji={store.emoji}
               count={storeItems.length}
               listId={listId}
               expanded={expanded}
@@ -929,6 +930,7 @@ function ActiveItems({
                 key={store._id}
                 id={storeDropId(store._id)}
                 name={store.name}
+                icon={<StoreEmoji emoji={store.emoji} />}
                 hint={m.stores.dropHint}
               />
             ))}
@@ -988,6 +990,17 @@ function ActiveItems({
   );
 }
 
+/** A store's emoji in the list, in grayscale so it stays quiet. */
+function StoreEmoji({ emoji }: { emoji: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-emoji={emoji}
+      className="store-emoji shrink-0 text-lg leading-none select-none before:content-[attr(data-emoji)]"
+    />
+  );
+}
+
 /**
  * A store is one card: a quiet title on a tinted band, its items below.
  * Folded, the card is only its title, which then takes the drop of an item.
@@ -995,6 +1008,7 @@ function ActiveItems({
 function StoreSection({
   storeId,
   name,
+  emoji,
   count,
   listId,
   expanded,
@@ -1005,6 +1019,7 @@ function StoreSection({
 }: {
   storeId: Id<"stores">;
   name: string;
+  emoji: string;
   count: number;
   listId: string;
   expanded: boolean;
@@ -1046,6 +1061,7 @@ function StoreSection({
             onClick={onToggle}
             className="group flex min-h-11 w-full items-center gap-2 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
+            <StoreEmoji emoji={emoji} />
             <span className="min-w-0 flex-1 truncate text-[0.8125rem] font-semibold tracking-wider text-muted-foreground uppercase group-hover:text-foreground">
               {name}
             </span>
@@ -1157,7 +1173,7 @@ function EmptyStoreDropZone({
           : "border-input text-muted-foreground",
       )}
     >
-      {/* Quiet like a store's title: no emoji, small capitals. */}
+      {/* Quiet like a store's title: gray emoji, small capitals. */}
       <div className="flex min-w-0 items-center gap-2">
         {icon}
         <span className="truncate text-[0.8125rem] font-semibold tracking-wider uppercase">
