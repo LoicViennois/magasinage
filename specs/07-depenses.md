@@ -69,6 +69,18 @@ exactement le montant saisi pour lui, au centime près, et la somme des
 montants saisis doit valoir le montant de la 🧾 _dépense_. Modifier ensuite
 cette 🧾 _dépense_ réaffiche les mêmes montants.
 
+Modifier une 🧾 _dépense_ réaffiche la ⚖️ _répartition_ enregistrée : un
+🧑‍🤝‍🧑 _membre_ qui n'y participe pas reste décoché, à 0 %.
+
+```gherkin
+Scénario: L'👑 admin modifie une 🧾 dépense à laquelle un 🧑‍🤝‍🧑 membre ne participe pas
+  Étant donné que l'👑 admin et Sam sont dans le 👥 groupe "Cadeaux"
+  Et que l'👑 admin a payé une 🧾 dépense "Fleurs" de 100,00 € à la charge de Sam seul
+  Quand l'👑 admin ouvre la 🧾 dépense "Fleurs" pour la modifier
+  Alors l'👑 admin est décoché à 0 %, Sam est à 100 % et le total vaut 100 %
+  Et l'👑 admin peut enregistrer sa modification
+```
+
 Les tests lisent ce tableau : ajouter une ligne ajoute un cas de test.
 
 | Montant (centimes) | Poids   | Parts attendues (centimes) |
@@ -79,6 +91,20 @@ Les tests lisent ce tableau : ajouter une ligne ajoute un cas de test.
 | `1001`             | `50,50` | `501,500`                  |
 | `1500`             | `70,30` | `1050,450`                 |
 | `2500`             | `100,0` | `2500,0`                   |
+
+Les pourcentages s'affichent et se saisissent à l'unité, sans décimale : des
+parts égales entre trois s'affichent 34 %, 33 % et 33 %, et chacun doit la même
+somme. Passer des pourcentages aux montants et inversement, sans rien saisir, ne
+change ni les pourcentages ni les montants.
+
+```gherkin
+Scénario: L'👑 admin passe des pourcentages aux montants puis revient
+  Étant donné que l'👑 admin et Sam sont dans le 👥 groupe "Courses"
+  Et que l'👑 admin saisit une 🧾 dépense de 68,70 € répartie à 75 % et 25 %
+  Quand l'👑 admin affiche les montants, puis de nouveau les pourcentages
+  Alors les pourcentages valent toujours 75 % et 25 %
+  Et après enregistrement, le détail de la 🧾 dépense indique 75 % et 25 %
+```
 
 ## EXP-004 — Pré-remplir le libellé avec le dernier 🏪 _magasin_ coché
 

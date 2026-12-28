@@ -43,6 +43,7 @@ import type { ExpenseEntry } from "./expense-form";
 import { FIELD_SUFFIX_CLASS, PICKER_TRIGGER_CLASS } from "./field-styles";
 import { previewSettlement } from "./pending";
 import { selectOnFocus } from "./select-on-focus";
+import { wholePercentages } from "./split-editor-math";
 import { useRemoveExpenseWithUndo } from "./use-remove-expense";
 
 export function SplitBar({
@@ -81,13 +82,6 @@ export function SplitBar({
   );
 }
 
-function formatPct(value: number): string {
-  const rounded = Math.round(value * 100) / 100;
-  return Number.isInteger(rounded)
-    ? String(rounded)
-    : rounded.toLocaleString(locale, { maximumFractionDigits: 2 });
-}
-
 export type SplitVisualRow = {
   userId: Id<"users">;
   name: string;
@@ -111,12 +105,13 @@ export function SplitVisualization({
   currency: CurrencyCode;
   className?: string;
 }) {
+  const shown = wholePercentages(rows.map((row) => row.percentage));
   return (
     <div className={cn("space-y-3", className)}>
       <SplitBar rows={rows} />
 
       <ul className="divide-y divide-dashed rounded-2xl border bg-card">
-        {rows.map((row) => {
+        {rows.map((row, index) => {
           const isZero =
             row.amountMinor !== undefined
               ? row.amountMinor === 0
@@ -143,7 +138,7 @@ export function SplitVisualization({
               </div>
               <div className="flex shrink-0 items-center gap-2.5 tabular-nums">
                 <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
-                  {formatPct(row.percentage)} %
+                  {shown[index]} %
                 </span>
                 {row.amountMinor !== undefined && (
                   <span className="min-w-18 text-right text-sm font-semibold text-foreground">
