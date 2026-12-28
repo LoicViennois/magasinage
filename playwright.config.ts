@@ -7,6 +7,10 @@ const fakeResendPort = Number(process.env.FAKE_RESEND_PORT ?? 3221);
 const externalServers = !!process.env.E2E_EXTERNAL_SERVERS;
 const blobOutputFile = process.env.PLAYWRIGHT_BLOB_OUTPUT_FILE;
 
+// The tests send their own client IP (x-forwarded-for, for the rate limiter),
+// which Nitro's dev server takes for another device and blocks.
+const devServerEnv = { NITRO_DEV_ACCESS_CONTROL: "false" };
+
 const localConvex = {
   siteUrl: "http://127.0.0.1:3211",
   env: {
@@ -102,6 +106,7 @@ export default defineConfig({
           timeout: 120_000,
           env: {
             ...localConvex.env,
+            ...devServerEnv,
             APP_URL: `http://localhost:${port}`,
             FAKE_RESEND_PORT: String(fakeResendPort),
           },
