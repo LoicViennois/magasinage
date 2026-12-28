@@ -1,4 +1,5 @@
 import { registerSW } from "virtual:pwa-register";
+import { markAutoReload } from "#/features/analytics/umami";
 import {
   applyWhenHidden,
   checkOnReturn,
@@ -22,7 +23,11 @@ export function registerServiceWorker() {
     doc: document,
     serviceWorker: navigator.serviceWorker,
     hadController: navigator.serviceWorker.controller !== null,
-    reload: () => window.location.reload(),
+    reload: () => {
+      // Not a new page view (see features/analytics).
+      markAutoReload(window.sessionStorage);
+      window.location.reload();
+    },
   });
   const updateServiceWorker = registerSW({
     immediate: true,

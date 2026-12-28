@@ -278,3 +278,32 @@ Scénario: Un 🧑‍🤝‍🧑 membre donne à un 🏪 magasin un nom déjà p
   Alors un message dit qu'un 🏪 magasin porte déjà ce nom
   Et le 🏪 magasin s'appelle toujours "Marché"
 ```
+
+## UI-017 — La mesure d'audience ne reçoit aucune donnée privée
+
+En production, et seulement là, l'app mesure son audience avec Umami : pages
+vues et performances. Rien de privé n'en sort. Les adresses envoyées, page
+précédente comprise quand elle vient de l'app, perdent leurs paramètres et
+leur ancre, et chaque identifiant ou jeton de leur chemin est masqué. Une
+partie de chemin que l'app ne connaît pas est masquée aussi. Une adresse venue
+d'un autre site reste telle quelle.
+
+| Page ouverte                             | Adresse envoyée              |
+| ---------------------------------------- | ---------------------------- |
+| la 📝 _liste_ d'un 👥 _groupe_           | `/groups/:id`                |
+| les 🤝 _remboursements_ d'un 👥 _groupe_ | `/groups/:id/reimbursements` |
+| le catalogue d'un 👥 _groupe_            | `/groups/:id/catalog`        |
+| un ✉️ _lien d'invitation_                | `/invite/:token`             |
+| un lien de création de 👤 _compte_       | `/signup/:token`             |
+| la réinitialisation du mot de passe      | `/reset-password`            |
+
+Une mise à jour (UI-008) recharge la page sans compter une page vue de plus.
+L'app respecte « Ne pas me pister ». La mesure d'audience bloquée ou
+injoignable ne change rien à l'app, hors connexion compris.
+
+```gherkin
+Scénario: Rita ouvre l'app hors production
+  Étant donné que l'app ne tourne pas en production
+  Quand elle ouvre la page de connexion puis un ✉️ lien d'invitation
+  Alors rien n'est envoyé au serveur de mesure d'audience
+```
