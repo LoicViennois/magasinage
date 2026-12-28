@@ -9,6 +9,7 @@ import viteReact from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { nitro } from "nitro/vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { umamiInlineScript } from "./src/features/analytics/umami.ts";
 
 /** The deployed commit, or "dev" outside a git checkout. */
 function commitSha() {
@@ -20,6 +21,26 @@ function commitSha() {
   } catch {
     return "dev";
   }
+}
+
+/**
+ * Analytics (src/features/analytics) only exist in Vercel production builds.
+ * Resolved here, once, so that the server and the browser render the same
+ * <head>: `process.env` does not exist in the browser.
+ */
+function umami(): Plugin {
+  return {
+    name: "umami",
+    config: (_config, { command }) => ({
+      define: {
+        __UMAMI_INLINE_SCRIPT__: JSON.stringify(
+          command === "build" && process.env.VERCEL_ENV === "production"
+            ? umamiInlineScript()
+            : "",
+        ),
+      },
+    }),
+  };
 }
 
 /** Changes on every deploy, so installed apps refetch the offline page. */
@@ -90,6 +111,7 @@ const config = defineConfig({
   },
   plugins: [
     devtools(),
+    umami(),
     nitro(),
     tailwindcss(),
     tanstackStart({

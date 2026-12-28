@@ -300,6 +300,8 @@ async function main() {
       ...process.env,
       VITE_CONVEX_URL: "http://127.0.0.1:4210",
       VITE_CONVEX_SITE_URL: "http://127.0.0.1:4211",
+      // Never measured, even from a shell set up like production.
+      VERCEL_ENV: "",
     },
   });
   if (buildCode !== 0) {

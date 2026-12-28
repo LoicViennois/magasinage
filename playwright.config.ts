@@ -116,7 +116,12 @@ export default defineConfig({
           url: `http://localhost:${productionPort}/login`,
           reuseExistingServer: !process.env.CI,
           timeout: 180_000,
-          env: { ...localConvex.env, PORT: String(productionPort) },
+          env: {
+            ...localConvex.env,
+            PORT: String(productionPort),
+            // Never measured, even from a shell set up like production.
+            VERCEL_ENV: "",
+          },
         },
       ],
 });

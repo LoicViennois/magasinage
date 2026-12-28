@@ -14,6 +14,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
 import appCss from "../styles.css?url";
 import { appConfig } from "#/config";
+import { umamiTracker } from "#/features/analytics/umami";
 import { primeAuthToken } from "#/lib/auth-token";
 import { ResilientConvexAuthProvider } from "#/features/auth/convex-auth-provider";
 import { getAuth, getClientAuth } from "#/features/auth/session";
@@ -49,6 +50,9 @@ export const Route = createRootRouteWithContext<{
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: appConfig.shortName },
+      // Invite and reset tokens are in URLs: other sites get the origin only,
+      // also in browsers whose default policy says more.
+      { name: "referrer", content: "strict-origin-when-cross-origin" },
     ],
     links: [
       {
@@ -148,6 +152,16 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <HeadContent />
+        {/* Not in `head().scripts`: TanStack Router removes those after
+            hydration and can add them again, running the tracker twice. */}
+        {__UMAMI_INLINE_SCRIPT__ && (
+          <>
+            <script
+              dangerouslySetInnerHTML={{ __html: __UMAMI_INLINE_SCRIPT__ }}
+            />
+            <script {...umamiTracker} />
+          </>
+        )}
       </head>
       <body>
         {children}
