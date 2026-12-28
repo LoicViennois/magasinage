@@ -233,6 +233,9 @@ async function startStack(index, binary) {
 
   const stackEnv = {
     ...process.env,
+    // The tests send their own client IP (x-forwarded-for, for the rate
+    // limiter), which Nitro's dev server takes for another device and blocks.
+    NITRO_DEV_ACCESS_CONTROL: "false",
     CONVEX_ENV_FILE: envFile,
     VITE_CACHE_DIR: join(dir, "vite-cache"),
     VITE_CONVEX_URL: convexUrl,
