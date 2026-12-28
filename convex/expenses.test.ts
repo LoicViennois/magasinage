@@ -888,6 +888,54 @@ describe("expense emojis", () => {
     ).rejects.toMatchObject(errorCode("NOT_FOUND"));
   });
 
+  test("a label already used takes the emoji of its most recent expense @EXP-009", async () => {
+    const { ana, bob, outsider, groupId } = await setupGroupWithTwoMembers();
+    const day = 24 * 60 * 60 * 1000;
+    const add = async (label: string, daysAgo: number, emoji?: string) =>
+      await ana.as.mutation(api.expenses.add, {
+        groupId,
+        label,
+        emoji,
+        amountMinor: 2000,
+        paidAt: Date.now() - daysAgo * day,
+      });
+    await add("Minifundi", 2, "☕");
+    // Older, although added later.
+    await add("Minifundi", 5, "🍕");
+    const nextId = await add("  minifundí ", 0);
+    const emojiOf = async (expenseId: string) =>
+      (
+        await bob.as.query(api.expenses.list, {
+          groupId,
+          paginationOpts: { numItems: 10, cursor: null },
+        })
+      ).page.find((e) => e._id === expenseId)?.emoji;
+    expect(await emojiOf(nextId)).toBe("☕");
+
+    const [suggestion] = await bob.as.query(api.expenses.labelSuggestions, {
+      groupId,
+      query: "minif",
+    });
+    expect(suggestion).toMatchObject({ emoji: "☕" });
+    expect(
+      await bob.as.query(api.expenses.labelEmojis, { groupId }),
+    ).toContainEqual({ label: "minifundi", emoji: "☕" });
+    await expect(
+      outsider.as.query(api.expenses.labelEmojis, { groupId }),
+    ).rejects.toMatchObject(errorCode("NOT_FOUND"));
+
+    // Renaming an expense to a known label takes its emoji too.
+    const otherId = await add("Machin", 0);
+    await ana.as.mutation(api.expenses.update, {
+      expenseId: otherId,
+      label: "Minifundi",
+      amountMinor: 2000,
+      paidBy: ana.userId,
+      splitMode: "equal",
+    });
+    expect(await emojiOf(otherId)).toBe("☕");
+  });
+
   test("a member chooses the emoji of an expense, which follows its label until chosen @EXP-009", async () => {
     const { ana, bob, groupId } = await setupGroupWithTwoMembers();
     const expenseId = await ana.as.mutation(api.expenses.add, {

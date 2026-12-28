@@ -333,6 +333,9 @@ export async function refreshSavedGroup(
       convex.query(expenses.overview, { groupId }),
     ),
     refresh(expenses.list, { groupId }, () => entries()),
+    refresh(expenses.labelEmojis, { groupId }, () =>
+      convex.query(expenses.labelEmojis, { groupId }),
+    ),
     refresh(expenses.list, { groupId, kind: "settlement" }, () =>
       entries("settlement"),
     ),

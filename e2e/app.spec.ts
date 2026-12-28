@@ -3549,6 +3549,50 @@ test("an expense takes the emoji of its store or of its label, and a member can 
   await detail.getByRole("button", { name: "Terminé" }).click();
 });
 
+test("a label already used proposes the emoji of its expense again @EXP-009", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Emojis repris");
+  await admin.getByRole("tab", { name: "Comptes" }).click();
+
+  const addButton = admin.getByRole("button", { name: "Ajouter une dépense" });
+  const sheet = admin.getByRole("dialog", { name: "Ajouter une dépense" });
+  await addButton.click();
+  await sheet.getByLabel("Libellé", { exact: true }).fill("Minifundi");
+  await sheet.getByRole("button", { name: /^Emoji de la dépense/ }).click();
+  const picker = admin.getByRole("dialog", {
+    name: "Emoji pour « Minifundi »",
+  });
+  await picker.getByLabel("Chercher ou saisir un emoji").fill("☕");
+  await picker.getByRole("button", { name: /\(☕\)$/ }).click();
+  await expect(picker).toBeHidden();
+  await sheet.getByLabel("Montant").fill("28,50");
+  await sheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(sheet).toBeHidden();
+
+  await addButton.click();
+  await sheet.getByLabel("Libellé", { exact: true }).fill("minif");
+  const suggestion = sheet.getByRole("button", {
+    name: "Utiliser « Minifundi »",
+  });
+  await expect(suggestion.locator('[data-emoji="☕"]')).toBeVisible();
+  await suggestion.click();
+  await expect(
+    sheet.getByRole("button", { name: "Emoji de la dépense (☕)" }),
+  ).toBeVisible();
+  await sheet.getByLabel("Montant").fill("4,00");
+  await sheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(
+    admin
+      .getByRole("listitem")
+      .filter({ hasText: "Minifundi" })
+      .locator('[data-emoji="☕"]'),
+  ).toHaveCount(2);
+});
+
 test("an expense date defaults to today and can be chosen on add and on edit @EXP-010 @UI-002", async ({
   browser,
 }) => {

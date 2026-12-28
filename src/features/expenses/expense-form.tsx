@@ -286,7 +286,23 @@ export function AddExpenseForm({
       ? editingExpense.emoji
       : null,
   );
-  const emoji = chosenEmoji ?? resolveExpenseEmoji(label, stores ?? []);
+  const labelEmojis = useCachedQuery(api.expenses.labelEmojis, {
+    groupId: group._id,
+  });
+  const usedLabels = useMemo(
+    () => new Map(labelEmojis?.map((used) => [used.label, used.emoji])),
+    [labelEmojis],
+  );
+  // An edited expense keeps its emoji as long as its label does.
+  const keptEmoji =
+    editingExpense &&
+    normalizeItemName(label) === normalizeItemName(editingExpense.label)
+      ? editingExpense.emoji
+      : undefined;
+  const emoji =
+    chosenEmoji ??
+    keptEmoji ??
+    resolveExpenseEmoji(label, stores ?? [], usedLabels);
   const [labelTouched, setLabelTouched] = useState(Boolean(editingExpense));
   const [chipSelected, setChipSelected] = useState(
     () => !editingExpense && Boolean(defaultStoreName),
@@ -459,12 +475,18 @@ export function AddExpenseForm({
     return [
       existing ?? {
         label: defaultStoreName,
-        emoji: resolveExpenseEmoji(defaultStoreName, stores ?? []),
+        emoji: resolveExpenseEmoji(defaultStoreName, stores ?? [], usedLabels),
         reason: "store" as const,
       },
       ...rest,
     ];
-  }, [defaultStoreName, isFilteringSuggestions, rawSuggestions, stores]);
+  }, [
+    defaultStoreName,
+    isFilteringSuggestions,
+    rawSuggestions,
+    stores,
+    usedLabels,
+  ]);
 
   const currentPercentages = useMemo(() => {
     const { includedIds: ids, pctInputs: inputs } = sourceState;
@@ -835,6 +857,8 @@ export function AddExpenseForm({
           stores: stores ?? [],
           values: {
             ...values,
+            // Shown as on screen until the server resolves it.
+            emoji,
             paidAt: paidAt ?? editingExpense?.paidAt ?? at,
           },
           editing: editingExpense,

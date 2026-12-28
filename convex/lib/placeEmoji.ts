@@ -852,13 +852,17 @@ export function guessStoreEmoji(name: string): string {
 export function resolveExpenseEmoji(
   label: string,
   stores: ReadonlyArray<{ name: string; emoji?: string }>,
+  /** The emoji of the labels already used, by normalized label. */
+  usedLabels?: ReadonlyMap<string, string>,
 ): string {
   const key = normalizeItemName(label);
   const store = stores.find((s) => normalizeItemName(s.name) === key);
   if (store) {
     return store.emoji ?? guessStoreEmoji(store.name);
   }
-  return matchPlaceEmoji(label) ?? DEFAULT_EXPENSE_EMOJI;
+  return (
+    usedLabels?.get(key) ?? matchPlaceEmoji(label) ?? DEFAULT_EXPENSE_EMOJI
+  );
 }
 
 /** Catalog entries of the given categories that match a search query. */
