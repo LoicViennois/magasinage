@@ -3765,6 +3765,58 @@ test("amount splits preserve exact typed cents on add and edit @EXP-003", async 
   await expect(admin.getByText(/On vous doit 8\s*765,44\s*€/)).toBeVisible();
 });
 
+test("editing an expense keeps a member who takes no part in it unchecked, at 0 % @EXP-003", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  const sam = await newUserPage(browser);
+
+  await open(admin, "/");
+  await createGroup(admin, "Cadeaux");
+  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await copyInviteLink(admin);
+  await open(sam, inviteLink);
+  await sam.getByLabel("Votre prénom").fill("Sam");
+  await sam.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await expect(
+    sam.getByRole("heading", { level: 1, name: "Cadeaux" }),
+  ).toBeVisible();
+
+  // Sam alone owes the whole expense.
+  await admin.getByRole("tab", { name: "Comptes" }).click();
+  await admin.getByRole("button", { name: "Ajouter une dépense" }).click();
+  const sheet = admin.getByRole("dialog", { name: "Ajouter une dépense" });
+  await sheet.getByLabel("Libellé", { exact: true }).fill("Fleurs");
+  await sheet.getByLabel("Montant").fill("100");
+  await sheet.getByRole("checkbox", { name: /Admin E2E/ }).click();
+  await expect(sheet.getByLabel("Pourcentage pour Sam")).toHaveValue("100");
+  await sheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(admin.getByText(/On vous doit 100,00\s*€/)).toBeVisible();
+
+  // Editing shows the split as saved, and it can be saved again.
+  const edit = admin.getByRole("button", { name: "Modifier « Fleurs »" });
+  await edit.focus();
+  await edit.press("Enter");
+  const editSheet = admin.getByRole("dialog", { name: "Modifier la dépense" });
+  await expect(
+    editSheet.getByRole("checkbox", { name: /Admin E2E/ }),
+  ).not.toBeChecked();
+  await expect(editSheet.getByLabel("Pourcentage pour Admin E2E")).toHaveValue(
+    "0",
+  );
+  await expect(editSheet.getByLabel("Pourcentage pour Sam")).toHaveValue("100");
+  await expect(editSheet.getByText(/Total : 100\s*%/)).toBeVisible();
+  await editSheet.getByLabel("Libellé", { exact: true }).fill("Bouquet");
+  await editSheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(editSheet).toBeHidden();
+  await expect(admin.getByText("Bouquet", { exact: true })).toBeVisible();
+  await expect(admin.getByText(/On vous doit 100,00\s*€/)).toBeVisible();
+});
+
 test("a deleted expense comes back for everyone when the member taps Annuler @EXP-011", async ({
   browser,
 }) => {

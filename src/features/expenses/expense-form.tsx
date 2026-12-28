@@ -121,6 +121,10 @@ function formatPct(value: number): string {
   return formatPctLocale(value, locale);
 }
 
+/**
+ * The percentage of each member: equal parts while there are no shares to
+ * start from, otherwise the given ones, a member left out of them having none.
+ */
 function buildInitialPercentages(
   memberIds: ReadonlyArray<Id<"users">>,
   shares: ReadonlyArray<{ userId: Id<"users">; percentage: number }>,
@@ -129,7 +133,7 @@ function buildInitialPercentages(
   const equal = equalPercentages(memberIds.length);
   const result: Record<string, string> = {};
   memberIds.forEach((id, i) => {
-    const pct = byId.get(id) ?? equal[i];
+    const pct = shares.length === 0 ? equal[i] : (byId.get(id) ?? 0);
     result[id] = formatPct(pct);
   });
   return result;
