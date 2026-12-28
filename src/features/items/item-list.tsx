@@ -990,7 +990,7 @@ function ActiveItems({
   );
 }
 
-/** A store's emoji in the list, tinted like the app so it stays quiet. */
+/** A store's emoji in the list, in grayscale so it stays quiet. */
 function StoreEmoji({ emoji }: { emoji: string }) {
   return (
     <span
@@ -1173,7 +1173,7 @@ function EmptyStoreDropZone({
           : "border-input text-muted-foreground",
       )}
     >
-      {/* Quiet like a store's title: tinted emoji, small capitals. */}
+      {/* Quiet like a store's title: gray emoji, small capitals. */}
       <div className="flex min-w-0 items-center gap-2">
         {icon}
         <span className="truncate text-[0.8125rem] font-semibold tracking-wider uppercase">
