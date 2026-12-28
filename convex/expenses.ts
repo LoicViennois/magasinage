@@ -33,6 +33,7 @@ import { cleanEmoji, cleanText } from "./lib/validation";
 
 const MAX_LABEL_STATS = 500;
 const MAX_STORES_SCAN = 50;
+const RECENT_EMOJIS_SCAN = 200;
 const MAX_BALANCES_PER_GROUP = 500;
 const LEGACY_BACKFILL_LIMIT = 1000;
 const DEFAULT_SUGGESTIONS_LIMIT = 12;
@@ -161,6 +162,38 @@ async function loadGroupStores(ctx: QueryCtx, groupId: Id<"groups">) {
     .query("stores")
     .withIndex("by_groupId_and_order", (q) => q.eq("groupId", groupId))
     .take(MAX_STORES_SCAN);
+}
+
+/** The emoji of each label among the latest expenses, by normalized label. */
+async function loadLabelEmojis(ctx: QueryCtx, groupId: Id<"groups">) {
+  const recent = await ctx.db
+    .query("expenses")
+    .withIndex("by_groupId_and_kind_and_paidAt", (q) =>
+      q.eq("groupId", groupId).eq("kind", "expense"),
+    )
+    .order("desc")
+    .take(RECENT_EMOJIS_SCAN);
+  const emojis = new Map<string, string>();
+  for (const { label, emoji } of recent) {
+    const key = normalizeItemName(label);
+    if (emoji !== undefined && !emojis.has(key)) {
+      emojis.set(key, emoji);
+    }
+  }
+  return emojis;
+}
+
+/** The emoji an expense saved without a chosen one gets. */
+async function defaultExpenseEmoji(
+  ctx: QueryCtx,
+  groupId: Id<"groups">,
+  label: string,
+) {
+  const [stores, usedLabels] = await Promise.all([
+    loadGroupStores(ctx, groupId),
+    loadLabelEmojis(ctx, groupId),
+  ]);
+  return resolveExpenseEmoji(label, stores, usedLabels);
 }
 
 async function loadGroupMembers(ctx: QueryCtx, groupId: Id<"groups">) {
@@ -667,6 +700,17 @@ export const list = authedQuery({
   },
 });
 
+/** The emojis of the labels already used, to propose them again (EXP-009). */
+export const labelEmojis = authedQuery({
+  args: { groupId: v.id("groups") },
+  returns: v.array(v.object({ label: v.string(), emoji: v.string() })),
+  handler: async (ctx, args) => {
+    await requireMember(ctx, args.groupId, ctx.user);
+    const emojis = await loadLabelEmojis(ctx, args.groupId);
+    return Array.from(emojis, ([label, emoji]) => ({ label, emoji }));
+  },
+});
+
 export const labelSuggestions = authedQuery({
   args: {
     groupId: v.id("groups"),
@@ -682,7 +726,7 @@ export const labelSuggestions = authedQuery({
     );
     const normalizedQuery = args.query ? normalizeItemName(args.query) : "";
 
-    const [stats, stores] = await Promise.all([
+    const [stats, stores, usedLabels] = await Promise.all([
       ctx.db
         .query("expenseLabelStats")
         .withIndex("by_groupId_and_count", (q) => q.eq("groupId", args.groupId))
@@ -692,6 +736,7 @@ export const labelSuggestions = authedQuery({
         .query("stores")
         .withIndex("by_groupId_and_order", (q) => q.eq("groupId", args.groupId))
         .take(MAX_STORES_SCAN),
+      loadLabelEmojis(ctx, args.groupId),
     ]);
 
     type Candidate = {
@@ -767,7 +812,7 @@ export const labelSuggestions = authedQuery({
 
     return candidates.slice(0, limit).map(({ label, reason }) => ({
       label,
-      emoji: resolveExpenseEmoji(label, stores),
+      emoji: resolveExpenseEmoji(label, stores, usedLabels),
       reason,
     }));
   },
@@ -799,7 +844,7 @@ export const add = authedMutation({
       const label = cleanText(args.label, "Expense label", { max: 120 });
       const emoji =
         args.emoji === undefined
-          ? resolveExpenseEmoji(label, await loadGroupStores(ctx, args.groupId))
+          ? await defaultExpenseEmoji(ctx, args.groupId, label)
           : cleanEmoji(args.emoji);
 
       const [members, settingsDoc] = await Promise.all([
@@ -893,10 +938,7 @@ export const update = authedMutation({
         args.emoji !== undefined
           ? cleanEmoji(args.emoji)
           : labelChanged || expense.emoji === undefined
-            ? resolveExpenseEmoji(
-                label,
-                await loadGroupStores(ctx, expense.groupId),
-              )
+            ? await defaultExpenseEmoji(ctx, expense.groupId, label)
             : expense.emoji;
 
       const [members, settingsDoc] = await Promise.all([

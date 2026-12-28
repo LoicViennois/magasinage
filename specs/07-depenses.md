@@ -218,10 +218,13 @@ Un 🤝 _remboursement_ n'en a pas.
 
 - Lors de l'ajout, l'app propose un emoji d'après le libellé, que le
   🧑‍🤝‍🧑 _membre_ peut changer avant d'enregistrer, et de même en modifiant la
-  🧾 _dépense_. Le choix ne vaut que pour cette 🧾 _dépense_.
+  🧾 _dépense_. Ce choix ne change pas l'emoji des autres 🧾 _dépenses_.
 - Si le libellé est le nom d'un 🏪 _magasin_ du 👥 _groupe_ (sans tenir compte
   des majuscules ni des accents), la 🧾 _dépense_ reprend l'emoji de ce
   🏪 _magasin_ (MAG-005).
+- Sinon, si une 🧾 _dépense_ du 👥 _groupe_ porte déjà ce libellé (sans tenir
+  compte des majuscules ni des accents), l'app reprend l'emoji de la plus
+  récente par date, parmi les 200 dernières 🧾 _dépenses_.
 - Sinon, l'app attribue l'emoji le plus proche qu'elle connaît d'après le
   libellé (en français ou en anglais, sans tenir compte des majuscules ni des
   accents), ou `💸` si aucun mot ne correspond.
@@ -252,6 +255,11 @@ Scénario: Une 🧾 dépense reprend l'emoji du 🏪 magasin ou un emoji d'aprè
   Alors la 🧾 dépense "Restaurant" affiche l'emoji de l'assiette et des couverts
   Quand l'👑 admin ajoute une 🧾 dépense "Machin" en choisissant l'emoji de la pizza
   Alors la 🧾 dépense "Machin" affiche l'emoji de la pizza
+
+Scénario: Un libellé déjà utilisé reprend son emoji
+  Étant donné que l'👑 admin a ajouté une 🧾 dépense "Minifundi" avec l'emoji du café
+  Quand l'👑 admin saisit le libellé "minifundi" pour une nouvelle 🧾 dépense
+  Alors l'app propose l'emoji du café
 ```
 
 ## EXP-010 — Choisir la date d'une 🧾 _dépense_
