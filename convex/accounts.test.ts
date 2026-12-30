@@ -164,6 +164,198 @@ describe("guests", () => {
   });
 });
 
+describe("guest expenses when the guest gets an account", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function setupSharedExpenses() {
+    const t = setup();
+    const admin = await createUser(t, "Admin", "admin");
+    const { groupId, guest } = await joinAsGuest(t, admin, "Gus");
+    await admin.as.mutation(api.expenses.updateSettings, {
+      groupId,
+      currency: "EUR",
+      splitMode: "percentage",
+      defaultShares: [
+        { userId: admin.userId, percentage: 70 },
+        { userId: guest.userId, percentage: 30 },
+      ],
+    });
+    await admin.as.mutation(api.expenses.add, {
+      groupId,
+      label: "Courses",
+      amountMinor: 10_000,
+    });
+    await guest.as.mutation(api.expenses.add, {
+      groupId,
+      label: "Pain",
+      amountMinor: 1000,
+    });
+    return { t, admin, guest, groupId };
+  }
+
+  async function merge(
+    t: ReturnType<typeof setup>,
+    guest: Awaited<ReturnType<typeof createUser>>,
+    account: Awaited<ReturnType<typeof createUser>>,
+  ) {
+    await t.mutation(internal.users.mergeGuest, {
+      guestAuthId: guest.authId,
+      accountAuthId: account.authId,
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+  }
+
+  async function read(
+    who: Awaited<ReturnType<typeof createUser>>,
+    groupId: Id<"groups">,
+  ) {
+    const overview = await who.as.query(api.expenses.overview, { groupId });
+    const list = await who.as.query(api.expenses.list, {
+      groupId,
+      paginationOpts: { numItems: 50, cursor: null },
+    });
+    return { overview, entries: list.page };
+  }
+
+  test("the default split, expenses and balance follow the account @ACC-003", async () => {
+    const { t, admin, guest, groupId } = await setupSharedExpenses();
+    const account = await createUser(t, "Gustave", "user");
+
+    await merge(t, guest, account);
+
+    const { overview, entries } = await read(account, groupId);
+    expect(overview.defaultShares).toEqual([
+      { userId: admin.userId, percentage: 70 },
+      { userId: account.userId, percentage: 30 },
+    ]);
+    expect(
+      overview.balances.map((b) => [b.userId, b.balanceMinor]).sort(),
+    ).toEqual(
+      [
+        [admin.userId, 2300],
+        [account.userId, -2300],
+      ].sort(),
+    );
+    expect(entries.map((e) => e.paidBy)).toEqual([
+      account.userId,
+      admin.userId,
+    ]);
+    for (const entry of entries) {
+      expect(entry.splits.map((s) => s.userId)).toEqual([
+        admin.userId,
+        account.userId,
+      ]);
+    }
+  });
+
+  test("shares and balances add up when the account was already a member @ACC-003", async () => {
+    const { t, admin, guest, groupId } = await setupSharedExpenses();
+    const account = await createUser(t, "Gustave", "user");
+    const { token } = await admin.as.mutation(api.invitations.create, {
+      groupId,
+    });
+    await account.as.mutation(api.invitations.accept, { token });
+    await admin.as.mutation(api.expenses.add, {
+      groupId,
+      label: "Fête",
+      amountMinor: 9000,
+      splitMode: "equal",
+    });
+
+    await merge(t, guest, account);
+
+    const { overview, entries } = await read(account, groupId);
+    expect(overview.balances).toHaveLength(2);
+    expect(
+      overview.balances.find((b) => b.userId === account.userId)?.balanceMinor,
+    ).toBe(-2300 - 6000);
+    expect(entries[0].splits).toEqual([
+      expect.objectContaining({ userId: admin.userId, amountMinor: 3000 }),
+      expect.objectContaining({ userId: account.userId, amountMinor: 6000 }),
+    ]);
+  });
+
+  /** What `mergeGuest` used to do: only the membership followed. */
+  async function upgradeAsBefore(
+    t: ReturnType<typeof setup>,
+    groupId: Id<"groups">,
+    guest: Awaited<ReturnType<typeof createUser>>,
+  ) {
+    vi.advanceTimersByTime(60 * 60 * 1000);
+    const account = await createUser(t, "Gustave", "user");
+    await t.run(async (ctx) => {
+      const membership = await ctx.db
+        .query("memberships")
+        .withIndex("by_groupId_and_userId", (q) =>
+          q.eq("groupId", groupId).eq("userId", guest.userId),
+        )
+        .unique();
+      await ctx.db.patch("memberships", membership!._id, {
+        userId: account.userId,
+      });
+    });
+    return account;
+  }
+
+  test("the repair lists an upgraded guest, then gives the account what was theirs", async () => {
+    const { t, admin, guest, groupId } = await setupSharedExpenses();
+    const account = await upgradeAsBefore(t, groupId, guest);
+
+    const preview = await t.mutation(internal.guestMerge.repair, {});
+    expect(preview).toMatchObject([
+      {
+        guest: { id: guest.userId },
+        guestBalanceMinor: -2300,
+        account: { id: account.userId },
+        repaired: false,
+      },
+    ]);
+    expect((await read(account, groupId)).overview.balances).toHaveLength(3);
+
+    await t.mutation(internal.guestMerge.repair, { apply: true });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const { overview } = await read(account, groupId);
+    expect(overview.defaultShares).toEqual([
+      { userId: admin.userId, percentage: 70 },
+      { userId: account.userId, percentage: 30 },
+    ]);
+    expect(overview.balances).toHaveLength(2);
+    expect(await t.mutation(internal.guestMerge.repair, {})).toEqual([]);
+  });
+
+  test("the repair leaves a guest without a sure account to a named pair", async () => {
+    const { t, admin, guest, groupId } = await setupSharedExpenses();
+    await admin.as.mutation(api.groups.removeMember, {
+      groupId,
+      userId: guest.userId,
+    });
+    vi.advanceTimersByTime(60 * 60 * 1000);
+    const account = await createUser(t, "Gustave", "user");
+    const { token } = await admin.as.mutation(api.invitations.create, {
+      groupId,
+    });
+    await account.as.mutation(api.invitations.accept, { token });
+
+    expect(
+      await t.mutation(internal.guestMerge.repair, { apply: true }),
+    ).toMatchObject([{ account: null, repaired: false }]);
+
+    const report = await t.mutation(internal.guestMerge.repair, {
+      apply: true,
+      pairs: [{ groupId, guestId: guest.userId, accountId: account.userId }],
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(report).toMatchObject([{ repaired: true }]);
+    expect((await read(account, groupId)).overview.balances).toHaveLength(2);
+  });
+});
+
 describe("sign-up links", () => {
   beforeEach(() => {
     vi.useFakeTimers();

@@ -26,8 +26,11 @@ créer un 👤 _compte_. La page de connexion ne propose pas d'inscription.
 ## ACC-003 — Un 🎟️ _invité_ peut créer un 👤 _compte_ et garde ses 👥 _groupes_
 
 Un 🎟️ _invité_ qui a rejoint un 👥 _groupe_ peut créer un 👤 _compte_. Il
-retrouve alors ses 👥 _groupes_ et les 🛒 _éléments_ qu'il a ajoutés, et peut
-créer ses propres 👥 _groupes_. Un 🎟️ _invité_ qui n'a rejoint aucun
+reste le même 🧑‍🤝‍🧑 _membre_ de ses 👥 _groupes_ : il y retrouve les
+🛒 _éléments_ qu'il a ajoutés, ses 🧾 _dépenses_, ses parts, son solde et
+sa part dans la répartition par défaut, et peut créer ses propres
+👥 _groupes_. S'il se connecte à un 👤 _compte_ déjà 🧑‍🤝‍🧑 _membre_ du même
+👥 _groupe_, leurs parts et leurs soldes s'additionnent. Un 🎟️ _invité_ qui n'a rejoint aucun
 👥 _groupe_ ne peut pas créer de 👤 _compte_.
 
 ```gherkin
@@ -37,6 +40,13 @@ Scénario: Gus passe d'🎟️ invité à 🙂 utilisateur
   Alors son prénom est prérempli
   Et il voit toujours le 👥 groupe "Famille"
   Et il peut créer un nouveau 👥 groupe
+
+Scénario: Gus garde sa répartition et son solde
+  Étant donné que la répartition par défaut du 👥 groupe est 60 % pour Ana et 40 % pour Gus, 🎟️ invité
+  Et qu'Ana a payé une 🧾 dépense de 100,00 €
+  Quand Gus crée un 👤 compte
+  Alors la répartition par défaut est toujours 60 % et 40 %
+  Et le 👥 groupe compte un seul Gus, qui doit 40,00 €
 ```
 
 ## ACC-004 — Seul l'👑 _administrateur_ crée des 📨 _liens d'inscription_
