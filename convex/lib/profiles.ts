@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import type { Infer } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { reassignExpenseData } from "./guestMerge";
 
 /**
  * admin: the first account, created on first launch.
@@ -64,8 +65,8 @@ export async function createProfile(
 }
 
 /**
- * Moves a guest's group memberships and list items to an account, when a
- * guest signs up or signs in from the same browser. Idempotent.
+ * Moves a guest's group memberships, list items and expenses to an account,
+ * when a guest signs up or signs in from the same browser. Idempotent.
  */
 export async function mergeGuest(
   ctx: MutationCtx,
@@ -90,6 +91,7 @@ export async function mergeGuest(
         userId: account._id,
       });
     }
+    await reassignExpenseData(ctx, membership.groupId, guest._id, account._id);
     for (const completed of [false, true]) {
       const items = await ctx.db
         .query("items")

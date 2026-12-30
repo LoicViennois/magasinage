@@ -4608,3 +4608,65 @@ test("an item dragged half over two stores goes to the upper one, the one it hid
       .getByRole("checkbox", { name: "Dessert" }),
   ).toBeVisible();
 });
+
+test("a guest who gets an account keeps the default split and their balance @ACC-003", async ({
+  browser,
+}) => {
+  const admin = await newUserPage(browser, { storageState: ADMIN_STATE });
+  await open(admin, "/");
+  await createGroup(admin, "Vacances");
+  await admin.getByRole("tab", { name: "Membres" }).click();
+  await admin
+    .getByRole("button", { name: "Créer un lien d’invitation" })
+    .click();
+  const inviteLink = await copyInviteLink(admin);
+  const guest = await newUserPage(browser);
+  await open(guest, inviteLink);
+  await guest.getByLabel("Votre prénom").fill("Noé");
+  await guest.getByRole("button", { name: "Rejoindre en invité" }).click();
+  await expect(guest.getByRole("tab", { name: "Liste" })).toBeVisible();
+
+  // A 60/40 default split, then an expense the guest owes 40 % of.
+  await admin.getByRole("tab", { name: "Comptes" }).click();
+  await admin.getByRole("button", { name: "Réglages des comptes" }).click();
+  await admin
+    .getByRole("radio", { name: /Pourcentages personnalisés/ })
+    .click();
+  await admin.getByRole("button", { name: "60/40" }).click();
+  await admin.getByRole("button", { name: "Terminé" }).click();
+  await admin.getByRole("button", { name: "Ajouter une dépense" }).click();
+  const sheet = admin.getByRole("dialog", { name: "Ajouter une dépense" });
+  await sheet.getByLabel("Libellé", { exact: true }).fill("Location");
+  await sheet.getByLabel("Montant").fill("100");
+  await sheet.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(sheet).toBeHidden();
+
+  // The guest creates an account.
+  await open(guest, "/");
+  await guest.getByRole("link", { name: "Créer un compte" }).click();
+  const email = uniqueEmail("noe");
+  await fillSignUp(
+    guest,
+    { name: "Noé", email, password: "password1234" },
+    "Créer le compte",
+  );
+  await open(guest, await linkFromEmail(email, /Confirm/));
+  await guest.getByRole("link", { name: /Vacances/ }).click();
+
+  // They owe what the guest owed, and are the only Noé of the group.
+  await guest.getByRole("tab", { name: "Comptes" }).click();
+  await expect(guest.getByText("Vous devez 40,00 €")).toBeVisible();
+  await guest
+    .getByRole("link", { name: /Voir les soldes et les remboursements/ })
+    .click();
+  await expect(
+    guest.getByRole("heading", { level: 1, name: "Soldes" }),
+  ).toBeVisible();
+  await expect(
+    guest.getByRole("listitem").filter({ hasText: /^NO\s*Noé/ }),
+  ).toHaveCount(1);
+
+  // The default split is still 60/40.
+  await admin.getByRole("button", { name: "Ajouter une dépense" }).click();
+  await expect(sheet.getByText(/Par défaut : .*60 %.*40 %/)).toBeVisible();
+});
